@@ -30,6 +30,7 @@ int main(int argc,char **argv) { @autoreleasepool {
     Check([win containsObject:@"base=localtime"],"Windows-Uhr in Ortszeit");
     Check(Has(win,@"file=/w.iso"),"ISO eingelegt");
     Check(Has(win,@"name=Test") || [win containsObject:@"Test,, mit Komma"],"Komma im Namen verdoppelt");
+    Check([win containsObject:@"hvf,kernel-irqchip=off"],"Interrupt-Controller in QEMU, sonst hängt UEFI");
     NSArray *linux=Arguments(@"linuxarm",@{@"AudioEnabled":@NO,@"NetworkConnected":@NO},@"/m",@"",@"/d");
     Check(Has(linux,@"virtio-blk-pci,id=system-disk"),"Linux-Platte als VirtIO");
     Check([linux containsObject:@"virtio-gpu-pci"],"Linux-Anzeige virtio-gpu");

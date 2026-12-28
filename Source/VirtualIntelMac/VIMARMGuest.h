@@ -17,7 +17,9 @@ static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictio
         @"-name",file(@"Name"),
         @"-L",keys[@"ROMs"],
         @"-machine",@"virt",
-        @"-accel",@"hvf",
+        // Mit Apples eingebautem Interrupt-Controller bleibt die UEFI-Firmware beim Start von
+        // Datenträgern hängen (gemessen mit macOS 27.3), deshalb bildet QEMU ihn nach.
+        @"-accel",@"hvf,kernel-irqchip=off",
         @"-cpu",@"host",
         @"-smp",[NSString stringWithFormat:@"%@,sockets=1,cores=%@,threads=1",keys[@"CPUCount"],keys[@"CPUCount"]],
         @"-m",keys[@"MemoryMiB"],
