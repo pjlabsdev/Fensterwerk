@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
     {
         size_t m = 3 << 20; uint8_t *text = malloc(m); for (size_t i = 0; i < m; i++) text[i] = "Fensterwerk "[i % 12] + (i >> 14) % 7;
         mkdir(At("roh"), 0755); Make("roh/Gross", text, m, 0, m); Make("roh/Klein", text, 30000, 0, 30000); free(text);
-        char c[2200]; snprintf(c, sizeof(c), "ditto --hfsCompression '%s' '%s'", At("roh"), At("kompakt")); struct stat z = {0}; Is(system(c), 0, "ditto"); stat(At("kompakt/Gross"), &z); Is(!!(z.st_flags & UF_COMPRESSED), 1, "macOS hat komprimiert");
+        char c[2200]; snprintf(c, sizeof(c), "ditto -c '%s' '%s' && ditto -x --hfsCompression '%s' '%s'", At("roh"), At("roh.cpio"), At("roh.cpio"), At("kompakt")); struct stat z = {0}; Is(system(c), 0, "ditto"); stat(At("kompakt/Gross"), &z); Is(!!(z.st_flags & UF_COMPRESSED), 1, "macOS hat komprimiert");
         Is(FWXPack(At("kompakt"), At("z.fewx"), "", "", &job), FWX_OK, "Komprimierte Dateien"); Is(FWXVerify(At("z.fewx"), At("kompakt"), &job), FWX_OK, "Komprimierte Dateien geprueft");
         Is(FWXUnpack(At("z.fewx"), At("z"), &job), FWX_OK, "Komprimierte Dateien zurueck"); Is(Same(At("roh"), At("z")), 1, "Komprimierte Dateien gleich");
     }
