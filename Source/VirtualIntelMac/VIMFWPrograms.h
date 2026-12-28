@@ -1,9 +1,9 @@
-// Fensterwerk (PJ Labs): Nachrichten von pjfenster.exe pruefen und Windows-Pixel in Mac-Punkte umrechnen, fuer "Nur Windows-Programme".
+// Fensterwerk (PJ Labs): Nachrichten von pjfenster.exe pruefen und Windows-Pixel in Mac-Punkte umrechnen, fuer "Nur Windows-Programme" und abgekoppelte Fenster.
 // Nur Foundation, damit Source/tests/test-fensterwerk-programme.m die Regeln ohne App und ohne VM prueft. Windows gilt dabei als fremde Quelle.
 #pragma once
 #import <Foundation/Foundation.h>
 
-static const NSInteger VIMFWProgramsVersion = 1;
+static const NSInteger VIMFWProgramsVersion = 2;
 static NSString *const VIMFWProgramsPort = @"dev.pjlabs.fensterwerk.fenster";
 static const NSUInteger VIMFWProgramsLineLimit = 1 << 20, VIMFWProgramsWindowLimit = 200;
 
@@ -43,6 +43,14 @@ static inline NSDictionary *VIMFWProgramsMessage(NSData *line) {
         [list sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) { return [a[@"n"] localizedCaseInsensitiveCompare:b[@"n"]]; }];
         return @{@"t": kind, @"list": list};
     }
+    if ([kind isEqual:@"open"]) {
+        for (NSDictionary *w in m[@"list"]) {
+            NSString *name = [w isKindOfClass:NSDictionary.class] ? VIMFWText(w[@"n"], 300) : nil;
+            if (!name.length || !VIMFWNumber(w[@"id"], 1, LLONG_MAX) || [seen containsObject:w[@"id"]] || list.count >= VIMFWProgramsWindowLimit) continue;
+            [seen addObject:w[@"id"]]; [list addObject:@{@"id": w[@"id"], @"n": name, @"p": VIMFWText(w[@"p"], 100) ?: @""}];
+        }
+        return @{@"t": kind, @"list": list};
+    }
     if (![kind isEqual:@"windows"] || !VIMFWNumber(m[@"w"], 320, 16384) || !VIMFWNumber(m[@"h"], 200, 16384)) return nil;
     for (NSDictionary *w in m[@"list"]) {
         if (![w isKindOfClass:NSDictionary.class] || !VIMFWNumber(w[@"id"], 1, LLONG_MAX) || [seen containsObject:w[@"id"]] || list.count >= VIMFWProgramsWindowLimit) continue;
@@ -53,11 +61,13 @@ static inline NSDictionary *VIMFWProgramsMessage(NSData *line) {
         for (NSString *key in @[@"main", @"dialog", @"min", @"max", @"size", @"top"]) if ([w[key] isEqual:@1]) clean[key] = @1;
         if (VIMFWNumber(w[@"round"], 1, 64)) clean[@"round"] = w[@"round"];
         if (VIMFWNumber(w[@"owner"], 1, LLONG_MAX)) clean[@"owner"] = w[@"owner"];
+        if (VIMFWNumber(w[@"out"], 1, LLONG_MAX)) clean[@"out"] = w[@"out"];
         [seen addObject:w[@"id"]]; [list addObject:clean];
     }
     NSMutableDictionary *out = [@{@"t": kind, @"w": m[@"w"], @"h": m[@"h"], @"list": list} mutableCopy];
     if (VIMFWNumber(m[@"front"], 1, LLONG_MAX)) out[@"front"] = m[@"front"];
     if (VIMFWNumber(m[@"moving"], 1, LLONG_MAX)) out[@"moving"] = m[@"moving"];
+    if (VIMFWNumber(m[@"seq"], 1, INT_MAX)) out[@"seq"] = m[@"seq"];
     if ([m[@"secure"] isEqual:@1]) out[@"secure"] = @1;
     return out;
 }
@@ -84,6 +94,41 @@ static inline NSPoint VIMFWProgramsPointer(NSPoint point, NSSize guest, NSRect a
     return NSMakePoint(floor(MAX(0, MIN(1, x)) * 32767), floor(MAX(0, MIN(1, y)) * 32767));
 }
 static inline NSRect VIMFWProgramsRect(NSDictionary *w) { return NSMakeRect([w[@"x"] doubleValue], [w[@"y"] doubleValue], [w[@"w"] doubleValue], [w[@"h"] doubleValue]); }
+
+#pragma mark Abgekoppelte Fenster
+// Windows bekommt einen hoeheren Schirm. Das VM-Fenster zeigt den unteren Teil, in den verborgenen Zeilen darueber liegen die abgekoppelten Fenster, wo nichts sie verdeckt.
+static const CGFloat VIMFWSplitScreenLimit = 2880, VIMFWSplitLeast = 300, VIMFWSplitEdge = 24, VIMFWSplitGap = 32;
+/// Verborgene Zeilen ueber einem Desktop dieser Hoehe, 0 ohne genug Platz. Gerade Zahl, wie die Aufloesung.
+static inline NSInteger VIMFWSplitRows(CGFloat height) {
+    CGFloat rows = floor(MIN(height, VIMFWSplitScreenLimit - height) / 2) * 2;
+    return height > 0 && rows >= VIMFWSplitLeast ? (NSInteger)rows : 0;
+}
+/// Groesste Flaeche fuer ein Fenster, dessen linke obere Ecke bleibt: bis zum naechsten Nachbarn rechts und bis zum Ende des Streifens.
+static inline NSSize VIMFWSplitRoom(NSPoint corner, NSArray<NSValue *> *others, NSSize strip) {
+    CGFloat right = strip.width - VIMFWSplitEdge;
+    for (NSValue *v in others) { NSRect o = v.rectValue; if (NSMinX(o) >= corner.x) right = MIN(right, NSMinX(o) - VIMFWSplitGap); }
+    return NSMakeSize(MAX(0, right - corner.x), MAX(0, strip.height - VIMFWSplitEdge - corner.y));
+}
+/// Platz im Streifen fuer ein weiteres Fenster, wenn noetig kleiner als gewuenscht. NSZeroRect: kein Platz. Der Abstand nach oben verhindert, dass Windows beim Ziehen maximiert.
+static inline NSRect VIMFWSplitSlot(NSArray<NSValue *> *others, NSSize want, NSSize strip) {
+    NSMutableArray<NSNumber *> *starts = [NSMutableArray arrayWithObject:@(VIMFWSplitEdge)]; NSRect best = NSZeroRect;
+    for (NSValue *v in others) [starts addObject:@(NSMaxX(v.rectValue) + VIMFWSplitGap)];
+    [starts sortUsingSelector:@selector(compare:)];
+    for (NSNumber *start in starts) {
+        NSPoint corner = NSMakePoint(start.doubleValue, VIMFWSplitEdge); BOOL taken = NO;
+        for (NSValue *v in others) if (corner.x >= NSMinX(v.rectValue) && corner.x < NSMaxX(v.rectValue) + VIMFWSplitGap) taken = YES;
+        if (taken) continue;
+        NSSize room = VIMFWSplitRoom(corner, others, strip); NSRect slot = NSMakeRect(corner.x, corner.y, MIN(want.width, room.width), MIN(want.height, room.height));
+        if (slot.size.width >= want.width) return slot;
+        if (slot.size.width >= VIMFWSplitLeast && slot.size.width > best.size.width) best = slot;
+    }
+    return best;
+}
+/// Wo der ganze Windows-Schirm auf dem Mac laege, wenn das Fenster mit der Lage pixels in Windows links oben in frame beginnt. Damit gelten fuer jedes abgekoppelte Fenster dieselben Umrechnungen wie oben.
+static inline NSRect VIMFWSplitArea(NSRect frame, NSRect pixels, NSSize guest, CGFloat scale) {
+    CGFloat height = guest.height * scale;
+    return NSMakeRect(NSMinX(frame) - pixels.origin.x * scale, NSMaxY(frame) + pixels.origin.y * scale - height, guest.width * scale, height);
+}
 
 /// Kurzbefehle, die in Programmfenstern beim Mac bleiben, damit sie sich wie Mac-Fenster verhalten: "close", "hide", "minimize" oder nil.
 static inline NSString *VIMFWProgramsShortcut(NSString *key, BOOL command, BOOL others) {

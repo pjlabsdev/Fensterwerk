@@ -84,7 +84,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 @property NSNumber *identifier_;
 @property NSDictionary *entry;
 @property BOOL placing, minimizing;
-@property NSDate *restoring;
+@property NSDate *restoring, *sized;
 @property(readonly) VIMFWProgramView *view;
 @end
 
@@ -92,6 +92,8 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 @property VIMMachine *machine;
 @property VIMMetalView *view;
 @property(nonatomic) BOOL active;
+@property(nonatomic) BOOL split;
+@property BOOL preparing;
 @property BOOL secure, ready, installing, started;
 @property(nonatomic) NSArray<NSDictionary *> *programs;
 - (void)pointer:(NSEvent *)event;
@@ -142,11 +144,13 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     NSString *_directory, *_agent; NSFileHandle *_log; VIMFWProgramLink *_link; VIMQMPConnection *_control, *_installer; NSTimer *_beat; NSStatusItem *_status; NSRect _area; NSSize _guest;
     NSMutableDictionary<NSNumber *, VIMFWProgramWindow *> *_windows; NSArray<NSNumber *> *_order; NSNumber *_front, *_wantedFront; NSDate *_wantedUntil, *_waiting, *_heard; NSMutableDictionary<NSString *, NSImage *> *_icons;
     NSMutableArray<NSString *> *_queued; NSMutableSet<NSString *> *_retried; NSDictionary *_latest; NSArray *_observers; BOOL _listed;
+    // Abgekoppelt: Nummern der Fenster, ihr Platz im Streifen, wann er zuletzt geschickt wurde, die vereinbarte Aufloesung mit Folgenummer.
+    NSMutableArray<NSNumber *> *_detached; NSMutableDictionary<NSNumber *, NSValue *> *_slots; NSMutableDictionary<NSNumber *, NSDate *> *_asked; NSCountedSet<NSNumber *> *_moves; NSInteger _rows, _seq, _accepted; NSSize _splitSize; NSDate *_splitUntil; NSArray *_open; NSMenu *_detachMenu; NSEvent *_press;
 }
 - (instancetype)initWithMachine:(VIMMachine *)machine view:(VIMMetalView *)view directory:(NSString *)directory agent:(NSString *)agent log:(NSFileHandle *)log {
     if ((self = [super init])) {
         _machine = machine; _view = view; _directory = [directory copy]; _agent = [agent copy]; _log = log;
-        _windows = [NSMutableDictionary dictionary]; _icons = [NSMutableDictionary dictionary]; _queued = [NSMutableArray array]; _retried = [NSMutableSet set]; _programs = @[];
+        _windows = [NSMutableDictionary dictionary]; _icons = [NSMutableDictionary dictionary]; _queued = [NSMutableArray array]; _retried = [NSMutableSet set]; _programs = @[]; _detached = [NSMutableArray array]; _slots = [NSMutableDictionary dictionary]; _asked = [NSMutableDictionary dictionary]; _moves = [NSCountedSet set];
         __weak typeof(self) weak = self; NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         _observers = @[[center addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { [weak placeScreen]; }]];
     }
@@ -185,10 +189,14 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 }
 - (void)note:(NSString *)text { [_log writeData:[[NSString stringWithFormat:@"[Fensterwerk] Programmfenster: %@\n", text] dataUsingEncoding:NSUTF8StringEncoding]]; }
 - (NSWindow *)desktop { return self.controller.window; }
+/// Die App braucht den Helfer in Windows gerade.
+- (BOOL)engaged { return self.active || self.split || self.preparing; }
+- (void)abandon { self.preparing = NO; [self endSplit]; [self showDesktop]; }
 
 #pragma mark Ein und aus
 - (void)show {
     if (self.active || !self.started) return;
+    [self endSplit]; self.preparing = NO;
     if (self.desktop.styleMask & NSWindowStyleMaskFullScreen) {
         [self.desktop toggleFullScreen:nil];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ if (!(self.desktop.styleMask & NSWindowStyleMaskFullScreen)) [self show]; }); return;
@@ -218,18 +226,21 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     if (self.screenChanged) self.screenChanged();
 }
 - (void)hidePrograms {
-    self.view.programFrameHandler = nil; self.view.programCursorChanged = nil; self.view.programKeyFilter = nil;
+    self.view.programFrameHandler = nil; self.view.programsBesideView = NO; self.view.programCursorChanged = nil; self.view.programKeyFilter = nil;
     if (self.view.inputProxy) { [self.view releaseInputCapture]; self.view.inputProxy = nil; }
     for (VIMFWProgramWindow *w in _windows.allValues) { w.delegate = nil; [w orderOut:nil]; [w close]; }
     [_windows removeAllObjects]; _order = nil; _front = nil; _wantedFront = nil;
 }
 - (void)stop {
+    if (self.split) { self.split = NO; [_detached removeAllObjects]; [self hidePrograms]; self.view.hiddenRows = nil; }
     if (self.active) { self.active = NO; if (_status) [NSStatusBar.systemStatusBar removeStatusItem:_status]; _status = nil; [self hidePrograms]; [self.desktop makeKeyAndOrderFront:nil]; }
     [_beat invalidate]; _beat = nil; [_link close]; _link = nil; [_installer close]; _installer = nil; self.started = self.ready = NO;
     for (id observer in _observers) [NSNotificationCenter.defaultCenter removeObserver:observer]; _observers = nil;
 }
 - (void)beat {
-    if (!self.active) return;
+    if (self.split) { [self beatSplit]; return; }
+    if (!self.active && !self.preparing) return;
+    if (self.preparing && self.ready) return;
     if (self.ready && ((VIMSession *)self.controller).paused) { _heard = NSDate.date; return; }
     if (self.ready && -_heard.timeIntervalSinceNow < 13) { [_link send:@{@"t": @"mode", @"on": @YES}]; return; }
     if (self.ready) {
@@ -255,9 +266,15 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     for (VIMFWProgramWindow *w in _windows.allValues) if (!w.miniaturized && !w.minimizing) w.view.picture.contents = (__bridge id)surface;
     [CATransaction commit];
 }
+/// Wo der ganze Windows-Schirm fuer dieses Fenster liegt. Jedes abgekoppelte Fenster hat seinen eigenen Platz, Menues und Dialoge folgen ihrem Fenster.
+- (NSRect)areaOf:(VIMFWProgramWindow *)w {
+    if (!self.split) return _area;
+    VIMFWProgramWindow *base = _windows[w.entry[@"out"] ?: @0] ?: w;
+    return VIMFWSplitArea(base.frame, VIMFWProgramsRect(base.entry), _guest, 1 / MAX(.5, ((VIMSession *)self.controller).windowsEffectiveBackingScale));
+}
 /// Das ganze VM-Bild liegt hinter jedem Fenster, verschoben um dessen Platz. Das Fenster schneidet es zu.
 - (void)placePicture:(VIMFWProgramWindow *)w {
-    CGFloat s = VIMFWProgramsScale(_guest, _area); NSRect r = VIMFWProgramsRect(w.entry);
+    CGFloat s = VIMFWProgramsScale(_guest, [self areaOf:w]); NSRect r = VIMFWProgramsRect(w.entry);
     w.view.picture.frame = NSMakeRect(-r.origin.x * s, NSHeight(w.view.bounds) + r.origin.y * s - _guest.height * s, _guest.width * s, _guest.height * s);
     w.view.picture.magnificationFilter = w.view.picture.minificationFilter = self.view.nearestNeighborScaling ? kCAFilterNearest : kCAFilterLinear;
     w.view.layer.cornerRadius = [w.entry[@"round"] doubleValue] * s;
@@ -268,8 +285,10 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     NSString *kind = m[@"t"]; _heard = NSDate.date;
     if ([kind isEqual:@"hello"]) {
         BOOL first = !self.ready; NSInteger version = [m[@"v"] integerValue];
-        if (version != VIMFWProgramsVersion) { if (self.active && !self.installing) [self install]; return; }
+        if (version != VIMFWProgramsVersion) { if (self.engaged && !self.installing) [self install]; return; }
         self.ready = YES; self.installing = NO;
+        if (self.split) { [self sendSplit:YES]; return; }
+        if (self.preparing) { [self prepared]; return; }
         // Nach einer neuen Anmeldung in Windows beginnt der Helfer von vorn.
         if (self.active) { if (first) [self note:@"Windows ist bereit"]; [self begin]; }
         return;
@@ -288,6 +307,8 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         return;
     }
     if ([kind isEqual:@"alive"]) return;
+    if ([kind isEqual:@"open"]) { if ([m[@"list"] isEqual:_open]) return; _open = m[@"list"]; if (_detachMenu) [self fillDetachMenu:_detachMenu]; return; }
+    if ([kind isEqual:@"left"] && self.split) { [self note:@"Windows hat die Fenster angedockt"]; [self endSplit]; return; }
     if ([kind isEqual:@"left"] || [kind isEqual:@"problem"]) { if (m[@"n"]) [self note:VIMFWText(m[@"n"], 300) ?: @""]; return; }
     if ([kind isEqual:@"icon"]) {
         NSData *data = [[NSData alloc] initWithBase64EncodedString:m[@"png"] options:0]; NSBitmapImageRep *rep = data.length < 1 << 18 ? [NSBitmapImageRep imageRepWithData:data] : nil;
@@ -300,6 +321,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         return;
     }
     if ([kind isEqual:@"windows"] && self.active) [self layout:m];
+    else if ([kind isEqual:@"windows"] && self.split) [self layoutSplit:m];
 }
 - (void)layout:(NSDictionary *)m {
     _latest = m; _guest = NSMakeSize([m[@"w"] doubleValue], [m[@"h"] doubleValue]);
@@ -344,12 +366,215 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     [CATransaction commit];
     [self stack:order]; [self focus:m[@"front"]];
 }
-- (VIMFWProgramWindow *)addWindow:(NSDictionary *)entry {
-    NSRect frame = VIMFWProgramsFrame(VIMFWProgramsRect(entry), _guest, _area);
+
+#pragma mark Abgekoppelte Fenster
+- (NSString *)detachProblem {
+    VIMSession *session = (VIMSession *)self.controller;
+    if (!session.dynamicResolutionEnabled) return VIMLocalized(@"fw.detach.fixed-resolution", @"Windows needs a taller screen for this. Turn on “Auto-Fit Window Resolution” under “View” > “Resolution”.");
+    if (!VIMFWSplitRows([session windowsDesktopPixelSize].height)) return VIMLocalized(@"fw.detach.no-room", @"There is not enough room above the Windows desktop. Make the VM window lower and try again.");
+    return nil;
+}
+- (void)tell:(NSString *)title detail:(NSString *)detail { NSAlert *a = [NSAlert new]; a.messageText = title; a.informativeText = detail ?: @""; VIMPresentAlert(a, self.desktop, nil); }
+- (void)refuse:(NSString *)reason { [self note:reason]; [self tell:VIMLocalized(@"fw.detach.failed", @"The window could not be detached") detail:reason]; }
+- (void)detach:(NSNumber *)identifier {
+    if (self.active || !self.ready || [_detached containsObject:identifier]) return;
+    NSString *problem = [self detachProblem]; if (problem) { [self refuse:problem]; return; }
+    [_detached addObject:identifier]; _heard = NSDate.date;
+    if (self.split) { [self sendSplit:NO]; return; }
+    self.split = YES; self.secure = NO; _rows = 0; _latest = nil; _accepted = 0;
+    // Die Sitzung fragt beim Setzen der Aufloesung nach den verborgenen Zeilen, damit gilt der Streifen.
+    if (self.screenChanged) self.screenChanged();
+}
+- (void)attach:(NSNumber *)identifier {
+    [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; while ([_moves containsObject:identifier]) [_moves removeObject:identifier];
+    if (_detached.count) [self sendSplit:NO]; else [self endSplit];
+}
+- (void)endSplit {
+    if (!self.split) return;
+    self.split = NO; self.secure = NO; [_detached removeAllObjects]; [_slots removeAllObjects]; [_asked removeAllObjects]; [_moves removeAllObjects]; _latest = nil; _press = nil;
+    // Erst holt Windows die Fenster zurueck, dann wird der Schirm wieder kleiner. Bis dahin bleibt der Streifen verborgen.
+    [_link send:@{@"t": @"mode", @"on": @NO}]; [self hidePrograms]; [self.view updateWindowVisibility]; if (self.screenChanged) self.screenChanged();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!self.split) self.view.hiddenRows = nil; });
+}
+- (NSInteger)hiddenRowsForDesktop:(NSSize)pixels {
+    if (!self.split) return 0;
+    NSInteger rows = VIMFWSplitRows(pixels.height);
+    if (!rows) { dispatch_async(dispatch_get_main_queue(), ^{ if (self.split) { [self endSplit]; [self refuse:[self detachProblem] ?: @""]; } }); return 0; }
+    if (rows != _rows || !NSEqualSizes(pixels, _splitSize)) {
+        _rows = rows; _splitSize = pixels; [_slots removeAllObjects]; [_asked removeAllObjects];
+        // Bilder in der bisherigen Aufloesung treffen noch ein, auch bei ihnen bleibt der Streifen verborgen.
+        NSMutableDictionary *hidden = [self.view.hiddenRows mutableCopy] ?: [NSMutableDictionary dictionary]; hidden[@((NSInteger)pixels.height + rows)] = @(rows); [hidden removeObjectForKey:@((NSInteger)pixels.height)]; self.view.hiddenRows = hidden;
+        [self sendSplit:YES];
+    }
+    return rows;
+}
+- (void)sendSplit:(BOOL)fresh {
+    if (!_rows) return;
+    _seq++; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12]; [self keepSplit:fresh];
+}
+- (void)keepSplit:(BOOL)fresh {
+    NSMutableDictionary *m = [@{@"t": @"mode", @"on": @YES, @"top": @(_rows), @"h": @((NSInteger)_splitSize.height + _rows), @"seq": @(_seq), @"out": _detached.copy} mutableCopy]; if (fresh) m[@"fresh"] = @YES;
+    [_link send:m];
+}
+- (void)beatSplit {
+    if (((VIMSession *)self.controller).paused) { _heard = NSDate.date; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12]; return; }
+    if (-_heard.timeIntervalSinceNow > 13) { self.ready = NO; [self note:@"Windows antwortet nicht mehr"]; [self endSplit]; return; }
+    if (_accepted != _seq && _splitUntil.timeIntervalSinceNow < 0) { [self endSplit]; [self refuse:VIMLocalized(@"fw.detach.resolution-refused", @"Windows did not switch to the taller screen. Check that VMware Tools is installed in Windows.")]; return; }
+    [self keepSplit:NO];
+}
+/// Bringt ein abgekoppeltes Fenster in Windows an seinen Platz im Streifen. YES, sobald es dort liegt.
+- (BOOL)settle:(NSDictionary *)entry moving:(NSNumber *)moving {
+    NSNumber *identifier = entry[@"id"]; NSRect now = VIMFWProgramsRect(entry); NSSize strip = NSMakeSize(_guest.width, _rows);
+    if (!_slots[identifier]) {
+        NSRect slot = VIMFWSplitSlot([self othersThan:identifier], entry[@"max"] ? NSMakeSize(_guest.width * .6, strip.height) : now.size, strip);
+        if (NSIsEmptyRect(slot)) { [self giveUp:identifier reason:VIMLocalized(@"fw.detach.full", @"There is no room for another detached window. Attach one of the others or make the VM window wider.")]; return NO; }
+        _slots[identifier] = [NSValue valueWithRect:slot]; [self move:identifier to:slot]; return NO;
+    }
+    NSRect slot = _slots[identifier].rectValue; BOOL there = fabs(now.origin.x - slot.origin.x) < 3 && fabs(now.origin.y - slot.origin.y) < 3 && !entry[@"max"];
+    if (there) { [_asked removeObjectForKey:identifier]; while ([_moves containsObject:identifier]) [_moves removeObject:identifier]; slot.size = now.size; _slots[identifier] = [NSValue valueWithRect:slot]; return YES; }
+    if ([moving isEqual:identifier]) return NO;
+    // Manche Programme bestimmen ihren Platz selbst. Im Streifen ist er recht, sonst bleibt das Fenster auf dem Desktop.
+    if ([_moves countForObject:identifier] > 6) {
+        if (!entry[@"max"] && NSMinY(now) >= 0 && NSMaxY(now) <= _rows) { _slots[identifier] = [NSValue valueWithRect:now]; return YES; }
+        [self giveUp:identifier reason:VIMLocalized(@"fw.detach.stubborn", @"The program does not let its window be moved.")]; return NO;
+    }
+    if (entry[@"max"]) slot.size = VIMFWSplitRoom(slot.origin, [self othersThan:identifier], strip); else if (_windows[identifier]) slot.size = now.size;
+    if (!_asked[identifier] || -_asked[identifier].timeIntervalSinceNow > .8) [self move:identifier to:slot];
+    return NO;
+}
+- (void)giveUp:(NSNumber *)identifier reason:(NSString *)reason {
+    dispatch_async(dispatch_get_main_queue(), ^{ if ([self->_detached containsObject:identifier]) { [self attach:identifier]; [self refuse:reason]; } });
+}
+- (NSArray<NSValue *> *)othersThan:(NSNumber *)identifier { NSMutableDictionary *others = _slots.mutableCopy; [others removeObjectForKey:identifier]; return others.allValues; }
+- (void)move:(NSNumber *)identifier to:(NSRect)r {
+    _asked[identifier] = NSDate.date; [_moves addObject:identifier];
+    [_link send:@{@"t": @"move", @"id": identifier, @"x": @((long)r.origin.x), @"y": @((long)r.origin.y), @"w": @((long)r.size.width), @"h": @((long)r.size.height)}];
+    // Windows meldet nur Aenderungen. Bleibt das Fenster stehen, sieht die App selbst noch einmal nach.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (self.split && self->_latest && self->_asked[identifier]) [self layoutSplit:self->_latest]; });
+}
+/// Rechts neben dem VM-Fenster, sonst versetzt darueber, ganz auf dem Schirm.
+- (NSRect)firstFrame:(NSSize)size {
+    NSRect vm = self.desktop.frame, screen = (self.desktop.screen ?: NSScreen.mainScreen).visibleFrame; CGFloat step = 28 * _windows.count;
+    CGFloat x = NSMaxX(vm) + 12 + size.width <= NSMaxX(screen) ? NSMaxX(vm) + 12 : NSMaxX(screen) - size.width - 24;
+    return NSMakeRect(MAX(NSMinX(screen), x - step), MAX(NSMinY(screen), MIN(NSMaxY(vm), NSMaxY(screen)) - size.height - step), size.width, size.height);
+}
+- (void)layoutSplit:(NSDictionary *)m {
+    // Listen von vor der letzten Vereinbarung zaehlen nicht, auch nicht fuer "Fenster ist weg".
+    if (![m[@"seq"] isEqual:@(_seq)]) return;
+    _latest = m; _accepted = _seq; _guest = NSMakeSize([m[@"w"] doubleValue], [m[@"h"] doubleValue]);
+    BOOL secure = m[@"secure"] != nil;
+    if (secure != self.secure) {
+        // Anmeldung, Sperre und Sicherheitsabfrage nutzen den ganzen Schirm. So lange zeigt ihn das VM-Fenster vollstaendig.
+        self.secure = secure; self.view.hiddenRows = secure ? nil : @{@((NSInteger)_splitSize.height + _rows): @(_rows)}; _order = nil;
+        if (secure) { for (VIMFWProgramWindow *w in _windows.allValues) [w orderOut:nil]; [self.desktop makeKeyAndOrderFront:nil]; }
+    }
+    if (secure) return;
+    if (!self.view.programFrameHandler) {
+        __weak typeof(self) weak = self; self.view.programsBesideView = YES;
+        self.view.programFrameHandler = ^(IOSurfaceRef surface) { [weak picture:surface]; };
+        self.view.programCursorChanged = ^{ VIMFWProgramMode *mode = weak; NSInteger number = [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0]; for (VIMFWProgramWindow *w in mode->_windows.allValues) if (w.windowNumber == number) { [mode.cursor set]; break; } };
+        self.view.programKeyFilter = ^BOOL(NSEvent *event) { return [weak shortcut:event]; };
+        [self.view updateWindowVisibility];
+    }
+    CGFloat scale = 1 / MAX(.5, ((VIMSession *)self.controller).windowsEffectiveBackingScale);
+    [CATransaction begin]; [CATransaction setDisableActions:YES];
+    NSMutableSet *gone = [NSMutableSet setWithArray:_windows.allKeys]; NSMutableArray *order = [NSMutableArray array]; NSMutableSet *listed = [NSMutableSet set];
+    // Zuerst die abgekoppelten Fenster, danach richten sich ihre Menues und Dialoge.
+    for (int pass = 0; pass < 2; pass++) for (NSDictionary *entry in m[@"list"]) {
+        NSNumber *identifier = entry[@"id"], *parent = entry[@"out"]; BOOL own = [identifier isEqual:parent];
+        if (own != (pass == 0) || ![_detached containsObject:parent ?: @0]) continue;
+        [listed addObject:identifier]; VIMFWProgramWindow *w = _windows[identifier]; NSRect r = VIMFWProgramsRect(entry);
+        if (entry[@"min"]) {
+            [gone removeObject:identifier];
+            if (!w) { if (!_asked[identifier]) { _asked[identifier] = NSDate.date; [_link send:@{@"t": @"restore", @"id": identifier}]; } }
+            else if (!w.miniaturized && !w.minimizing && !(w.restoring && -w.restoring.timeIntervalSinceNow < 2)) [self minimize:w];
+            continue;
+        }
+        NSSize size = NSMakeSize(r.size.width * scale, r.size.height * scale);
+        if (own) {
+            BOOL settled = [self settle:entry moving:m[@"moving"]];
+            if (!w && !settled) continue;
+            if (!w) w = [self addWindow:entry frame:[self firstFrame:size]];
+            NSRect before = VIMFWProgramsRect(w.entry);
+            // Am Titel gezogen: Windows laesst los, und der Mac zieht sein Fenster weiter. So endet der Weg nicht am Rand des Streifens.
+            if ([m[@"moving"] isEqual:identifier] && _press.window == w && (NSEvent.pressedMouseButtons & 1) && NSEqualSizes(before.size, r.size) && !NSEqualPoints(before.origin, r.origin)) [self carry:w];
+        } else {
+            VIMFWProgramWindow *base = _windows[parent]; if (!base || base.miniaturized || base.minimizing) continue;
+            NSRect frame = VIMFWProgramsFrame(r, _guest, [self areaOf:base]);
+            if (!w) w = [self addWindow:entry frame:frame];
+            else if (!VIMFWProgramsSameRect(w.frame, frame, .6)) { w.placing = YES; [w setFrame:frame display:NO]; w.placing = NO; }
+        }
+        [gone removeObject:identifier]; w.restoring = nil; w.entry = entry; if (![w.title isEqual:entry[@"n"]]) w.title = entry[@"n"];
+        if (w.miniaturized) { w.minimizing = NO; [w deminiaturize:nil]; }
+        if (own) {
+            NSWindowStyleMask mask = NSWindowStyleMaskBorderless | NSWindowStyleMaskMiniaturizable | (entry[@"size"] ? NSWindowStyleMaskResizable : 0); if (w.styleMask != mask && !w.inLiveResize) w.styleMask = mask;
+            NSWindowLevel level = entry[@"top"] ? NSFloatingWindowLevel : NSNormalWindowLevel; if (w.level != level) w.level = level;
+            NSSize room = VIMFWSplitRoom([_slots[identifier] rectValue].origin, [self othersThan:identifier], NSMakeSize(_guest.width, _rows)); w.maxSize = NSMakeSize(MAX(80, room.width * scale), MAX(40, room.height * scale));
+            // Die linke obere Ecke bestimmt der Mac, die Groesse Windows.
+            if (!w.inLiveResize && !(w.sized && -w.sized.timeIntervalSinceNow < .6) && !entry[@"max"] && (fabs(NSWidth(w.frame) - size.width) > .6 || fabs(NSHeight(w.frame) - size.height) > .6)) {
+                w.placing = YES; [w setFrame:NSMakeRect(NSMinX(w.frame), NSMaxY(w.frame) - size.height, size.width, size.height) display:NO]; w.placing = NO;
+            }
+        }
+        [self placePicture:w];
+    }
+    for (NSNumber *identifier in gone) { VIMFWProgramWindow *w = _windows[identifier]; w.delegate = nil; [w orderOut:nil]; [w close]; [_windows removeObjectForKey:identifier]; }
+    for (NSDictionary *entry in m[@"list"]) if (_windows[entry[@"id"]] && !entry[@"min"]) [order addObject:entry[@"id"]];
+    [CATransaction commit];
+    // In Windows geschlossen.
+    for (NSNumber *identifier in _detached.copy) if (![listed containsObject:identifier]) { [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; }
+    if (!_detached.count) { [self endSplit]; return; }
+    [self stack:order]; [self focus:m[@"front"]];
+}
+- (void)carry:(VIMFWProgramWindow *)w {
+    NSEvent *press = _press; _press = nil;
+    if (self.view.inputHandler) self.view.inputHandler(@[@{@"type": @"btn", @"data": @{@"button": @"left", @"down": @NO}}]);
+    // Erst nach dieser Meldung: Der Aufruf kehrt unter Umstaenden erst zurueck, wenn die Maustaste losgelassen ist.
+    dispatch_async(dispatch_get_main_queue(), ^{ if (w.visible) [w performWindowDragWithEvent:press]; });
+}
+/// Der Helfer ist eingerichtet, jetzt laesst sich ein Fenster waehlen.
+- (void)prepared {
+    self.preparing = NO; [_link send:@{@"t": @"open"}];
+    [self tell:VIMLocalized(@"fw.detach.ready", @"Windows is ready") detail:VIMLocalized(@"fw.detach.ready-detail", @"Choose the window under “View” > “Detach Window”.")];
+}
+- (void)prepare:(id)sender {
+    if (self.engaged || !self.started) return;
+    self.preparing = YES; _waiting = NSDate.date;
+    [self plugPort:^(NSError *error) {
+        if (error) { self.preparing = NO; VIMPresentError(error, self.desktop); return; }
+        // Mit dem Eintrag startet die VM kuenftig gleich mit dem Anschluss.
+        if (!self.portConfigured) [self.machine saveSettings:@{VIMFWProgramWindowsKey: @NO} error:nil];
+        [self->_link send:@{@"t": @"hello"}];
+    }];
+}
+- (NSMenu *)detachMenu {
+    if (self.active || !self.started) return nil;
+    NSMenu *menu = [NSMenu new]; menu.autoenablesItems = NO; menu.delegate = self; _detachMenu = menu;
+    if (_link && !self.ready) [_link send:@{@"t": @"hello"}];
+    if (self.ready) [_link send:@{@"t": @"open"}];
+    [self fillDetachMenu:menu]; return menu;
+}
+- (void)fillDetachMenu:(NSMenu *)menu {
+    [menu removeAllItems];
+    if (!self.ready) {
+        NSMenuItem *item = [menu addItemWithTitle:self.preparing ? VIMLocalized(@"fw.detach.preparing", @"Setting up Windows …") : VIMLocalized(@"fw.detach.prepare", @"Set Up Windows for This …") action:@selector(prepare:) keyEquivalent:@""]; item.target = self; item.enabled = !self.preparing; return;
+    }
+    for (NSDictionary *entry in _open) {
+        NSMenuItem *item = [menu addItemWithTitle:entry[@"n"] action:@selector(toggleDetached:) keyEquivalent:@""]; item.target = self; item.representedObject = entry[@"id"];
+        item.state = [_detached containsObject:entry[@"id"]] ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    if (!_open.count) [menu addItemWithTitle:VIMLocalized(@"fw.programs.none-open", @"No program open") action:nil keyEquivalent:@""].enabled = NO;
+    if (self.split) { [menu addItem:NSMenuItem.separatorItem]; [menu addItemWithTitle:VIMLocalized(@"fw.detach.attach-all", @"Attach All") action:@selector(attachAll:) keyEquivalent:@""].target = self; }
+}
+- (void)toggleDetached:(NSMenuItem *)sender { if ([_detached containsObject:sender.representedObject]) [self attach:sender.representedObject]; else [self detach:sender.representedObject]; }
+- (void)attachAll:(id)sender { [self endSplit]; }
+- (VIMFWProgramWindow *)addWindow:(NSDictionary *)entry { return [self addWindow:entry frame:VIMFWProgramsFrame(VIMFWProgramsRect(entry), _guest, _area)]; }
+- (VIMFWProgramWindow *)addWindow:(NSDictionary *)entry frame:(NSRect)frame {
     VIMFWProgramWindow *w = [[VIMFWProgramWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     w.releasedWhenClosed = NO; w.identifier_ = entry[@"id"]; w.entry = entry; w.title = entry[@"n"]; w.opaque = NO; w.backgroundColor = NSColor.clearColor; w.hasShadow = YES;
     w.animationBehavior = NSWindowAnimationBehaviorNone; w.tabbingMode = NSWindowTabbingModeDisallowed; w.acceptsMouseMovedEvents = YES; w.minSize = NSMakeSize(80, 40); w.movable = NO;
     w.excludedFromWindowsMenu = !entry[@"main"]; w.collectionBehavior = entry[@"main"] ? NSWindowCollectionBehaviorManaged | NSWindowCollectionBehaviorParticipatesInCycle : NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
+    // Auch neben einer VM im Vollbild sichtbar.
+    if (self.split) { w.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary; w.movable = YES; }
     VIMFWProgramView *view = [[VIMFWProgramView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame), NSHeight(frame))]; view.mode = self; w.contentView = view; w.initialFirstResponder = view;
     w.delegate = self; w.windowController = self.controller; _windows[entry[@"id"]] = w;
     IOSurfaceRef surface = self.view.programSurface; if (surface) view.picture.contents = (__bridge id)surface;
@@ -370,7 +595,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     if (_wantedFront && ![front isEqual:_wantedFront] && _wantedUntil.timeIntervalSinceNow > 0) return;
     _wantedFront = nil; if (!front || [front isEqual:_front]) return;
     _front = front; VIMFWProgramWindow *w = _windows[front];
-    if (w && !w.keyWindow && w.canBecomeKeyWindow && NSApp.active && ([NSApp.keyWindow isKindOfClass:VIMFWProgramWindow.class] || !NSApp.keyWindow)) [w makeKeyWindow];
+    if (w && !w.keyWindow && w.canBecomeKeyWindow && NSApp.active && ([NSApp.keyWindow isKindOfClass:VIMFWProgramWindow.class] || !NSApp.keyWindow || (self.split && NSApp.keyWindow == self.desktop))) [w makeKeyWindow];
 }
 
 #pragma mark Mac-Fenster
@@ -405,6 +630,12 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 /// Windows bekommt den Platz, den der Nutzer auf dem Mac waehlt. Eigene Bewegungen nach einer Meldung aus Windows zaehlen nicht.
 - (void)send:(VIMFWProgramWindow *)w {
     if (w.placing || w.miniaturized || w.minimizing) return;
+    if (self.split) {
+        if (!_slots[w.identifier_]) return;
+        NSRect slot = _slots[w.identifier_].rectValue; NSSize size = VIMFWProgramsPixels(w.frame, _guest, [self areaOf:w]).size;
+        if (fabs(size.width - [w.entry[@"w"] doubleValue]) < 2 && fabs(size.height - [w.entry[@"h"] doubleValue]) < 2) return;
+        slot.size = size; w.sized = NSDate.date; [self move:w.identifier_ to:slot]; return;
+    }
     NSRect p = VIMFWProgramsPixels(w.frame, _guest, _area), old = VIMFWProgramsRect(w.entry);
     if (fabs(p.origin.x - old.origin.x) < 2 && fabs(p.origin.y - old.origin.y) < 2 && fabs(p.size.width - old.size.width) < 2 && fabs(p.size.height - old.size.height) < 2) return;
     [_link send:@{@"t": @"move", @"id": w.identifier_, @"x": @((long)p.origin.x), @"y": @((long)p.origin.y), @"w": @((long)p.size.width), @"h": @((long)p.size.height)}];
@@ -423,10 +654,15 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     // Der Ort aus dem Ereignis selbst: Beim Ziehen wandert das Fenster unter dem Zeiger mit.
     CGEventRef source = event.CGEvent; NSPoint p = NSEvent.mouseLocation;
     if (source) { CGPoint q = CGEventGetLocation(source); p = NSMakePoint(q.x, NSMaxY(NSScreen.screens.firstObject.frame) - q.y); }
-    NSPoint t = VIMFWProgramsPointer(p, _guest, _area); [self.view noteGuestInputPulse];
+    VIMFWProgramWindow *w = [event.window isKindOfClass:VIMFWProgramWindow.class] ? (VIMFWProgramWindow *)event.window : nil;
+    if (self.split && !w) return;
+    NSPoint t = VIMFWProgramsPointer(p, _guest, self.split ? [self areaOf:w] : _area); [self.view noteGuestInputPulse];
+    // Ein Ziehen nach unten endet am Streifen, sonst kaeme es auf dem Desktop an.
+    if (self.split) t.y = MIN(t.y, floor((MAX(_rows, NSMaxY(VIMFWProgramsRect(w.entry))) - 1) / _guest.height * 32767));
     self.view.inputHandler(@[@{@"type": @"abs", @"data": @{@"axis": @"x", @"value": @((int)t.x)}}, @{@"type": @"abs", @"data": @{@"axis": @"y", @"value": @((int)t.y)}}]);
 }
 - (void)button:(NSString *)button event:(NSEvent *)event down:(BOOL)down {
+    if ([button isEqual:@"left"]) _press = down ? event : nil;
     [self pointer:event]; if (self.view.inputHandler) self.view.inputHandler(@[@{@"type": @"btn", @"data": @{@"button": button, @"down": @(down)}}]);
 }
 - (void)wheel:(NSEvent *)event { [self pointer:event]; [self.view scrollWheel:event]; }
@@ -490,6 +726,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     return menu;
 }
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+    if (menu == _detachMenu) { [self fillDetachMenu:menu]; return; }
     [menu removeAllItems]; [menu addItemWithTitle:self.machine.name action:nil keyEquivalent:@""].enabled = NO;
     NSArray *open = _latest[@"list"]; BOOL any = NO;
     for (NSDictionary *entry in open) if (entry[@"main"] && [entry[@"n"] length]) {
@@ -522,7 +759,8 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         answered = YES; [c close]; if (self->_installer == c) self->_installer = nil;
         self.installing = NO; self->_waiting = NSDate.date;
         // Windows startet noch oder der Gast-Agent fehlt. Der Desktop bleibt sichtbar und die App versucht es weiter.
-        if (up && self.active && !self.ready) [self offerInstall];
+        if (up && self.engaged && !self.ready) [self offerInstall];
+        else if (!up && self.preparing && !self.ready) [self failed:VIMLocalized(@"fw.detach.sign-in", @"Sign in to Windows first. If you are signed in, check that the QEMU guest agent is installed in Windows.")];
     };
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ result(NO); });
     [c connectWithCompletion:^(NSError *error) {
@@ -538,11 +776,11 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     [a addButtonWithTitle:VIMLocalized(@"fw.programs.setup", @"Set Up")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
     VIMPresentAlert(a, self.desktop, ^(NSModalResponse r) {
         self.installing = NO;
-        if (r == NSAlertFirstButtonReturn && self.active) [self install]; else [self showDesktop];
+        if (r == NSAlertFirstButtonReturn && self.engaged) [self install]; else [self abandon];
     });
 }
 - (void)failed:(NSString *)reason {
-    [_installer close]; _installer = nil; self.installing = NO; [self note:reason]; [self showDesktop];
+    [_installer close]; _installer = nil; self.installing = NO; [self note:reason]; [self abandon];
     NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.programs.setup-failed", @"Windows could not be set up"); a.informativeText = reason; VIMPresentAlert(a, self.desktop, nil);
 }
 /// Legt den Quelltext ueber den Gast-Agenten in Windows ab. Windows uebersetzt ihn mit seinem eigenen Compiler.

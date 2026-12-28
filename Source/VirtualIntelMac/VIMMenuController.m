@@ -145,6 +145,8 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
     programs.enabled=session.supportsProgramWindows;programs.state=session.showsProgramWindows?NSControlStateValueOn:NSControlStateValueOff;
     NSMenuItem *open=[view addItemWithTitle:VIMLocalized(@"fw.programs.open", @"Open Program") action:nil keyEquivalent:@""];
     open.submenu=session.programMenu;open.enabled=open.submenu!=nil;
+    NSMenuItem *detach=[view addItemWithTitle:VIMLocalized(@"menu.detach-window", @"Detach Window") action:nil keyEquivalent:@""];
+    detach.submenu=session.detachMenu;detach.enabled=detach.submenu!=nil;
     [view addItem:NSMenuItem.separatorItem];
     NSMenuItem *resolution=[view addItemWithTitle:VIMLocalized(@"ui.resolution", @"Resolution") action:nil keyEquivalent:@""];
     resolution.identifier=@"vim.resolution";resolution.submenu=[NSMenu new];resolution.enabled=session!=nil;

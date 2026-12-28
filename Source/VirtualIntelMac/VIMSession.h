@@ -116,6 +116,11 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 - (IBAction)toggleProgramWindows:(nullable id)sender;
 /// Programs in the Windows Start menu, nil while the desktop shows.
 @property(nonatomic, readonly, nullable) NSMenu *programMenu;
+/// Open windows of Windows, to detach one of them from the desktop.
+@property(nonatomic, readonly, nullable) NSMenu *detachMenu;
+/// The Windows desktop shown in the VM window, in guest pixels.
+@property(nonatomic, readonly) NSSize windowsDesktopPixelSize;
+@property(nonatomic, readonly) CGFloat windowsEffectiveBackingScale;
 /// Applies a changed setting to the running VM.
 + (void)programWindowsChangedForMachine:(VIMMachine *)machine;
 /// Starts the VM if needed, then opens a program from its Start menu.

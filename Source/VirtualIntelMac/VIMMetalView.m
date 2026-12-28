@@ -164,7 +164,10 @@ static uint64_t VIMMonotonicTimeNs(void) {
 @property id<MTLTexture> lastPresentedTexture;
 @property id<MTLTexture> lastGuestTexture;
 @property id<MTLRenderPipelineState> nearestPipeline;
+// The part of the guest screen shown here. hiddenTop rows lie above it.
 @property CGSize guestPixelSize;
+@property NSUInteger hiddenTop;
+@property CGSize reportedPixelSize;
 @property(nonatomic, copy) NSString *diagnosticsDirectory;
 @property NSMutableSet *pressedKeys;
 @property NSTrackingArea *mouseTracking;
@@ -697,6 +700,15 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 - (NSWindow *)inputWindow {return self.inputProxy?self.inputProxy.window:self.window;}
 - (NSResponder *)inputResponder {return self.inputProxy?:self;}
 - (BOOL)canPresent {return self.programFrameHandler||(self.window&&self.window.visible&&!self.window.miniaturized);}
+// Program windows are fed without this view when it is replaced or cannot be seen.
+- (BOOL)presentsOnlyPrograms {
+    if(!self.programFrameHandler)return NO;
+    return !self.programsBesideView||!self.window.visible||self.window.miniaturized||!(self.window.occlusionState&NSWindowOcclusionStateVisible);
+}
+- (NSUInteger)hiddenRowsForHeight:(NSUInteger)height {
+    NSUInteger rows=self.hiddenRows[@(height)].unsignedIntegerValue;
+    return rows+200<=height?rows:0;
+}
 - (BOOL)isWindowVisiblyPresented {
     if(self.programFrameHandler)return !NSApp.hidden;
     NSWindow *window=self.window;
@@ -705,7 +717,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     return (window.occlusionState & NSWindowOcclusionStateVisible)!=0;
 }
 - (BOOL)isWindowFocused {
-    if(self.programFrameHandler)return self.inputProxy&&self.inputProxy.window.isKeyWindow&&NSApp.isActive;
+    if(self.programFrameHandler&&!(self.programsBesideView&&self.window.isKeyWindow))return self.inputProxy&&self.inputProxy.window.isKeyWindow&&NSApp.isActive;
     NSWindow *window=self.window;
     return window!=nil && window.isKeyWindow && NSApp.isActive && !self.hiddenOrHasHiddenAncestor;
 }
@@ -1199,6 +1211,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     if(pixels.width<=0||pixels.height<=0||frame.size.width<=0||frame.size.height<=0)return;
     CGFloat normalizedX=MAX(0,MIN(1,guestPixelPosition.x/pixels.width)),
             normalizedY=MAX(0,MIN(1,guestPixelPosition.y/pixels.height));
+    normalizedY=MAX(0,MIN(1,(guestPixelPosition.y-self.hiddenTop)/pixels.height));
     self.relativeCursorPoint=NSMakePoint(frame.origin.x+normalizedX*frame.size.width,
         frame.origin.y+(1-normalizedY)*frame.size.height);
     if(self.relativeMouseMode)[self updateRelativeCursorView];
@@ -1614,7 +1627,9 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     }
     [self noteGuestInputPulse];
     int x=(int)(MAX(0,MIN(1,(p.x-frame.origin.x)/frame.size.width))*32767);
-    int y=(int)(MAX(0,MIN(1,1-(p.y-frame.origin.y)/frame.size.height))*32767);
+    CGFloat down=MAX(0,MIN(1,1-(p.y-frame.origin.y)/frame.size.height)),shown=self.guestPixelSize.height;
+    if(self.hiddenTop&&shown>0)down=(self.hiddenTop+down*shown)/(self.hiddenTop+shown);
+    int y=(int)(down*32767);
     [self emit:@[@{@"type":@"abs",@"data":@{@"axis":@"x",@"value":@(x)}},
                  @{@"type":@"abs",@"data":@{@"axis":@"y",@"value":@(y)}}]];
 }
@@ -1802,21 +1817,23 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         return;
     }
     CGSize sourceSize=CGSizeMake(width,height);
-    if(!CGSizeEqualToSize(self.guestPixelSize,sourceSize)) {
-        self.guestPixelSize=sourceSize;
+    NSUInteger top=[self hiddenRowsForHeight:height];
+    self.hiddenTop=top;self.guestPixelSize=CGSizeMake(width,height-top);
+    if(!CGSizeEqualToSize(self.reportedPixelSize,sourceSize)) {
+        self.reportedPixelSize=sourceSize;
         if(self.guestPixelSizeChanged)self.guestPixelSizeChanged((uint32_t)width,(uint32_t)height);
     }
-    if(self.programFrameHandler) {
+    if(self.presentsOnlyPrograms) {
         [self encodeProgramWidth:width height:height stride:stride sourceTexture:sourceTexture completion:completion];
         return;
     }
     [self layout];
-    NSUInteger drawableW=width,drawableH=height;
+    NSUInteger drawableW=width,drawableH=height-top;
     // In fullscreen Direct-to-Display scanout, Apple Silicon's DCP hardware
     // scaler ignores CALayer.magnificationFilter=kCAFilterNearest while frames
     // are actively arriving. Render nearest-neighbor at native backing pixels so
     // the drawable is 1:1 with the physical panel and stays crisp at 120Hz.
-    if(self.nearestNeighborScaling&&self.nearestPipeline) {
+    if(self.nearestNeighborScaling&&self.nearestPipeline&&!top) {
         CGFloat backingScale=self.window.backingScaleFactor>0?self.window.backingScaleFactor:1.0;
         NSUInteger backingW=(NSUInteger)llround(self.presentationLayer.frame.size.width*backingScale);
         NSUInteger backingH=(NSUInteger)llround(self.presentationLayer.frame.size.height*backingScale);
@@ -1937,7 +1954,8 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     acquisitionEpoch:(NSUInteger)acquisitionEpoch submitted:(CFTimeInterval)submitted offered:(CFTimeInterval)offered
     completion:(void (^)(BOOL))completion {
     NSAssert(NSThread.isMainThread,@"Frame selection and encoding are main-thread owned");
-    if(!drawable || acquisitionEpoch!=self.displayEpoch || self.displaySleeping ||
+    NSUInteger top=[self hiddenRowsForHeight:height];
+    if((top&&drawableH!=height-top) || (!top&&drawableH<height) || !drawable || acquisitionEpoch!=self.displayEpoch || self.displaySleeping ||
        !self.window || !self.window.visible || self.window.miniaturized ||
        drawable.texture.width!=drawableW || drawable.texture.height!=drawableH ||
        (self.pendingSurfaceCompletion && (self.pendingSurfaceWidth!=width || self.pendingSurfaceHeight!=height ||
@@ -1964,7 +1982,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     // resource, not a new drawable or an additional copy.
     id<MTLTexture> presentedTexture=drawable.texture;
     id<MTLTexture> guestTexture=nil;
-    if(self.nearestNeighborScaling && self.nearestPipeline && (drawableW!=width || drawableH!=height)) {
+    if(!top && self.nearestNeighborScaling && self.nearestPipeline && (drawableW!=width || drawableH!=height)) {
         if(sourceTexture) {
             guestTexture=sourceTexture;
         } else {
@@ -1990,17 +2008,29 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         // Same GPU copy required by the command-line renderer; no CPU readback,
         // new pixel allocation, network frame encoding or intermediate texture.
         if(sourceTexture) {
-            [blit copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
-                sourceSize:MTLSizeMake(width,height,1) toTexture:presentedTexture destinationSlice:0
+            [blit copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,top,0)
+                sourceSize:MTLSizeMake(width,height-top,1) toTexture:presentedTexture destinationSlice:0
                 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
-        } else [blit copyFromBuffer:self.frameBuffer sourceOffset:0 sourceBytesPerRow:stride
-            sourceBytesPerImage:stride * height sourceSize:MTLSizeMake(width, height, 1)
+        } else [blit copyFromBuffer:self.frameBuffer sourceOffset:top*stride sourceBytesPerRow:stride
+            sourceBytesPerImage:stride * (height-top) sourceSize:MTLSizeMake(width, height-top, 1)
             toTexture:presentedTexture destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
         [blit endEncoding];
     }
+    // Detached windows need the whole guest screen, so the same frame also
+    // goes to their surface.
+    id<MTLTexture> programTarget=self.programFrameHandler&&self.programsBesideView?[self nextProgramFrameWidth:width height:height]:nil;
+    NSArray *programFrames=_programFrames;
+    if(programTarget) {
+        id<MTLBlitCommandEncoder> copy=[command blitCommandEncoder];
+        if(sourceTexture)[copy copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0) sourceSize:MTLSizeMake(width,height,1)
+            toTexture:programTarget destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        else [copy copyFromBuffer:self.frameBuffer sourceOffset:0 sourceBytesPerRow:stride sourceBytesPerImage:stride*height sourceSize:MTLSizeMake(width,height,1)
+            toTexture:programTarget destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        [copy endEncoding];
+    }
     NSUInteger epoch=self.displayEpoch;
     VIMPresentedFingerprint *fingerprint=nil;id<MTLBuffer> fingerprintOutput=nil;NSUInteger fingerprintWords=0;
-    if(self.measureFingerprint) {
+    if(self.measureFingerprint&&!top) {
         NSUInteger gx=(width+15)/16,gy=(height+15)/16;fingerprintWords=gx*gy*4;
         if(self.fingerprintBuffer.length<fingerprintWords*sizeof(uint32_t))
             self.fingerprintBuffer=[self.device newBufferWithLength:fingerprintWords*sizeof(uint32_t) options:MTLResourceStorageModeShared];
@@ -2099,6 +2129,12 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
                 self->_recentCompletionTimes[self->_recentCompletionHead]=doneAt;
                 self->_recentCompletionHead=(self->_recentCompletionHead+1)%120;
                 if(self->_recentCompletionCount<120)self->_recentCompletionCount++;}
+            if(current&&programTarget&&self.programFrameHandler&&programFrames==self->_programFrames) {
+                self->_programNext=(self->_programNext+1)%programFrames.count;
+                // Screenshots show the whole guest screen.
+                self.lastPresentedTexture=programTarget;self.lastGuestTexture=nil;
+                self.programFrameHandler(programTarget.iosurface);
+            }
             // Explicit developer diagnostic only. Snapshot our own shared frame
             // after successful GPU presentation, before returning its ownership.
             // No capture or filesystem work occurs in normal app launches.
@@ -2174,11 +2210,13 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 }
 
 - (BOOL)convertViewPoint:(NSPoint)viewPoint toGuestPixelPoint:(CGPoint *)outGuestPoint {
-    return [self.class convertViewPoint:viewPoint
+    BOOL inside=[self.class convertViewPoint:viewPoint
                            inViewBounds:self.bounds
                            contentFrame:self.presentationLayer.frame
                          guestPixelSize:self.currentGuestPixelSize
                       toGuestPixelPoint:outGuestPoint];
+    if(inside)outGuestPoint->y+=self.hiddenTop;
+    return inside;
 }
 
 - (NSArray<NSURL *> *)droppedLocalFileURLsFromDraggingInfo:(id<NSDraggingInfo>)sender {

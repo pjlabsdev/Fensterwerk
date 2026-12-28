@@ -34555,6 +34555,240 @@
           }
         }
       }
+    },
+    "menu.detach-window": {
+      "comment": "VIMMenuController.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenster abkoppeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detach Window"
+          }
+        }
+      }
+    },
+    "fw.detach.fixed-resolution": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows braucht dafür einen höheren Bildschirm. Unter „Darstellung“ > „Auflösung“ den Punkt „Auflösung an das Fenster anpassen“ einschalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows needs a taller screen for this. Turn on “Auto-Fit Window Resolution” under “View” > “Resolution”."
+          }
+        }
+      }
+    },
+    "fw.detach.no-room": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über dem Windows-Desktop ist nicht genug Platz. Das VM-Fenster niedriger machen und erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is not enough room above the Windows desktop. Make the VM window lower and try again."
+          }
+        }
+      }
+    },
+    "fw.detach.failed": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Fenster ließ sich nicht abkoppeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The window could not be detached"
+          }
+        }
+      }
+    },
+    "fw.detach.resolution-refused": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows hat den höheren Bildschirm nicht übernommen. Prüfen, ob die VMware Tools in Windows installiert sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows did not switch to the taller screen. Check that VMware Tools is installed in Windows."
+          }
+        }
+      }
+    },
+    "fw.detach.full": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für ein weiteres abgekoppeltes Fenster ist kein Platz. Eines der anderen andocken oder das VM-Fenster breiter machen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no room for another detached window. Attach one of the others or make the VM window wider."
+          }
+        }
+      }
+    },
+    "fw.detach.stubborn": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Programm lässt sein Fenster nicht verschieben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program does not let its window be moved."
+          }
+        }
+      }
+    },
+    "fw.detach.ready": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows ist bereit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows is ready"
+          }
+        }
+      }
+    },
+    "fw.detach.ready-detail": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Fenster unter „Darstellung“ > „Fenster abkoppeln“ wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the window under “View” > “Detach Window”."
+          }
+        }
+      }
+    },
+    "fw.detach.preparing": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows wird eingerichtet …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting up Windows …"
+          }
+        }
+      }
+    },
+    "fw.detach.prepare": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows dafür einrichten …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Windows for This …"
+          }
+        }
+      }
+    },
+    "fw.detach.attach-all": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle andocken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach All"
+          }
+        }
+      }
+    },
+    "fw.detach.sign-in": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst in Windows anmelden. Ist das erledigt, prüfen, ob der QEMU-Gast-Agent in Windows installiert ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to Windows first. If you are signed in, check that the QEMU guest agent is installed in Windows."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

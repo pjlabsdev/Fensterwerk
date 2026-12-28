@@ -58,6 +58,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^programFrameHandler)(IOSurfaceRef surface);
 /// The latest surface passed to the handler.
 @property(nonatomic, readonly, nullable) IOSurfaceRef programSurface;
+/// Program windows appear next to this view instead of in its place, so frames
+/// go to both. hiddenRows maps the height of a guest screen to the rows at its
+/// top that this view leaves out, because detached windows lie there.
+@property(nonatomic) BOOL programsBesideView;
+@property(nonatomic, copy, nullable) NSDictionary<NSNumber *, NSNumber *> *hiddenRows;
 /// The view in a program window that has the keyboard. It must be the first
 /// responder of its window. System shortcuts then stay with macOS.
 @property(nonatomic, weak, nullable) NSView *inputProxy;

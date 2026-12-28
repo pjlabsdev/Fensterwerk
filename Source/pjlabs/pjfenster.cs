@@ -1,10 +1,10 @@
-// Fensterwerk (PJ Labs): meldet der Mac-App die offenen Windows-Fenster und fuehrt ihre Befehle aus, fuer "Nur Windows-Programme".
+// Fensterwerk (PJ Labs): meldet der Mac-App die offenen Windows-Fenster und fuehrt ihre Befehle aus, fuer "Nur Windows-Programme" und abgekoppelte Fenster.
 // Laeuft in der Sitzung des Benutzers, gestartet von der Aufgabe "Fensterwerk Fenster". Spricht nur mit dem seriellen VirtIO-Anschluss der VM, nie mit dem Netz.
 // Eine Nachricht ist eine Zeile JSON. C# 5, damit der Compiler genuegt, den Windows 10 und 11 mitbringen.
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.IO;
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Web.Script.Serialization; using System.Windows.Forms; using Microsoft.Win32;
 class PjFenster : Form {
-    const int Version = 1; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.fenster";
+    const int Version = 2; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.fenster";
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] struct SIZE { public int W, H; }
     [StructLayout(LayoutKind.Sequential)] struct DIB { public int Type, Width, Height, WidthBytes; public short Planes, BitsPixel; public IntPtr Bits; public int HeaderSize, HeaderWidth, HeaderHeight; }
@@ -112,6 +112,8 @@ class PjFenster : Form {
     readonly Dictionary<uint, string> names = new Dictionary<uint, string>(); readonly HashSet<string> programs = new HashSet<string>();
     readonly bool rounded = Environment.OSVersion.Version.Build >= 22000 || Build() >= 22000;
     Link link; EventProc proc; uint taskbarCreated; bool on, dirty, secure, listing; string sent = ""; int heard, checkedDesktop, scanned; long moving;
+    // Abgekoppelt: Der Schirm ist nach oben verlaengert. In den obersten Zeilen (top) liegen die abgekoppelten Fenster (outs), darunter der gewohnte Desktop.
+    bool split; int top, wantTop, wantHeight, seq; readonly HashSet<long> outs = new HashSet<long>(), centered = new HashSet<long>(); readonly Dictionary<long, int[]> tries = new Dictionary<long, int[]>();
 
     static int Build() { try { return int.Parse((string)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0")); } catch (Exception) { return 0; } }
     [STAThread] static void Main() {
@@ -136,7 +138,7 @@ class PjFenster : Form {
     }
     protected override void OnFormClosing(FormClosingEventArgs e) { End(); base.OnFormClosing(e); }
     protected override void WndProc(ref Message m) {
-        if (taskbarCreated != 0 && m.Msg == (int)taskbarCreated && on) Taskbar(false);
+        if (taskbarCreated != 0 && m.Msg == (int)taskbarCreated && on && !split) Taskbar(false);
         base.WndProc(ref m);
     }
     void Send(Dictionary<string, object> d) { link.Send(json.Serialize(d)); }
@@ -148,7 +150,8 @@ class PjFenster : Form {
         heard = Environment.TickCount;
         switch (m["t"] as string) {
             case "hello": Hello(); break;
-            case "mode": if (Convert.ToBoolean(m["on"])) Begin(m.ContainsKey("fresh")); else End(); Send(new Dictionary<string, object> { { "t", "alive" } }); break;
+            case "mode": if (!Convert.ToBoolean(m["on"])) End(); else if (m.ContainsKey("top")) Split(m); else Begin(m.ContainsKey("fresh")); Send(new Dictionary<string, object> { { "t", "alive" } }); break;
+            case "open": Open(); break;
             case "programs": Programs(); break;
             case "run": Run(m["id"] as string); break;
             case "quit": End(); Application.Exit(); break;
@@ -165,10 +168,7 @@ class PjFenster : Form {
             case "close": PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); break;
             case "move":
                 if (IsIconic(h)) return; if (IsZoomed(h)) ShowWindow(h, 9);
-                RECT o, v; GetWindowRect(h, out o); v = Bounds(h);
-                int x = Convert.ToInt32(m["x"]), y = Convert.ToInt32(m["y"]), w = Convert.ToInt32(m["w"]), t = Convert.ToInt32(m["h"]);
-                // Der sichtbare Rand liegt innerhalb des Fensterrechtecks. SWP: ohne Aktivieren, ohne Reihenfolge, nicht warten.
-                SetWindowPos(h, IntPtr.Zero, x + o.L - v.L, y + o.T - v.T, w + (o.R - o.L) - (v.R - v.L), t + (o.B - o.T) - (v.B - v.T), 0x4014);
+                Fit(h, Convert.ToInt32(m["x"]), Convert.ToInt32(m["y"]), Convert.ToInt32(m["w"]), Convert.ToInt32(m["h"]));
                 break;
         }
         dirty = true;
@@ -178,11 +178,96 @@ class PjFenster : Form {
         keybd_event(0, 0, 0, UIntPtr.Zero); SetForegroundWindow(h);
     }
     void Begin(bool fresh) {
+        if (split) End();
         if (fresh) { sent = ""; dirty = true; }
         if (on) return;
         on = true; sent = ""; dirty = true; Taskbar(false); timer.Start();
     }
-    void End() { if (!on) return; on = false; timer.Stop(); Taskbar(true); }
+    void End() {
+        if (!on) return; on = false; timer.Stop();
+        if (split) { Shift(0); int i = 1; foreach (long h in outs) Place(new IntPtr(h), 40 * i, 40 * i++); outs.Clear(); split = false; seq = 0; }
+        Taskbar(true);
+    }
+
+    // Einzelne Fenster abkoppeln
+    void Split(Dictionary<string, object> m) {
+        if (on && !split) End();
+        if (!on) { on = split = true; top = 0; sent = ""; timer.Start(); }
+        int next = Convert.ToInt32(m["seq"]); if (next != seq || m.ContainsKey("fresh")) { sent = ""; tries.Clear(); }
+        seq = next; wantTop = Convert.ToInt32(m["top"]); wantHeight = Convert.ToInt32(m["h"]);
+        var now = new HashSet<long>(); foreach (object o in (object[])m["out"]) now.Add(Convert.ToInt64(o));
+        foreach (long h in outs) if (!now.Contains(h)) Place(new IntPtr(h), 60, top + 60);
+        outs.Clear(); outs.UnionWith(now); dirty = true;
+    }
+    // 0x4015: Groesse, Reihenfolge und Fokus bleiben, nicht warten.
+    static void Place(IntPtr h, int x, int y) {
+        if (!IsWindowVisible(h) || IsIconic(h)) return;
+        RECT o, v; GetWindowRect(h, out o); v = Bounds(h); SetWindowPos(h, IntPtr.Zero, x + o.L - v.L, y + o.T - v.T, 0, 0, 0x4015);
+    }
+    static void Fit(IntPtr h, int x, int y, int w, int t) {
+        // Der sichtbare Rand liegt innerhalb des Fensterrechtecks. SWP: ohne Aktivieren, ohne Reihenfolge, nicht warten.
+        RECT o, v; GetWindowRect(h, out o); v = Bounds(h);
+        SetWindowPos(h, IntPtr.Zero, x + o.L - v.L, y + o.T - v.T, w + (o.R - o.L) - (v.R - v.L), t + (o.B - o.T) - (v.B - v.T), 0x4014);
+    }
+    // Der Desktop rutscht mit der neuen Oberkante. Minimierte Fenster rechnet Windows selbst um, ihr Platz zaehlt ab dem Arbeitsbereich.
+    void Shift(int next) {
+        int by = next - top; top = next; if (by == 0) return;
+        EnumWindows((h, l) => {
+            uint pid; if (!IsWindowVisible(h) || IsIconic(h) || IsZoomed(h) || Shell.Contains(ClassOf(h)) || !IsMain(h) || Belongs(h, 0) != 0) return true;
+            GetWindowThreadProcessId(h, out pid); if (pid == (uint)Process.GetCurrentProcess().Id) return true;
+            RECT r = Bounds(h); Place(h, r.L, Math.Max(next, r.T + by)); return true;
+        }, IntPtr.Zero);
+    }
+    // Haelt den Arbeitsbereich unter dem Streifen. Windows setzt ihn nach jeder neuen Aufloesung zurueck.
+    bool Arrange(Rectangle screen) {
+        if (screen.Height != wantHeight) return false;
+        if (top != wantTop) Shift(wantTop);
+        var want = new RECT { L = screen.Left, T = top, R = screen.Right, B = screen.Bottom }; var now = new RECT();
+        IntPtr bar = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); RECT b;
+        if (bar != IntPtr.Zero && GetWindowRect(bar, out b) && b.T > top && b.T > screen.Bottom - screen.Height / 4) want.B = b.T;
+        SystemParametersInfo(0x30, 0, ref now, 0);
+        if ((now.L != want.L || now.T != want.T || now.R != want.R || now.B != want.B) && Try(0)) SystemParametersInfo(0x2F, 0, ref want, 2);
+        return true;
+    }
+    // Ein Fenster, das sich nicht setzen laesst, bleibt nach vier Versuchen, wo es ist. Mit Pausen, damit der Helfer nicht gegen ein Programm ankaempft.
+    bool Try(long h) {
+        int[] t; int now = Environment.TickCount; if (!tries.TryGetValue(h, out t)) tries[h] = t = new[] { 0, now - 10000 };
+        if (now - t[1] > 60000) t[0] = 0; if (t[0] >= 4 || now - t[1] < 300) return false;
+        t[0]++; t[1] = now; return true;
+    }
+    // Zu welchem abgekoppelten Fenster ein Fenster gehoert: es selbst, seine Dialoge und die Menues und Listen, die es im Streifen aufklappt.
+    long Belongs(IntPtr h, uint pid) {
+        IntPtr o = h; for (int i = 0; i < 10 && o != IntPtr.Zero; i++, o = GetWindow(o, 4)) if (outs.Contains(o.ToInt64())) return o.ToInt64();
+        if (pid == 0 || IsMain(h) || Bounds(h).T >= top) return 0;
+        IntPtr f = GetForegroundWindow(); uint p; long found = 0;
+        foreach (long x in outs) { GetWindowThreadProcessId(new IntPtr(x), out p); if (p == pid && (found == 0 || x == f.ToInt64())) found = x; }
+        return found;
+    }
+    // Was kein abgekoppeltes Fenster ist, bleibt unter dem Streifen.
+    void Keep(IntPtr h, RECT r, Rectangle screen) {
+        if (moving == h.ToInt64()) return; bool all = r.L <= screen.Left && r.T <= 0 && r.R >= screen.Right && r.B >= screen.Bottom;
+        if (IsZoomed(h) || all) {
+            var a = new RECT { L = screen.Left, T = top, R = screen.Right, B = screen.Bottom }; if (!all) SystemParametersInfo(0x30, 0, ref a, 0);
+            if ((Math.Abs(r.T - a.T) > 2 || Math.Abs(r.B - a.B) > 2) && a.T == top && Try(h.ToInt64())) Fit(h, a.L, a.T, a.R - a.L, a.B - a.T);
+        } else if (r.T < top && Try(h.ToInt64())) Place(h, r.L, top);
+    }
+    // Ein Dialog, den ein Programm auf dem Desktop oeffnet, kommt einmal vor sein abgekoppeltes Fenster.
+    void Center(IntPtr h, RECT r, long parent) {
+        if (r.B <= top || r.B - r.T > top - 24 || !centered.Add(h.ToInt64())) return;
+        if (centered.Count > 500) centered.Clear();
+        RECT p = Bounds(new IntPtr(parent)); Place(h, Math.Max(0, (p.L + p.R - r.R + r.L) / 2), Math.Max(24, Math.Min(top - (r.B - r.T), (p.T + p.B - r.B + r.T) / 2)));
+    }
+    void Open() {
+        var list = new List<object>(); uint own = (uint)Process.GetCurrentProcess().Id;
+        EnumWindows((h, l) => {
+            uint pid; GetWindowThreadProcessId(h, out pid); int cloaked;
+            if (pid == own || !IsWindowVisible(h) || Shell.Contains(ClassOf(h)) || !IsMain(h) || DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+            var title = new StringBuilder(512); InternalGetWindowText(h, title, 512);
+            if (title.Length > 0) list.Add(new Dictionary<string, object> { { "id", h.ToInt64() }, { "p", Program(pid) }, { "n", title.ToString() } });
+            return true;
+        }, IntPtr.Zero);
+        Send(new Dictionary<string, object> { { "t", "open" }, { "list", list } });
+    }
     static void Taskbar(bool show) {
         foreach (string c in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
             for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, c, null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, c, null)) ShowWindow(h, show ? 8 : 0);
@@ -197,7 +282,7 @@ class PjFenster : Form {
         if (!on) return;
         if (e == 0x20) { checkedDesktop = 0; dirty = true; return; }
         if (obj != 0 || child != 0 || h == IntPtr.Zero) return;
-        if (e == 0xA) moving = h.ToInt64(); else if (e == 0xB) moving = 0;
+        if (e == 0xA) { moving = h.ToInt64(); tries.Remove(moving); } else if (e == 0xB) moving = 0;
         dirty = true;
         // Beim Ziehen zaehlt jede Millisekunde, der Zeitgeber faengt nur den Rest auf.
         if (Environment.TickCount - scanned >= 5) Scan();
@@ -218,9 +303,13 @@ class PjFenster : Form {
         try { using (var p = Process.GetProcessById((int)pid)) n = p.ProcessName; } catch (Exception) { n = ""; }
         if (names.Count > 500) names.Clear(); names[pid] = n; return n;
     }
+    static bool IsMain(IntPtr h) {
+        int style = GetWindowLong(h, -16), ex = GetWindowLong(h, -20); bool caption = (style & 0xC00000) == 0xC00000, frame = (style & 0x40000) != 0;
+        return (ex & 0x40000) != 0 || GetWindow(h, 4) == IntPtr.Zero && (ex & 0x80) == 0 && ClassOf(h) != "#32768" && (caption || frame || (style & unchecked((int)0x80000000)) == 0);
+    }
     void Scan() {
         dirty = false; scanned = Environment.TickCount;
-        var list = new List<object>(); var screen = Screen.PrimaryScreen.Bounds; uint own = (uint)Process.GetCurrentProcess().Id;
+        var list = new List<object>(); var screen = Screen.PrimaryScreen.Bounds; bool settled = split && !secure && Arrange(screen); uint own = (uint)Process.GetCurrentProcess().Id;
         EnumWindows((h, l) => {
             if (!IsWindowVisible(h)) return true;
             int cloaked; if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
@@ -232,11 +321,18 @@ class PjFenster : Form {
             if (!small && (w < 2 || t < 2 || r.R <= screen.Left || r.B <= screen.Top || r.L >= screen.Right || r.T >= screen.Bottom)) return true;
             if ((ex & 0x80020) == 0x80020 && w >= screen.Width && t >= screen.Height) return true; // durchlaessige Folie ueber dem ganzen Schirm
             IntPtr owner = GetWindow(h, 4); bool caption = (style & 0xC00000) == 0xC00000, frame = (style & 0x40000) != 0;
-            bool main = (ex & 0x40000) != 0 || owner == IntPtr.Zero && (ex & 0x80) == 0 && c != "#32768" && (caption || frame || (style & unchecked((int)0x80000000)) == 0);
+            bool main = IsMain(h);
             if (small && !main) return true;
+            long to = 0;
+            if (split) {
+                // Der Mac braucht hier nur die abgekoppelten Fenster und was zu ihnen gehoert.
+                to = Belongs(h, pid); if (to == 0) { if (settled && main && !small) Keep(h, r, screen); return true; }
+                if (to != h.ToInt64()) { main = false; if (settled && caption && !small) Center(h, r, to); }
+            }
             var title = new StringBuilder(512); InternalGetWindowText(h, title, 512);
             var d = new Dictionary<string, object> { { "id", h.ToInt64() }, { "p", Program(pid) }, { "n", title.ToString() }, { "x", r.L }, { "y", r.T }, { "w", w }, { "h", t } };
             if (main) d["main"] = 1; else if (caption) d["dialog"] = 1;
+            if (to != 0) d["out"] = to;
             if (owner != IntPtr.Zero) d["owner"] = owner.ToInt64();
             if (small) d["min"] = 1; if (IsZoomed(h)) d["max"] = 1; else if (rounded && (caption || frame || c == "#32768")) d["round"] = (int)(8 * GetDpiForWindow(h) / 96);
             if (frame) d["size"] = 1; if ((ex & 8) != 0) d["top"] = 1;
@@ -244,6 +340,7 @@ class PjFenster : Form {
         }, IntPtr.Zero);
         var m = new Dictionary<string, object> { { "t", "windows" }, { "w", screen.Width }, { "h", screen.Height }, { "front", GetForegroundWindow().ToInt64() }, { "list", list } };
         if (secure) m["secure"] = 1; if (moving != 0) m["moving"] = moving;
+        if (split && top == wantTop && screen.Height == wantHeight) m["seq"] = seq;
         string s = json.Serialize(m); if (s == sent) return;
         sent = s; link.SendWindows(s);
     }

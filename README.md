@@ -19,6 +19,7 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
 - Einstellungen als kleine `.fensterwerk`-Datei sichern und importieren, mit Vergleich vor dem Übernehmen und „Import rückgängig“ (Menü „Ablage“ oder „Sicherung“)
 - [Nur Windows-Programme](docs/programmfenster.md): jedes Windows-Fenster als eigenes Mac-Fenster, ohne Desktop und Taskleiste (Windows 10 und 11)
+- [Einzelne Windows-Fenster abkoppeln](docs/programmfenster.md#einzelne-fenster-abkoppeln), der Desktop bleibt daneben offen
 - Jede neue VM ist eine eigenständige [`.fewe`-Datei](docs/fewe.md) mit Windows-Platte, Einstellungen, Hardwarekennungen und Protokoll. Sie öffnet sich auf jedem Mac mit Fensterwerk per Doppelklick
 - Änderungsprotokoll und Export unter „Sicherung“; das Protokoll liegt in der VM
 

@@ -27,6 +27,14 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine);
 /// Wechselt zwischen Programmfenstern und Desktop. Richtet Windows beim ersten Mal nach Rueckfrage ein.
 - (void)show;
 - (void)showDesktop;
+/// Einzelne Fenster sind abgekoppelt, der Windows-Desktop bleibt im VM-Fenster.
+@property(nonatomic, readonly) BOOL split;
+/// Verborgene Zeilen ueber dem Desktop dieser Groesse, 0 ohne abgekoppelte Fenster. Fragt die Sitzung beim Setzen der Aufloesung.
+- (NSInteger)hiddenRowsForDesktop:(NSSize)pixels;
+/// Holt alle abgekoppelten Fenster zurueck.
+- (void)endSplit;
+/// Untermenue mit den offenen Windows-Fenstern. Ein Haken heisst abgekoppelt. nil, solange nur Programme gezeigt werden.
+- (nullable NSMenu *)detachMenu;
 - (void)runProgram:(NSString *)identifier;
 - (void)stop;
 /// Untermenue mit den Programmen aus dem Startmenue. save: als Mac-Programm sichern statt oeffnen.

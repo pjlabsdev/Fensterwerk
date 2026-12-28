@@ -5867,6 +5867,13 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     return backing>0?backing:1.0;
 }
 - (NSSize)windowsRequestedPixelSizeForFactor:(CGFloat)factor {
+    NSSize pixels=[self windowsDesktopPixelSizeForFactor:factor];
+    // Rows above the desktop for detached windows. The VM window hides them.
+    if(!self.fwPrograms.active)pixels.height+=[self.fwPrograms hiddenRowsForDesktop:pixels];
+    return pixels;
+}
+- (NSSize)windowsDesktopPixelSize {return [self windowsDesktopPixelSizeForFactor:self.windowsEffectiveBackingScale];}
+- (NSSize)windowsDesktopPixelSizeForFactor:(CGFloat)factor {
     BOOL isXP=VIMIsXPWindowsGuest(self.machine.guest);
     NSSize programs=self.fwPrograms.screenSize;
     return VIMRequestedWindowsGuestPixelSizeWithin(programs.width>0?programs:self.displayView.bounds.size, factor,
@@ -5931,7 +5938,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     };
 }
 - (void)requestWindowsResolution:(NSSize)pixels {
-    if(!self.dynamicResolutionEnabled)return;
+    if(!self.dynamicResolutionEnabled){[self.fwPrograms endSplit];return;}
     BOOL changed=!NSEqualSizes(pixels,self.lastRequestedSize);
     if(changed) {
         self.lastRequestedSize=pixels;
@@ -5945,6 +5952,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 - (BOOL)supportsProgramWindows {return self.fwPrograms&&self.task.running;}
 - (BOOL)showsProgramWindows {return self.fwPrograms.active;}
 - (NSMenu *)programMenu {return self.fwPrograms.active?[self.fwPrograms programMenuForSaving:NO]:nil;}
+- (NSMenu *)detachMenu {return self.supportsProgramWindows?[self.fwPrograms detachMenu]:nil;}
 // A program window stands in for the VM window.
 - (BOOL)guestWindowIsKey {return self.window.keyWindow||self.displayView.inputProxy.window.keyWindow;}
 + (void)programWindowsChangedForMachine:(VIMMachine *)machine {
