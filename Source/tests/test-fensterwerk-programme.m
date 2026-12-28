@@ -16,8 +16,8 @@ int main(void) { @autoreleasepool {
     Is(VIMFWProgramsLines(buffer, Text(@"1}\n\n{\"b\"")), @[Text(@"{\"a\":1}")], @"Zeile ueber zwei Stuecke, leere Zeile faellt weg");
     Is(VIMFWProgramsLines(buffer, Text(@":2}\nx\n")), (@[Text(@"{\"b\":2}"), Text(@"x")]), @"Zwei Zeilen in einem Stueck"); Is(@(buffer.length), @0, @"Nichts bleibt uebrig");
     [buffer appendData:[NSMutableData dataWithLength:VIMFWProgramsLineLimit]]; VIMFWProgramsLines(buffer, Text(@"x")); Is(@(buffer.length), @1, @"Zu lange Zeile verworfen");
-        Is(@(VIMFWProgramsMessage(VIMFWProgramsLines(buffer, Text(@"{\"t\":\"left\"}\n")).firstObject) != nil), @NO, @"Der Rest einer verworfenen Zeile gilt nicht"); Is(@(buffer.length), @0, @"Danach geht es normal weiter");
-        Is(@(VIMFWProgramsMessage(Text(@"{\"t\":\"windows\",\"w\":1920,\"h\":1080,\"list\":[{\"id\":1,\"x\":0,\"y\":18446744073709551615,\"w\":100,\"h\":100}]}"))[@"list"] count] , @0, @"Zahl ueber 64 Bit faellt weg");
+    Is(@(VIMFWProgramsMessage(VIMFWProgramsLines(buffer, Text(@"{\"t\":\"left\"}\n")).firstObject) != nil), @NO, @"Der Rest einer verworfenen Zeile gilt nicht"); Is(@(buffer.length), @0, @"Danach geht es normal weiter");
+    Is(@([VIMFWProgramsMessage(Text(@"{\"t\":\"windows\",\"w\":1920,\"h\":1080,\"list\":[{\"id\":1,\"x\":0,\"y\":18446744073709551615,\"w\":100,\"h\":100}]}"))[@"list"] count]), @0, @"Zahl ueber 64 Bit faellt weg");
 
     // Fensterliste
     NSDictionary *w = @{@"id": @66, @"p": @"notepad", @"n": @"Büro – Editor", @"x": @100, @"y": @50, @"w": @800, @"h": @600, @"main": @1, @"size": @1, @"round": @16, @"fremd": @"x"};
