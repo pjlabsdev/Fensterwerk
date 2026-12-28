@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFensterwerk.h"
 #import "VIMLibraryViewController.h"
 #import "VIMLibraryLocation.h"
 #import "VIMMachine.h"
@@ -210,7 +211,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [icon.heightAnchor constraintEqualToConstant:48].active=YES;
     self.emptyState=[NSStackView stackViewWithViews:@[icon,self.emptyTitle,self.emptyDetail,
         [NSButton buttonWithTitle:VIMLocalized(@"library.new-mac", @"New Mac…") target:self action:@selector(newMac:)],
-        [NSButton buttonWithTitle:VIMLocalized(@"library.open-existing-mac", @"Open Existing Mac…") target:self action:@selector(openExistingMac:)]]];
+        [NSButton buttonWithTitle:VIMLocalized(@"library.open-existing-mac", @"Open Existing Mac…") target:self action:@selector(openExistingMac:)],
+        [NSButton buttonWithTitle:@"Windows-Platte importieren…" target:self action:@selector(importWindowsDisk:)]]];
     self.emptyState.orientation=NSUserInterfaceLayoutOrientationVertical;
     self.emptyState.alignment=NSLayoutAttributeCenterX;self.emptyState.spacing=16;
     self.emptyState.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:self.emptyState];
@@ -366,6 +368,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     NSString *path=URL.URLByResolvingSymlinksInPath.path;if(![paths containsObject:path])[paths addObject:path];
     [NSUserDefaults.standardUserDefaults setObject:paths forKey:@"VIMRegisteredPackages"];[self reloadLibrary];
 }
+- (void)importWindowsDisk:(id)sender {[VIMFWImport chooseForWindow:self.view.window];}
 - (void)openExistingMac:(id)sender {
     NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.canChooseFiles=YES;panel.allowsMultipleSelection=YES;
     panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:@"vintelmac"]];panel.prompt=VIMLocalized(@"library.add-to-library", @"Add to Library");

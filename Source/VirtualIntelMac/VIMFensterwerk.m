@@ -2,6 +2,10 @@
 #import "VIMMachine.h"
 #import "VIMNetworkDefaults.h"
 #import "VIMSession.h"
+#import "VIMFWDiskImport.h"
+#import "VIMGuestFamilies.h"
+#import "VIMLibraryLocation.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <objc/runtime.h>
 
 NSSize VIMFWResolution(id value) {
@@ -155,6 +159,74 @@ static NSString *currentSource;
     NSData *j = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:error];
     if (!j || ![j writeToURL:f options:NSDataWritingAtomic error:error]) return NO;
     return [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0600} ofItemAtPath:f.path error:error];
+}
+@end
+
+#pragma mark - Platte importieren
+static BOOL importing;
+static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:[n longLongValue] countStyle:NSByteCountFormatterCountStyleFile]; }
+@implementation VIMFWImport
++ (BOOL)active { return importing; }
++ (void)tell:(NSString *)message detail:(NSString *)detail window:(NSWindow *)window {
+    NSAlert *a = [NSAlert new]; a.messageText = message; a.informativeText = detail ?: @""; [a beginSheetModalForWindow:window completionHandler:nil];
+}
++ (NSURL *)tool { return [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Runtime/bin/qemu-img"]; }
++ (void)chooseForWindow:(NSWindow *)window {
+    if (importing || window.attachedSheet) return;
+    NSOpenPanel *o = [NSOpenPanel openPanel]; NSMutableArray *types = [NSMutableArray array];
+    for (NSString *e in VIMFWDiskFormats()) { UTType *t = [UTType typeWithFilenameExtension:e]; if (t) [types addObject:t]; }
+    o.allowedContentTypes = types; o.prompt = @"Prüfen"; o.message = @"Abbild der ganzen Platte des alten PCs wählen (VHDX, VHD, VMDK, QCOW2, IMG). Es wird nur gelesen.";
+    [o beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) {
+        if (r != NSModalResponseOK || !o.URL) return;
+        importing = YES; NSURL *disk = o.URL.URLByResolvingSymlinksInPath;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *e = nil; NSDictionary *d = VIMFWInspectDisk(disk, self.tool, &e);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                importing = NO;
+                if (d) [self confirm:disk inspected:d window:window]; else [self tell:@"Das Abbild passt nicht" detail:e.localizedDescription window:window];
+            });
+        });
+    }];
+}
++ (void)confirm:(NSURL *)disk inspected:(NSDictionary *)d window:(NSWindow *)window {
+    BOOL bios = [d[@"WindowsFirmware"] isEqual:@"bios"];
+    NSTextField *name = [NSTextField textFieldWithString:disk.lastPathComponent.stringByDeletingPathExtension]; [name.widthAnchor constraintEqualToConstant:280].active = YES;
+    NSPopUpButton *guest = [NSPopUpButton new], *bus = [NSPopUpButton new];
+    for (NSString *g in VIMSupportedGuests()) if (VIMIsWindowsGuest(g) && (bios || !VIMIsXPWindowsGuest(g))) { [guest addItemWithTitle:VIMReleaseNameForGuest(g)]; guest.lastItem.representedObject = g; }
+    [guest selectItemAtIndex:MAX(0, [guest indexOfItemWithRepresentedObject:@"win10"])];
+    for (NSArray *b in @[@[@"ahci", @"SATA"], @[@"nvme", @"NVMe"], @[@"ide", @"IDE"]]) { [bus addItemWithTitle:b[1]]; bus.lastItem.representedObject = b[0]; }
+    NSGridView *g = [NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:@"Name:"], name], @[[NSTextField labelWithString:@"Windows:"], guest], @[[NSTextField labelWithString:@"Anschluss im alten PC:"], bus]]];
+    g.columnSpacing = 10; g.rowSpacing = 8; [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
+    g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
+    NSAlert *a = [NSAlert new]; a.messageText = @"Platte als neue VM übernehmen?"; a.accessoryView = g;
+    a.informativeText = [NSString stringWithFormat:@"Plattengröße %@, Platzbedarf bis zu %@, Start über %@. Der Anschluss muss zum alten PC passen, sonst findet Windows beim Start seine Platte nicht.", Bytes(d[@"Size"]), Bytes(d[@"Required"]), bios ? @"BIOS" : @"UEFI"];
+    [a addButtonWithTitle:@"Importieren"]; [a addButtonWithTitle:@"Abbrechen"];
+    [a beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) {
+        if (r != NSAlertFirstButtonReturn) return;
+        NSString *title = [name.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet], *kind = guest.selectedItem.representedObject, *port = bus.selectedItem.representedObject;
+        dispatch_async(dispatch_get_main_queue(), ^{ [self run:disk inspected:d guest:kind name:title.length ? title : @"Alter PC" bus:port window:window]; });
+    }];
+}
++ (void)run:(NSURL *)disk inspected:(NSDictionary *)d guest:(NSString *)guest name:(NSString *)name bus:(NSString *)bus window:(NSWindow *)window {
+    if (importing) return;
+    importing = YES; NSProgress *progress = [NSProgress progressWithTotalUnitCount:1000];
+    NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, 320, 20)]; bar.indeterminate = NO; bar.maxValue = 1; bar.observedProgress = progress;
+    NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:@"„%@“ wird importiert", name]; a.informativeText = @"Die Platte wird kopiert und danach mit dem Abbild verglichen."; a.accessoryView = bar;
+    [a addButtonWithTitle:@"Abbrechen"];
+    [a beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) { if (r == NSAlertFirstButtonReturn) [progress cancel]; }];
+    id activity = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated reason:@"Plattenimport"]; NSURL *library = VIMLibraryLocation.currentURL;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *e = nil;
+        VIMMachine *m = [VIMMachine importWindowsDisk:disk inspected:d guest:guest name:name diskBus:bus library:library qemuImage:self.tool progress:progress error:&e];
+        if (m) [VIMFWProtocol machine:m.URL note:[NSString stringWithFormat:@"Platte importiert aus „%@“", disk.lastPathComponent]];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            importing = NO; [NSProcessInfo.processInfo endActivity:activity];
+            if (a.window.sheetParent) [window endSheet:a.window returnCode:NSModalResponseStop];
+            if (m) [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
+            if (m) [self tell:@"Die Platte ist importiert" detail:@"Die neue VM ist aus. Vor dem ersten Start lassen sich in ihren Einstellungen auf der Seite „Fensterwerk“ die Hardwarekennungen des alten PCs laden." window:window];
+            else if (!progress.cancelled) [self tell:@"Der Import ist fehlgeschlagen" detail:e.localizedDescription window:window];
+        });
+    });
 }
 @end
 

@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFensterwerk.h"
 #import "AppDelegate.h"
 #import "VIMLibraryLocation.h"
 #import "VIMLibraryViewController.h"
@@ -285,7 +286,7 @@
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     if([VIMDiskMaintenance hasActiveOperation])return NSTerminateCancel;
     if(self.quitConfirmationPending)return NSTerminateCancel;
-    if(VIMNewMachineWindow.isCreating) {
+    if(VIMNewMachineWindow.isCreating||VIMFWImport.active) {
         self.quitApproved=NO;
         NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.a-mac-is-being-created", @"A Mac is being created");
         alert.informativeText=VIMLocalized(@"app.wait-for-the-new-disk-to-finish-being-created-before", @"Wait for the new disk to finish being created before quitting. Your existing Macs are unchanged.");

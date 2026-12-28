@@ -31,6 +31,7 @@ else { Merken 'SystemUUID' $system.UUID 36 }
 try {
     $nummer = (Get-Partition -DriveLetter $env:SystemDrive.Substring(0, 1)).DiskNumber
     $platte = Get-PhysicalDisk | Where-Object { [string]$_.DeviceId -eq [string]$nummer } | Select-Object -First 1
+    if ($platte.BusType) { $hinweise += "Anschluss der Platte: $($platte.BusType) (beim Import in Fensterwerk angeben)" }
     $seriennummer = ([string]$platte.AdapterSerialNumber).Trim()
     if (-not $seriennummer) { $seriennummer = ([string]$platte.SerialNumber).Trim() }
     if ($seriennummer -match '^([0-9A-F]{4}_)+[0-9A-F]{4}\.?$') { $hinweise += 'DiskSerial: Windows nennt nur die EUI-64 der NVMe-Platte' }
