@@ -23,6 +23,7 @@ def key(n): return unicodedata.normalize('NFC', n).casefold()
 class State:
     """Was die App gerade freigibt. v zaehlt jede Aenderung, die der Helfer in Windows wissen muss."""
     def __init__(self): self.c, self.v, self.shares, self.clip, self.drops = threading.Condition(), 1, {}, False, {}
+        self.helper, self.asking, self.asked = 0, 0, 0.0
     def configure(self, m):
         with self.c:
             if 'ordner' in m:
@@ -43,6 +44,19 @@ class State:
         with self.c:
             i = uuid.uuid4().hex; self.drops[i] = (time.time(), files, {'id': i, 'x': int(m['x']), 'y': int(m['y']), 'dateien': out})
             self.v += 1; self.c.notify_all()
+    def poll(self, v, fassung):
+        with self.c:
+            self.asking += 1
+            if v == 0 or fassung != self.helper: self.helper = fassung; say({'helfer': fassung})
+        try: return self.wait(v)
+        finally:
+            with self.c: self.asking -= 1; self.asked = time.time()
+    def watch(self):
+        # Der Helfer fragt ohne Pause nach. Bleibt er weg, ist niemand mehr angemeldet oder Windows startet neu.
+        while True:
+            time.sleep(5)
+            with self.c:
+                if self.helper and not self.asking and time.time() - self.asked > 45: self.helper = 0; say({'helfer': 0})
     def wait(self, v):
         with self.c:
             self.c.wait_for(lambda: self.v != v, 25)
@@ -282,8 +296,7 @@ def own(old):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}; get = self.command == 'GET'
         if u.path == '/.pj-clip': return CLIP.get(self, q) if get else CLIP.put(self)
         if u.path == '/.pj-ereignis' and get:
-            if q.get('v') == '0': say({'helfer': int(q.get('fassung', 0))})
-            return self.reply(200, json.dumps(STATE.wait(int(q.get('v', 0)))).encode(), 'application/json')
+            return self.reply(200, json.dumps(STATE.poll(int(q.get('v', 0)), int(q.get('fassung', 0)))).encode(), 'application/json')
         parts = u.path.split('/')
         if parts[1] == '.pj-datei' and get and len(parts) == 4:
             d = STATE.drops.get(parts[2])
@@ -354,6 +367,7 @@ def spice(path):
         except OSError: pass
 
 def main():
+    threading.Thread(target=STATE.watch, daemon=True).start()
     if OPT.lauschen: threading.Thread(target=listen, args=(OPT.lauschen,), daemon=True).start()
     if OPT.spice: threading.Thread(target=spice, args=(OPT.spice,), daemon=True).start()
     # Endet die App, endet stdin und damit auch dieses Programm.
