@@ -309,7 +309,12 @@ static class Ui {
                     var s = item == null ? null : Pattern<SelectionItemPattern>(item, SelectionItemPattern.Pattern); if (s != null) { s.Select(); done = true; } try { x.Collapse(); } catch (Exception) { }
                 }
             }
-            if (!done) { try { n.E.SetFocus(); } catch (InvalidOperationException) { ClickOn(n, 1); } Thread.Sleep(30); Keys("strg+a"); Type(value); Thread.Sleep(60); }
+            if (!done) {
+                try { n.E.SetFocus(); } catch (InvalidOperationException) { ClickOn(n, 1); } Thread.Sleep(30);
+                // Mehrzeilige Felder kennen Strg+A nicht immer, ihr Text laesst sich dafuer direkt auswaehlen.
+                var x = Pattern<TextPattern>(n.E, TextPattern.Pattern); if (x != null) x.DocumentRange.Select(); else Keys("strg+a");
+                Thread.Sleep(20); Keys("entf"); Type(value); Thread.Sleep(60);
+            }
         }
         string now = Current(n); if (now == null) return "nicht prüfbar";
         if (t != null && n.Type != "Edit" ? false : now != value) throw new Fehler("„" + n.Name + "“ zeigt „" + Cut(now) + "“ statt „" + Cut(value) + "“.");
