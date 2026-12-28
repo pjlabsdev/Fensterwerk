@@ -11,7 +11,7 @@
 
 NSString *const VIMFWArchiveExtension = @"fewx";
 
-static NSString *Size(uint64_t bytes) { return [NSByteCountFormatter stringFromByteCount:(long long)bytes countStyle:NSByteCountFormatterCountStyleFile]; }
+static NSString *SizeText(uint64_t bytes) { return [NSByteCountFormatter stringFromByteCount:(long long)bytes countStyle:NSByteCountFormatterCountStyleFile]; }
 static uint64_t FreeSpace(NSURL *folder) {
     NSNumber *n = nil; [folder getResourceValue:&n forKey:NSURLVolumeAvailableCapacityForImportantUsageKey error:nil];
     // Externe Laufwerke melden diesen Wert nicht immer.
@@ -37,6 +37,7 @@ static NSString *Reason(FWXResult result, const FWXJob *job, BOOL reading) {
 @interface VIMFWArchiveRun : NSObject
 @property NSWindow *panel, *parent; @property NSTextField *title, *detail; @property NSProgressIndicator *bar; @property NSButton *cancel;
 @property(copy) NSString *phase; @property NSDate *began, *shown; @property(atomic) BOOL cancelled; @property NSURL *part; @property id activity, quitting;
+- (int)done:(uint64_t)done of:(uint64_t)total;
 @end
 static VIMFWArchiveRun *active;
 static int Progress(void *context, uint64_t done, uint64_t total) { return [(__bridge VIMFWArchiveRun *)context done:done of:total]; }
@@ -119,7 +120,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
             __block BOOL go = NO; dispatch_semaphore_t asked = dispatch_semaphore_create(0);
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.archive.tight", @"The space may not be enough");
-                a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.tight-detail", @"The backup will need up to about %@, %@ are free. If the drive gets full, the backup stops and the unfinished file is deleted."), Size(guess), Size(space)];
+                a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.tight-detail", @"The backup will need up to about %@, %@ are free. If the drive gets full, the backup stops and the unfinished file is deleted."), SizeText(guess), SizeText(space)];
                 [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")]; [a addButtonWithTitle:VIMLocalized(@"fw.archive.anyway", @"Back Up Anyway")];
                 VIMPresentAlert(a, run.panel, ^(NSModalResponse answer) { go = answer == NSAlertSecondButtonReturn; dispatch_semaphore_signal(asked); });
             });
@@ -142,7 +143,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
         dispatch_async(dispatch_get_main_queue(), ^{
             [run finish]; if (r == FWX_CANCELLED) return;
             if (problem) { Tell(title, problem, window); return; }
-            NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.archive.done", @"The VM is backed up"); a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.done-detail", @"%@ became %@. The file was read back completely and is intact."), Size(data), Size(size)];
+            NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.archive.done", @"The VM is backed up"); a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.done-detail", @"%@ became %@. The file was read back completely and is intact."), SizeText(data), SizeText(size)];
             [a addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")]; [a addButtonWithTitle:VIMLocalized(@"fw.archive.reveal", @"Show in Finder")];
             VIMPresentAlert(a, window, ^(NSModalResponse answer) { if (answer == NSAlertSecondButtonReturn) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[target]]; });
         });
@@ -163,7 +164,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
     NSString *name = [[(@(info.name) ?: @"") stringByReplacingOccurrencesOfString:@"/" withString:@"-"] stringByReplacingOccurrencesOfString:@":" withString:@"-"]; if (!name.length) name = file.lastPathComponent.stringByDeletingPathExtension;
     uint64_t data = info.data, logical = info.logical;
     NSSavePanel *p = [NSSavePanel savePanel]; p.nameFieldStringValue = [name stringByAppendingPathExtension:VIMPackageExtension]; p.prompt = VIMLocalized(@"fw.archive.restore-button", @"Restore"); p.directoryURL = file.URLByDeletingLastPathComponent;
-    p.message = [NSString stringWithFormat:VIMLocalized(@"fw.archive.restore-message", @"Restores “%@” as a new VM (.fewe) that needs about %@. The backup stays. Don’t run the restored VM and the original at the same time, they have the same identifiers."), name, Size(data)];
+    p.message = [NSString stringWithFormat:VIMLocalized(@"fw.archive.restore-message", @"Restores “%@” as a new VM (.fewe) that needs about %@. The backup stays. Don’t run the restored VM and the original at the same time, they have the same identifiers."), name, SizeText(data)];
     void (^chosen)(NSModalResponse) = ^(NSModalResponse answer) {
         if (answer != NSModalResponseOK || !p.URL) return;
         NSURL *target = [[p.URL.pathExtension.lowercaseString isEqual:VIMPackageExtension] ? p.URL.URLByDeletingPathExtension : p.URL URLByAppendingPathExtension:VIMPackageExtension];
@@ -177,7 +178,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
     // Eine vorhandene VM ersetzt die App nie, auch nicht nach der Rueckfrage des Sicherungsfensters.
     if ([NSFileManager.defaultManager fileExistsAtPath:target.path]) { Tell(VIMLocalized(@"fw.export.exists", @"A VM with this name already exists there."), VIMLocalized(@"fw.export.rename", @"Choose another name."), window); return; }
     NSNumber *sparse = nil; [folder getResourceValue:&sparse forKey:NSURLVolumeSupportsSparseFilesKey error:nil]; uint64_t need = sparse && !sparse.boolValue ? logical : data, space = FreeSpace(folder);
-    if (space && space < need) { Tell(title, [NSString stringWithFormat:VIMLocalized(@"fw.archive.restore-space", @"The VM needs %@, %@ are free. Free up space or choose another drive."), Size(need), Size(space)], window); return; }
+    if (space && space < need) { Tell(title, [NSString stringWithFormat:VIMLocalized(@"fw.archive.restore-space", @"The VM needs %@, %@ are free. Free up space or choose another drive."), SizeText(need), SizeText(space)], window); return; }
     NSURL *part = [folder URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.%@.teil", target.lastPathComponent, [NSUUID.UUID.UUIDString substringToIndex:8]]];
     VIMFWArchiveRun *run = [[VIMFWArchiveRun alloc] initWithTitle:[NSString stringWithFormat:VIMLocalized(@"fw.archive.restoring", @"Restoring “%@”"), target.lastPathComponent.stringByDeletingPathExtension] window:window part:part];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
