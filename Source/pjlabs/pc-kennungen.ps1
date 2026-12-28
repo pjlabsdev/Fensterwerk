@@ -26,6 +26,44 @@ Merken 'SystemSerial' $system.IdentifyingNumber 64
 if ($system.UUID -match '^(0{8}(-0{4}){3}-0{12}|F{8}(-F{4}){3}-F{12})$') { $hinweise += 'SystemUUID: vom PC nicht angegeben' }
 else { Merken 'SystemUUID' $system.UUID 36 }
 
+# Prozessor: Markenname und CPUID Leaf 1. Windows nennt ueber WMI nur EDX:EAX (ProcessorId). EBX und ECX liest ein
+# kleiner CPUID-Aufruf direkt vom Prozessor, nur in 64-Bit-PowerShell auf x64. Ohne den bleiben sie leer.
+if (-not (Get-Command Get-CpuidLeaf1 -ErrorAction SilentlyContinue)) {
+    function Get-CpuidLeaf1 {
+        if (-not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { return $null }
+        Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class PjCpuid {
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void Aufruf(uint blatt, uint[] aus);
+    [DllImport("kernel32.dll")] static extern IntPtr VirtualAlloc(IntPtr ort, UIntPtr laenge, uint art, uint schutz);
+    public static uint[] Lies() {
+        // push rbx; mov eax,ecx; xor ecx,ecx; cpuid; vier Register nach [rdx]; pop rbx; ret
+        byte[] code = { 0x53, 0x89, 0xC8, 0x31, 0xC9, 0x0F, 0xA2, 0x89, 0x02, 0x89, 0x5A, 0x04, 0x89, 0x4A, 0x08, 0x89, 0x52, 0x0C, 0x5B, 0xC3 };
+        IntPtr p = VirtualAlloc(IntPtr.Zero, (UIntPtr)code.Length, 0x3000, 0x40);
+        if (p == IntPtr.Zero) return null;
+        Marshal.Copy(code, 0, p, code.Length);
+        uint[] r = new uint[4];
+        ((Aufruf)Marshal.GetDelegateForFunctionPointer(p, typeof(Aufruf)))(1, r);
+        return r;
+    }
+}
+'@
+        [PjCpuid]::Lies()
+    }
+}
+try {
+    $cpu = @(Get-CimInstance Win32_Processor)[0]
+    Merken 'CPUModel' (([string]$cpu.Name) -replace '\s+', ' ') 48
+    $r = $null; try { $r = Get-CpuidLeaf1 } catch { $hinweise += "CPUID: nicht lesbar ($($_.Exception.Message))" }
+    if ($r -and $r.Count -eq 4) {
+        $r = @($r | ForEach-Object { [uint32]$_ })
+        foreach ($i in 0..3) { $werte[@('CPUID1EAX', 'CPUID1EBX', 'CPUID1ECX', 'CPUID1EDX')[$i]] = '{0:X8}' -f $r[$i] }
+    } elseif ($cpu.ProcessorId -match '^[0-9A-Fa-f]{16}$') {
+        $werte['CPUID1EAX'] = $cpu.ProcessorId.Substring(8, 8).ToUpper(); $werte['CPUID1EDX'] = $cpu.ProcessorId.Substring(0, 8).ToUpper()
+        $hinweise += 'CPUID1EBX, CPUID1ECX: nur in 64-Bit-PowerShell auf x64 lesbar, hier nicht angegeben'
+    } else { $hinweise += 'CPUID Leaf 1: nicht lesbar' }
+} catch { $hinweise += "CPU: nicht lesbar ($($_.Exception.Message))" }
+
 # Platte, auf der Windows liegt. Bei NVMe steht die echte Nummer in AdapterSerialNumber,
 # SerialNumber enthaelt dort die EUI-64 in der Form 0025_38B1_0123_4567.
 try {

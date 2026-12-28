@@ -237,7 +237,8 @@ static NSString *Name(NSString *key) {
         @"DisplayResolution": @"Auflösung", @"NetworkIsolated": @"Netz abgeschottet", @"NetworkMode": @"Netzwerkart", @"DriveShareEnabled": @"Mac-Ordner als Laufwerk",
         @"DriveFolderName": @"Ordner für das Laufwerk", @"TextClipboardEnabled": @"Zwischenablage für Text", @"MCPAccess": @"Zugriff für Claude", @"Description": @"Beschreibung",
         @"SharedFolders": @"Gemeinsame Ordner", @"MACAddress": @"MAC-Adresse", @"SystemManufacturer": @"Hersteller", @"SystemProduct": @"Modell",
-        @"SystemSerial": @"Seriennummer", @"SystemUUID": @"UUID", @"DiskSerial": @"Seriennummer der Platte"}; });
+        @"SystemSerial": @"Seriennummer", @"SystemUUID": @"UUID", @"DiskSerial": @"Seriennummer der Platte",
+        @"CPUModel": @"CPU-Modell", @"CPUID1EAX": @"CPUID Leaf 1 EAX", @"CPUID1EBX": @"CPUID Leaf 1 EBX", @"CPUID1ECX": @"CPUID Leaf 1 ECX", @"CPUID1EDX": @"CPUID Leaf 1 EDX"}; });
     return n[key] ?: key;
 }
 static NSString *Shown(id v, NSString *key) {
@@ -254,6 +255,7 @@ static NSString *Shown(id v, NSString *key) {
 @interface VIMFWPane ()
 @property VIMMachine *machine; @property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *); @property(copy) void (^refresh)(void);
 @property NSDictionary<NSString *, NSTextField *> *identityFields;
+@property id identityObserver;
 @end
 @implementation VIMFWPane
 static NSTextField *Label(NSString *s, BOOL heading) {
@@ -311,7 +313,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     NSButton *identity = [NSButton buttonWithTitle:@"Hardwarekennungen…" target:p action:@selector(editIdentity:)];
     identity.enabled = off && [machine.guest hasPrefix:@"win"];
     [rows addObject:@[e, identity]];
-    [rows addObject:@[e, Label(own ? [NSString stringWithFormat:@"%lu eigene Kennungen gesetzt.", (unsigned long)own] : @"Für den Umzug eines eigenen PCs: Hersteller, Modell, Seriennummern, UUID und MAC-Adresse.", NO)]];
+    [rows addObject:@[e, Label(own ? [NSString stringWithFormat:@"%lu eigene Kennungen gesetzt.", (unsigned long)own] : @"Für den Umzug eines eigenen PCs: Hersteller, Modell, Seriennummern, UUID, MAC-Adresse, CPU-Modell und CPUID Leaf 1.", NO)]];
     [rows addObject:@[e, Label(@"Alle Einstellungen und das Protokoll liegen in der VM und ziehen mit um.", NO)]];
     NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 12; g.rowSpacing = 9;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
@@ -328,6 +330,16 @@ static NSTextField *Label(NSString *s, BOOL heading) {
         NSTextField *f = [NSTextField textFieldWithString:Text(c, key, @"")]; f.placeholderString = [key isEqual:@"MACAddress"] ? VIMNetworkMACAddress(@{@"Identifier": c[@"Identifier"] ?: @""}) : @"Standard der VM";
         [f.widthAnchor constraintEqualToConstant:290].active = YES; fields[key] = f;
         [rows addObject:@[[NSTextField labelWithString:[Name(key) stringByAppendingString:@":"]], f]];
+        if ([key isEqual:@"CPUID1EAX"]) {
+            // Family, Model und Stepping stehen in EAX. Die Zeile folgt der Eingabe.
+            NSTextField *decoded = [NSTextField labelWithString:VIMFWCPUID1EAXSummary(f.stringValue)]; decoded.textColor = NSColor.secondaryLabelColor; decoded.font = [NSFont systemFontOfSize:11];
+            f.toolTip = @"Hexwert aus CPUID Leaf 1, genau 8 Ziffern. Family, Model und Stepping daraus gibt die VM an Windows weiter.";
+            [rows addObject:@[NSGridCell.emptyContentView, decoded]];
+            __weak NSTextField *weakDecoded = decoded;
+            self.identityObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSControlTextDidChangeNotification object:f queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+                weakDecoded.stringValue = VIMFWCPUID1EAXSummary([[(NSTextField *)n.object stringValue] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
+            }];
+        }
     }
     self.identityFields = fields;
     [rows addObject:@[NSGridCell.emptyContentView, [NSButton buttonWithTitle:@"Aus Datei laden…" target:self action:@selector(loadIdentity:)]]];
@@ -335,16 +347,17 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
     g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
     NSAlert *a = [NSAlert new]; a.messageText = @"Hardwarekennungen";
-    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen.";
+    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX; EBX, ECX und EDX dokumentieren den alten PC.";
     a.accessoryView = g; [a addButtonWithTitle:@"Sichern"]; [a addButtonWithTitle:@"Abbrechen"];
     [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
         self.identityFields = nil;
+        if (self.identityObserver) { [NSNotificationCenter.defaultCenter removeObserver:self.identityObserver]; self.identityObserver = nil; }
         if (r != NSAlertFirstButtonReturn) return;
         NSMutableDictionary *changes = [NSMutableDictionary dictionary]; NSMutableArray *bad = [NSMutableArray array];
         for (NSString *key in keys) {
             NSString *v = [fields[key].stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             BOOL mac = [key isEqual:@"MACAddress"];
-            if (mac || [key isEqual:@"SystemUUID"]) v = v.uppercaseString;
+            if (mac || [key isEqual:@"SystemUUID"] || VIMFWIsCPUIDKey(key)) v = v.uppercaseString;
             if (mac ? v.length && !VIMNetworkMACAddressIsValid(v) : !VIMFWIdentityValid(key, v)) [bad addObject:Name(key)];
             else if (![v isEqual:Text(c, key, @"")]) changes[key] = v;
         }
@@ -352,7 +365,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
             // Erst nach dem Schliessen dieses Blatts, sonst zeigt macOS das naechste nicht an.
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSAlert *w = [NSAlert new]; w.messageText = @"Nichts gesichert";
-                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64. Die Seriennummer der Platte fasst höchstens 20, weil SATA, NVMe und VirtIO nicht mehr übertragen.", [bad componentsJoinedByString:@", "]];
+                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64. Die Seriennummer der Platte fasst höchstens 20, weil SATA, NVMe und VirtIO nicht mehr übertragen, das CPU-Modell höchstens 48. CPUID-Felder sind genau 8 Hexziffern.", [bad componentsJoinedByString:@", "]];
                 [w beginSheetModalForWindow:self.window completionHandler:nil];
             });
         } else if (changes.count) self.commit(changes);
@@ -366,6 +379,8 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil; NSUInteger found = 0;
     if ([j isKindOfClass:NSDictionary.class]) for (NSString *key in self.identityFields)
         if ([j[key] isKindOfClass:NSString.class] && [j[key] length]) { self.identityFields[key].stringValue = j[key]; found++; }
+    NSTextField *eax = self.identityFields[@"CPUID1EAX"];
+    if (eax) [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:eax];
     ((NSButton *)sender).title = found ? [NSString stringWithFormat:@"%lu Werte geladen", (unsigned long)found] : @"Keine Kennungen in der Datei";
 }
 - (void)editRights:(id)sender {

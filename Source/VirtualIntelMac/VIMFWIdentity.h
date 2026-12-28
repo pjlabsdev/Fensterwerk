@@ -1,24 +1,36 @@
 // Fensterwerk (PJ Labs): Hardwarekennungen je Windows-VM, z. B. fuer den Umzug eines eigenen PCs.
+// Dazu gehoeren CPU-Modell (Markenname) und die Felder von CPUID Leaf 1 des alten PCs.
 // Nur Foundation, damit Source/tests/test-fensterwerk-kennung.m die Regeln ohne App und ohne VM prueft.
 // Fehlt eine Kennung oder ist sie leer, bleibt der bisherige Wert der VM.
 #pragma once
 #import <Foundation/Foundation.h>
 
 static inline NSArray<NSString *> *VIMFWIdentityKeys(void) {
-    return @[@"SystemManufacturer", @"SystemProduct", @"SystemSerial", @"SystemUUID", @"DiskSerial"];
+    return @[@"SystemManufacturer", @"SystemProduct", @"SystemSerial", @"SystemUUID", @"DiskSerial",
+             @"CPUModel", @"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"];
+}
+
+/// CPUID Leaf 1 (EAX, EBX, ECX, EDX) als genau 8 Hexziffern. Gross- oder Kleinschreibung gilt gleich.
+static inline BOOL VIMFWIsCPUIDKey(NSString *key) { return [@[@"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"] containsObject:key]; }
+static inline BOOL VIMFWIsHex32(NSString *s) {
+    if (s.length != 8) return NO;
+    for (NSUInteger i = 0; i < 8; i++) { unichar c = [s characterAtIndex:i]; if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'))) return NO; }
+    return YES;
 }
 
 /// Druckbares ASCII ohne Leerraum am Rand. SMBIOS kennt keine Umlaute.
 /// Plattennummern: Das Feld ist bei ATA, NVMe und VirtIO 20 Byte lang. QEMU kuerzt laengere still oder startet nicht (NVMe).
+/// CPU-Modell: Der Markenname von CPUID 0x80000002 bis 0x80000004 fasst hoechstens 48 Byte.
 static inline BOOL VIMFWIdentityValid(NSString *key, id value) {
     if (![value isKindOfClass:NSString.class]) return NO;
     NSString *s = value;
     if (!s.length) return YES;
+    if (VIMFWIsCPUIDKey(key)) return VIMFWIsHex32(s);
     if ([key isEqual:@"SystemUUID"]) {
         NSUUID *u = s.length == 36 ? [[NSUUID alloc] initWithUUIDString:s] : nil;
         return u && ![@[@"00000000-0000-0000-0000-000000000000", @"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"] containsObject:u.UUIDString];
     }
-    if (s.length > ([key isEqual:@"DiskSerial"] ? 20 : 64)) return NO;
+    if (s.length > ([key isEqual:@"DiskSerial"] ? 20 : [key isEqual:@"CPUModel"] ? 48 : 64)) return NO;
     for (NSUInteger i = 0; i < s.length; i++) { unichar c = [s characterAtIndex:i]; if (c < 0x20 || c > 0x7e) return NO; }
     return [s characterAtIndex:0] != ' ' && [s characterAtIndex:s.length - 1] != ' ';
 }
@@ -50,4 +62,39 @@ static inline NSString *VIMFWDiskSerial(NSDictionary *c) {
 static inline NSString *VIMFWDiskSerialOption(NSDictionary *c) {
     NSString *own = VIMFWIdentityValue(c, @"DiskSerial");
     return own ? [@",serial=" stringByAppendingString:VIMFWOption(own)] : @"";
+}
+
+/// Family, Model und Stepping aus EAX von CPUID Leaf 1 (Intel SDM, Vol. 2, CPUID): erweiterte Felder zaehlen bei Family 6 und 15 (Model) beziehungsweise 15 (Family).
+static inline void VIMFWDecodeCPUID1EAX(uint32_t eax, unsigned *family, unsigned *model, unsigned *stepping) {
+    unsigned f = (eax >> 8) & 0xF, m = (eax >> 4) & 0xF;
+    if (stepping) *stepping = eax & 0xF;
+    if (family) *family = f == 0xF ? f + ((eax >> 20) & 0xFF) : f;
+    if (model) *model = (f == 6 || f == 0xF) ? m | (((eax >> 16) & 0xF) << 4) : m;
+}
+
+/// EAX der eigenen Kennungen, falls gesetzt und gueltig.
+static inline BOOL VIMFWCPUID1EAXValue(NSDictionary *c, uint32_t *eax) {
+    NSString *v = VIMFWIdentityValue(c, @"CPUID1EAX"); if (!v) return NO;
+    unsigned x = 0; if (![[NSScanner scannerWithString:v] scanHexInt:&x]) return NO;
+    if (eax) *eax = x; return YES;
+}
+
+/// "Family 6, Model 0x9E (158), Stepping 9" fuer die Anzeige. Leer bei ungueltiger Eingabe.
+static inline NSString *VIMFWCPUID1EAXSummary(NSString *hex) {
+    unsigned x = 0, f, m, st;
+    if (!VIMFWIsHex32(hex) || ![[NSScanner scannerWithString:hex] scanHexInt:&x]) return @"";
+    VIMFWDecodeCPUID1EAX(x, &f, &m, &st);
+    return [NSString stringWithFormat:@"Family %u, Model 0x%X (%u), Stepping %u", f, m, m, st];
+}
+
+/// QEMU-Angabe fuer "-cpu": das vorgegebene Modell, dazu Markenname sowie Family, Model und Stepping aus EAX,
+/// soweit eigene Kennungen gesetzt sind. EBX, ECX und EDX bleiben Dokumentation der Quelle: Die Merkmalsbits
+/// bestimmt das gewaehlte CPU-Modell, und Anzahl der Kerne und APIC-Nummer in EBX gehoeren zur VM.
+static inline NSString *VIMFWCPUOption(NSString *cpu, NSDictionary *c) {
+    NSMutableString *o = [cpu mutableCopy];
+    NSString *name = VIMFWIdentityValue(c, @"CPUModel");
+    if (name) [o appendFormat:@",model-id=%@", VIMFWOption(name)];
+    uint32_t eax; unsigned f, m, st;
+    if (VIMFWCPUID1EAXValue(c, &eax)) { VIMFWDecodeCPUID1EAX(eax, &f, &m, &st); [o appendFormat:@",family=%u,model=%u,stepping=%u", f, m, st]; }
+    return o;
 }

@@ -26,5 +26,23 @@ int main(void) { @autoreleasepool {
         @[@"SystemProduct", @1, @NO], @[@"SystemProduct", NSNull.null, @NO], @[@"SystemUUID", pc, @YES], @[@"SystemUUID", [pc stringByAppendingString:@"0"], @NO],
         @[@"SystemUUID", @"4c4c454400423510 8054b7c04f4e3332", @NO], @[@"SystemUUID", @"00000000-0000-0000-0000-000000000000", @NO], @[@"SystemUUID", @"ffffffff-ffff-ffff-ffff-ffffffffffff", @NO]];
     for (NSArray *c in cases) Is(@(VIMFWIdentityValid(c[0], c[1])), c[2], [NSString stringWithFormat:@"%@ = %@", c[0], c[1]]);
+    // CPU-Modell und CPUID Leaf 1. Kaby Lake i7-7700: Family 6, Model 0x9E, Stepping 9. Ryzen 9 5950X: Family 0x19, Model 0x21, Stepping 0.
+    unsigned fam, mod, step;
+    VIMFWDecodeCPUID1EAX(0x000906E9, &fam, &mod, &step); Is(@[@(fam), @(mod), @(step)], (@[@6, @158, @9]), @"EAX Kaby Lake");
+    VIMFWDecodeCPUID1EAX(0x00A20F10, &fam, &mod, &step); Is(@[@(fam), @(mod), @(step)], (@[@25, @33, @0]), @"EAX Ryzen");
+    VIMFWDecodeCPUID1EAX(0x00000650, &fam, &mod, &step); Is(@[@(fam), @(mod), @(step)], (@[@6, @5, @0]), @"EAX Pentium II");
+    VIMFWDecodeCPUID1EAX(0x000F0650, &fam, &mod, &step); Is(@[@(fam), @(mod), @(step)], (@[@6, @0xF5, @0]), @"Model erweitert bei Family 6");
+    VIMFWDecodeCPUID1EAX(0x000F0540, &fam, &mod, &step); Is(@[@(fam), @(mod), @(step)], (@[@5, @4, @0]), @"Model nicht erweitert bei Family 5");
+    Is(VIMFWCPUID1EAXSummary(@"000906e9"), @"Family 6, Model 0x9E (158), Stepping 9", @"Anzeige"); Is(VIMFWCPUID1EAXSummary(@"906E9"), @"", @"Anzeige zu kurz");
+    Is(VIMFWCPUOption(@"host", plain), @"host", @"Vorgabe -cpu"); Is(VIMFWCPUOption(@"host,model=94", empty), @"host,model=94", @"Leer wie Vorgabe -cpu");
+    NSDictionary *cpuMove = @{@"Identifier": own, @"CPUModel": @"Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz", @"CPUID1EAX": @"000906E9", @"CPUID1EBX": @"04100800", @"CPUID1ECX": @"7FFAFBBF", @"CPUID1EDX": @"BFEBFBFF"};
+    Is(VIMFWCPUOption(@"host", cpuMove), @"host,model-id=Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz,family=6,model=158,stepping=9", @"Umzug -cpu");
+    Is(VIMFWCPUOption(@"host", @{@"CPUModel": @"A,B"}), @"host,model-id=A,,B", @"Komma im Modell");
+    Is(VIMFWCPUOption(@"host", @{@"CPUID1EAX": @"zzzzzzzz", @"CPUModel": @7}), @"host", @"Ungueltige CPU-Angaben");
+    NSArray *cpuCases = @[@[@"CPUModel", times(48), @YES], @[@"CPUModel", times(49), @NO], @[@"CPUModel", @"Prozessor µ", @NO], @[@"CPUModel", @" A", @NO],
+        @[@"CPUID1EAX", @"000906E9", @YES], @[@"CPUID1EAX", @"000906e9", @YES], @[@"CPUID1EAX", @"", @YES], @[@"CPUID1EAX", @"906E9", @NO], @[@"CPUID1EAX", @"000906E90", @NO],
+        @[@"CPUID1EBX", @"0x906E9", @NO], @[@"CPUID1ECX", @"0009 6E9", @NO], @[@"CPUID1EDX", @"GGGGGGGG", @NO], @[@"CPUID1EDX", @1, @NO]];
+    for (NSArray *c in cpuCases) Is(@(VIMFWIdentityValid(c[0], c[1])), c[2], [NSString stringWithFormat:@"%@ = %@", c[0], c[1]]);
+    Is(@([VIMFWIdentityKeys() containsObject:@"CPUID1ECX"]), @YES, @"Schluessel registriert");
     printf("%d von %d Pruefungen bestanden\n", checks - failed, checks); return failed != 0;
 } }

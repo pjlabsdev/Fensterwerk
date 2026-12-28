@@ -8,7 +8,8 @@ from unittest import mock
 SERVER = Path(__file__).resolve().parents[1] / 'pjlabs/fensterwerk_mcp.py'
 spec = importlib.util.spec_from_file_location('fensterwerk_mcp', SERVER); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 IDENTITY = {'SystemManufacturer': 'Dell Inc.', 'SystemProduct': 'OptiPlex 7050', 'SystemSerial': '5BT4N32',
-            'SystemUUID': '4C4C4544-0042-3510-8054-B7C04F4E3332', 'DiskSerial': 'S3Z8NB0K', 'MACAddress': '18:66:DA:12:34:56'}
+            'SystemUUID': '4C4C4544-0042-3510-8054-B7C04F4E3332', 'DiskSerial': 'S3Z8NB0K', 'MACAddress': '18:66:DA:12:34:56',
+            'CPUModel': 'Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz', 'CPUID1EAX': '000906E9', 'CPUID1EBX': '04100800', 'CPUID1ECX': '7FFAFBBF', 'CPUID1EDX': 'BFEBFBFF'}
 
 
 class Server(unittest.TestCase):

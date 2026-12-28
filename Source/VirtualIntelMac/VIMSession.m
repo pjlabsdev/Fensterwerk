@@ -2012,7 +2012,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             @"-L",bios,
             @"-machine",(uefiWindows?@"q35,hpet=off,vmport=on":(isWinXP?@"pc,hpet=off,vmport=on,max-ram-below-4g=3G":@"pc,hpet=on,vmport=on")),
             @"-accel",(appleSilicon||emulation)?@"tcg,tb-size=2048,thread=multi":@"hvf",
-            @"-cpu",cpu,
+            @"-cpu",VIMFWCPUOption(cpu,config),
             @"-smp",[NSString stringWithFormat:@"%lu,sockets=1,cores=%lu,threads=1",(unsigned long)effectiveCPU,(unsigned long)effectiveCPU],
             @"-m",winMemory,
             @"-rtc",@"base=localtime",

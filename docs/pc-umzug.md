@@ -1,6 +1,6 @@
 # Eigenen PC umziehen
 
-Fensterwerk kann einer Windows-VM die Kennungen des eigenen alten PCs geben: Hersteller, Modell, Seriennummer, UUID, Seriennummer der Systemplatte und MAC-Adresse.
+Fensterwerk kann einer Windows-VM die Kennungen des eigenen alten PCs geben: Hersteller, Modell, Seriennummer, UUID, Seriennummer der Systemplatte, MAC-Adresse, CPU-Modell und die Felder von CPUID Leaf 1.
 
 ## Platte übernehmen
 
@@ -14,7 +14,7 @@ Fensterwerk erkennt BIOS oder UEFI selbst, prüft den freien Platz, kopiert und 
 
 1. [`pc-kennungen.ps1`](../Source/pjlabs/pc-kennungen.ps1) auf den alten PC kopieren (Windows 8 oder neuer) und dort ausführen:
    `powershell -ExecutionPolicy Bypass -File pc-kennungen.ps1`
-   Das Skript liest nur und schreibt `pc-kennungen.json`. Platzhalter des Herstellers lässt es weg und nennt sie als Hinweis.
+   Das Skript liest nur und schreibt `pc-kennungen.json`. Platzhalter des Herstellers lässt es weg und nennt sie als Hinweis. CPUID Leaf 1 liest es in 64-Bit-PowerShell direkt vom Prozessor. Sonst liefert Windows nur EAX und EDX, dann fehlen EBX und ECX mit Hinweis.
 2. Die VM herunterfahren. In ihren Einstellungen auf der Seite „Fensterwerk“ „Hardwarekennungen…“ öffnen, „Aus Datei laden…“ wählen, Werte prüfen und sichern. Alternativ setzt Claude die Werte über `vm_set_config`, mit Rückfrage am Mac.
 3. Den alten PC nicht mehr im selben Netz betreiben, wenn die VM im Modus „bridged“ läuft. Zwei Geräte mit derselben MAC-Adresse stören sich.
 
@@ -23,5 +23,6 @@ Leere Felder behalten den Standard der VM. Änderungen stehen im Änderungsproto
 ## Grenzen
 
 - Windows und lizenzierte Programme können nach dem Umzug eine neue Aktivierung verlangen. Die läuft über den Hersteller. Die Kennungen sind kein Ersatz für eine Lizenzübertragung.
-- Mainboard, BIOS, Prozessor und TPM werden nicht übernommen. Volume-IDs ziehen mit der Platte um.
+- Vom Prozessor übernimmt die VM den Markenname (Anzeige in Windows) sowie Family, Model und Stepping aus EAX von CPUID Leaf 1. EBX, ECX und EDX werden gespeichert und angezeigt, die VM gibt sie nicht weiter: Die Merkmalsbits bestimmt das CPU-Modell der VM, Kernzahl und APIC-Nummer in EBX gehören zur VM. Befehlssätze des alten PCs entstehen dadurch nicht.
+- Mainboard, BIOS und TPM werden nicht übernommen. Volume-IDs ziehen mit der Platte um.
 - Nicht importieren lassen sich Platten mit 4096-Byte-Sektoren, Snapshots, verschlüsselte Abbilder und einzelne Partitionen.
