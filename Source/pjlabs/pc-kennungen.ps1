@@ -5,7 +5,7 @@ Aendert nichts am PC und sendet nichts. Schreibt nur die Ausgabedatei. Ab Window
 Aufruf:  powershell -ExecutionPolicy Bypass -File pc-kennungen.ps1 [-Ausgabe D:\pc-kennungen.json]
 Danach in Fensterwerk: Einstellungen der VM, Seite "Fensterwerk", "Hardwarekennungen...", "Aus Datei laden...".
 #>
-param([string]$Ausgabe = (Join-Path (Get-Location).Path 'pc-kennungen.json'))
+param([string]$Ausgabe = (Join-Path (Get-Location).Path 'pc-kennungen.json'), [switch]$Anzeigen)
 $ErrorActionPreference = 'Stop'
 $werte = [ordered]@{}; $hinweise = @()
 
@@ -85,6 +85,8 @@ if ($karten.Count) {
 } else { $hinweise += 'MACAddress: keine Netzwerkkarte gefunden' }
 
 if (-not $werte.Count) { Write-Error 'Keine Kennungen gefunden, keine Datei geschrieben.' }
+# -Anzeigen: nur ein JSON-Objekt auf die Standardausgabe, keine Datei (Fensterwerk liest so aus einer laufenden VM).
+if ($Anzeigen) { [pscustomobject]@{ Werte = $werte; Hinweise = @($hinweise) } | ConvertTo-Json -Depth 4 -Compress; return }
 [IO.File]::WriteAllText($Ausgabe, ($werte | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 $werte.GetEnumerator() | ForEach-Object { '{0,-20} {1}' -f $_.Key, $_.Value }
 $hinweise | ForEach-Object { "Hinweis: $_" }

@@ -2,6 +2,7 @@
 #import "VIMMachine.h"
 #import "VIMNetworkDefaults.h"
 #import "VIMSession.h"
+#import "VIMQMPConnection.h"
 #import "VIMFWDiskImport.h"
 #import "VIMFWVMImport.h"
 #import "VIMGuestFamilies.h"
@@ -344,7 +345,8 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     }
     self.identityFields = fields;
     NSStackView *sources = [NSStackView stackViewWithViews:@[[NSButton buttonWithTitle:@"Aus Datei laden…" target:self action:@selector(loadIdentity:)],
-                                                            [NSButton buttonWithTitle:@"Aus anderer VM lesen…" target:self action:@selector(readOtherVM:)]]]; sources.spacing = 8;
+                                                            [NSButton buttonWithTitle:@"Aus anderer VM lesen…" target:self action:@selector(readOtherVM:)],
+                                                            [NSButton buttonWithTitle:@"Aus laufender VM lesen…" target:self action:@selector(readRunningVM:)]]]; sources.spacing = 8;
     [rows addObject:@[NSGridCell.emptyContentView, sources]];
     NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 10; g.rowSpacing = 8;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
@@ -386,6 +388,10 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     }
     if ([o runModal] != NSModalResponseOK) return;
     NSError *error = nil; NSDictionary *r = VIMFWImportVM(o.URL, &error);
+    [self offerImport:r error:error fallbackName:o.URL.lastPathComponent sender:sender];
+}
+/// Zeigt gelesene Kennungen zur Kontrolle. „Übernehmen“ füllt die Felder, „Als Datei sichern…“ schreibt eine pc-kennungen.json.
+- (void)offerImport:(NSDictionary *)r error:(NSError *)error fallbackName:(NSString *)fallback sender:(NSButton *)sender {
     NSDictionary *values = r[@"Werte"];
     if (!values.count) {
         NSAlert *w = [NSAlert new]; w.messageText = r ? @"Keine Kennungen gefunden" : @"VM nicht gelesen";
@@ -395,7 +401,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     NSMutableString *text = [NSMutableString string];
     for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) if (values[key]) [text appendFormat:@"%@: %@\n", Name(key), values[key]];
     if ([r[@"Hinweise"] count]) [text appendFormat:@"\nHinweise:\n%@", [r[@"Hinweise"] componentsJoinedByString:@"\n"]];
-    NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:@"Kennungen aus „%@“ (%@)", [r[@"Name"] length] ? r[@"Name"] : o.URL.lastPathComponent, r[@"Art"]];
+    NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:@"Kennungen aus „%@“ (%@)", [r[@"Name"] length] ? r[@"Name"] : fallback, r[@"Art"]];
     a.informativeText = text; [a addButtonWithTitle:@"Übernehmen"]; [a addButtonWithTitle:@"Als Datei sichern…"]; [a addButtonWithTitle:@"Abbrechen"];
     for (;;) {
         NSModalResponse resp = [a runModal];
@@ -416,6 +422,73 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     NSTextField *eax = self.identityFields[@"CPUID1EAX"];
     if (eax) [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:eax];
     sender.title = [NSString stringWithFormat:@"%lu Werte übernommen", (unsigned long)found];
+}
+static const void *RunningReadKey = &RunningReadKey;
+/// Liest CPU-Name, CPUID Leaf 1 und die übrigen Kennungen aus dem Windows einer laufenden Fensterwerk-VM:
+/// pc-kennungen.ps1 läuft über den Gast-Agent mit -Anzeigen und liefert JSON. Es wird nichts im Gast verändert.
+- (void)readRunningVM:(NSButton *)sender {
+    NSMutableArray *vms = [NSMutableArray array];
+    for (NSDictionary *s in [VIMSession debugSessionSnapshots]) if ([s[@"guest"] hasPrefix:@"win"] && [s[@"qga_socket"] length]) [vms addObject:s];
+    if (!vms.count) {
+        NSAlert *w = [NSAlert new]; w.messageText = @"Keine laufende Windows-VM";
+        w.informativeText = @"Starte die VM, aus der gelesen werden soll, und warte, bis Windows oben ist. Der Gast-Agent muss in Windows laufen.";
+        [w runModal]; return;
+    }
+    NSString *script = [NSString stringWithContentsOfFile:[VIMFWExchange resource:@"pc-kennungen.ps1"] encoding:NSUTF8StringEncoding error:nil];
+    if (!script.length) {
+        NSAlert *w = [NSAlert new]; w.messageText = @"pc-kennungen.ps1 fehlt in der App"; [w runModal]; return;
+    }
+    NSPopUpButton *pop = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 320, 26) pullsDown:NO];
+    for (NSDictionary *s in vms) [pop addItemWithTitle:s[@"name"]];
+    NSAlert *a = [NSAlert new]; a.messageText = @"Aus laufender VM lesen";
+    a.informativeText = @"Führt pc-kennungen.ps1 im Windows der gewählten VM aus und liest CPU-Name, CPUID Leaf 1, UUID, Seriennummer, Platte und MAC. Im Gast wird nichts verändert.";
+    a.accessoryView = pop; [a addButtonWithTitle:@"Lesen"]; [a addButtonWithTitle:@"Abbrechen"];
+    if ([a runModal] != NSAlertFirstButtonReturn) return;
+    NSDictionary *vm = vms[MAX(0, pop.indexOfSelectedItem)];
+    NSString *b64 = [[script dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
+    NSString *wrapper = [NSString stringWithFormat:@"$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%@')))) -Anzeigen", b64];
+    NSString *enc = [[wrapper dataUsingEncoding:NSUTF16LittleEndianStringEncoding] base64EncodedStringWithOptions:0];
+    NSString *oldTitle = sender.title; sender.enabled = NO; sender.title = @"Lese …";
+    VIMQMPConnection *c = [[VIMQMPConnection alloc] initWithGuestAgentSocketPath:vm[@"qga_socket"]];
+    objc_setAssociatedObject(self, RunningReadKey, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    void (^finish)(NSDictionary *, NSString *) = ^(NSDictionary *result, NSString *problem) {
+        [c close]; objc_setAssociatedObject(self, RunningReadKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        sender.enabled = YES; sender.title = oldTitle;
+        if (!result) {
+            NSAlert *w = [NSAlert new]; w.messageText = @"Nicht gelesen"; w.informativeText = problem ?: @"Unbekannter Fehler."; [w runModal]; return;
+        }
+        [self offerImport:result error:nil fallbackName:vm[@"name"] sender:sender];
+    };
+    [c connectWithCompletion:^(NSError *error) {
+        if (error) { finish(nil, [@"Der Gast-Agent antwortet nicht: " stringByAppendingString:error.localizedDescription ?: @""]); return; }
+        NSDictionary *req = @{@"path": @"powershell.exe", @"arg": @[@"-NoProfile", @"-NonInteractive", @"-OutputFormat", @"Text", @"-EncodedCommand", enc], @"capture-output": @YES};
+        [c execute:@"guest-exec" arguments:req completion:^(id res, NSError *e) {
+            NSNumber *pid = [res isKindOfClass:NSDictionary.class] ? res[@"pid"] : nil;
+            if (e || ![pid isKindOfClass:NSNumber.class]) { finish(nil, e.localizedDescription ?: @"Windows hat den Befehl nicht angenommen."); return; }
+            [self pollReading:c pid:pid deadline:NSProcessInfo.processInfo.systemUptime + 90 vm:vm finish:finish];
+        }];
+    }];
+}
+- (void)pollReading:(VIMQMPConnection *)c pid:(NSNumber *)pid deadline:(double)deadline vm:(NSDictionary *)vm finish:(void (^)(NSDictionary *, NSString *))finish {
+    if (NSProcessInfo.processInfo.systemUptime >= deadline) { finish(nil, @"Zeitüberschreitung nach 90 Sekunden. Das Skript läuft vielleicht noch im Gast."); return; }
+    [c execute:@"guest-exec-status" arguments:@{@"pid": pid} completion:^(id r, NSError *e) {
+        if (e || ![r isKindOfClass:NSDictionary.class]) { finish(nil, e.localizedDescription ?: @"Ungültige Antwort des Gast-Agents."); return; }
+        if (![r[@"exited"] boolValue]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self pollReading:c pid:pid deadline:deadline vm:vm finish:finish]; });
+            return;
+        }
+        NSString *out = [r[@"out-data"] isKindOfClass:NSString.class] ? r[@"out-data"] : nil;
+        NSData *data = out ? [[NSData alloc] initWithBase64EncodedString:out options:0] : nil;
+        id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSDictionary *vals = [json isKindOfClass:NSDictionary.class] ? json[@"Werte"] : nil;
+        if (![vals isKindOfClass:NSDictionary.class] || !vals.count) {
+            NSData *err = [r[@"err-data"] isKindOfClass:NSString.class] ? [[NSData alloc] initWithBase64EncodedString:r[@"err-data"] options:0] : nil;
+            NSString *t = err.length ? [[NSString alloc] initWithData:err encoding:NSUTF8StringEncoding] : nil;
+            finish(nil, t.length ? [t substringToIndex:MIN(t.length, 600)] : @"Das Skript hat keine Kennungen geliefert."); return;
+        }
+        NSArray *notes = [json[@"Hinweise"] isKindOfClass:NSArray.class] ? json[@"Hinweise"] : @[];
+        finish(VIMFWImportResult(@"laufende VM", vm[@"name"] ?: @"", [vals mutableCopy], [notes mutableCopy]), nil);
+    }];
 }
 - (void)loadIdentity:(id)sender {
     NSOpenPanel *o = [NSOpenPanel openPanel]; o.canChooseDirectories = NO; o.message = @"Datei „pc-kennungen.json“ vom alten PC wählen.";
