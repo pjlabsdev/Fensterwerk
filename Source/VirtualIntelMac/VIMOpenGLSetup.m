@@ -73,7 +73,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
     if(![self.machine.configuration[@"InstallState"] isEqual:@"installing"]||![self.profile[@"Enabled"] boolValue]||
        ![journal[@"Phase"] isEqual:@"awaiting-os-install"]||![journal[@"Identifier"] isEqual:machine]||
        ![[NSUUID alloc] initWithUUIDString:machine]||![[NSUUID alloc] initWithUUIDString:volume]){
-        completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-does-not-have-an-interrupted-automatic-installation-to", @"This Mac does not have an interrupted automatic installation to resume. Its existing system was not changed.")));return;
+        completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-does-not-have-an-interrupted-automatic-installation-to", @"This VM does not have an interrupted automatic installation to resume. Its existing system was not changed.")));return;
     }
     NSURL *support=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Runtime/OpenGLGuests/snowleopard/opengl-install-bootstrap"];
     [self.agent stageFiles:@{@"opengl-install-bootstrap":support} progress:nil completion:^(NSDictionary *receipt,NSError *failure){
@@ -377,7 +377,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
 }
 - (void)resumeInitialGraphics:(void (^)(NSDictionary *,NSError *))completion {
     if(self.initialGraphicsInstallAttempted){
-        completion(nil,SetupError(VIMLocalized(@"openglsetup.graphics-setup-did-not-finish-restart-this-mac-to-try", @"Graphics setup did not finish. Restart this Mac to try again.")));return;
+        completion(nil,SetupError(VIMLocalized(@"openglsetup.graphics-setup-did-not-finish-restart-this-mac-to-try", @"Graphics setup did not finish. Restart this VM to try again.")));return;
     }
     self.initialGraphicsInstallAttempted=YES;
     // Recovery already installed our helper on the authorized target. It
@@ -386,7 +386,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
         completion:^(NSDictionary *result,NSError *error){
         if(error||![result[@"exitcode"] isEqual:@0]){
             NSString *detail=[[NSString alloc] initWithData:result[@"stderr"]?:NSData.data encoding:NSUTF8StringEncoding];
-            completion(nil,error?:SetupError(detail.length?detail:VIMLocalized(@"openglsetup.graphics-setup-couldn-t-finish-restart-this-mac-to-try", @"Graphics setup couldn’t finish. Restart this Mac to try again.")));return;
+            completion(nil,error?:SetupError(detail.length?detail:VIMLocalized(@"openglsetup.graphics-setup-couldn-t-finish-restart-this-mac-to-try", @"Graphics setup couldn’t finish. Restart this VM to try again.")));return;
         }
         [self advance:completion];
     }];
@@ -459,14 +459,14 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
                 if(self.bootUUID){[self advanceReport:report completion:completion];return;}
                 if(report[@"BootSessionUUID"]){
                     if(![report[@"BootSessionUUID"] isKindOfClass:NSString.class]||![[NSUUID alloc] initWithUUIDString:report[@"BootSessionUUID"]]){
-                        completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-s-control-session-could-not-be-identified-safely", @"This Mac’s control session could not be identified safely.")));return;
+                        completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-s-control-session-could-not-be-identified-safely", @"This VM’s control session could not be identified safely.")));return;
                     }
                     self.bootUUID=report[@"BootSessionUUID"];[self advanceReport:report completion:completion];return;
                 }
                 [self.agent runExecutable:@"/usr/sbin/sysctl" arguments:@[@"-n",@"kern.bootsessionuuid"] timeout:0 completion:^(NSDictionary *boot,NSError *issue){
                     NSString *value=[[NSString alloc] initWithData:boot[@"stdout"]?:NSData.data encoding:NSUTF8StringEncoding];
                     value=[value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-                    if(issue||![[NSUUID alloc] initWithUUIDString:value]){completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-s-boot-session-could-not-be-identified-safely", @"This Mac’s boot session could not be identified safely.")));return;}
+                    if(issue||![[NSUUID alloc] initWithUUIDString:value]){completion(nil,SetupError(VIMLocalized(@"openglsetup.this-mac-s-boot-session-could-not-be-identified-safely", @"This VM’s boot session could not be identified safely.")));return;}
                     self.bootUUID=value;[self advanceReport:report completion:completion];
                 }];
             }];
@@ -484,7 +484,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
             // host-staged timezone NSData makes that JSON writer abort. A
             // transport error is not evidence that a utility needs replacing.
             if(error||self.statusRepairAttempted){
-                completion(nil,error?:SetupError(VIMLocalized(@"openglsetup.the-virtual-mac-s-setup-status-is-unavailable-the-guest", @"The virtual Mac’s setup status is unavailable. The guest support log was retained for diagnosis.")));return;
+                completion(nil,error?:SetupError(VIMLocalized(@"openglsetup.the-virtual-mac-s-setup-status-is-unavailable-the-guest", @"The VM’s setup status is unavailable. The guest support log was retained for diagnosis.")));return;
             }
             self.statusRepairAttempted=YES;
             [self repairStatus:completion];return;
@@ -517,7 +517,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
             [VIMOpenGLGuestForSystemVersion(report[@"ProductVersion"]) isEqual:self.machine.guest];
         if(issue||![reply[@"exitcode"] isEqual:@0]||![report isKindOfClass:NSDictionary.class]){
             [self logFailedVerification:@"Bundled setup status" reply:reply error:issue];
-            completion(nil,issue?:SetupError(VIMLocalized(@"vimopenglsetup.the-virtual-mac-s-setup-status-couldn-t-be", @"The virtual Mac’s setup status couldn’t be read. Restart it, then try again.")));return;
+            completion(nil,issue?:SetupError(VIMLocalized(@"vimopenglsetup.the-virtual-mac-s-setup-status-couldn-t-be", @"The VM’s setup status couldn’t be read. Restart it, then try again.")));return;
         }
         // Keep the staged reporter across an early Disk Arbitration wait.
         // Never fall back to the known-broken old tool or transfer it again.
@@ -772,7 +772,7 @@ static NSDictionary *BundledGraphics(NSURL *support,NSString *guest,NSError **er
             }
             if(failure||![reply[@"exitcode"] isEqual:@0]){
                 [self logFailedVerification:VIMLocalized(@"openglsetup.audio-routing-verification", @"Audio routing verification") reply:reply error:failure];
-                completion(nil,failure?:SetupError(VIMLocalized(@"openglsetup.the-virtual-mac-s-sound-devices-are-not-ready-graphics", @"The virtual Mac’s sound devices are not ready. Graphics setup is preserved; the audio diagnostic state was retained.")));return;
+                completion(nil,failure?:SetupError(VIMLocalized(@"openglsetup.the-virtual-mac-s-sound-devices-are-not-ready-graphics", @"The VM’s sound devices are not ready. Graphics setup is preserved; the audio diagnostic state was retained.")));return;
             }
             self.audioInitialized=YES;[self advanceReport:report completion:completion];
         }];return;

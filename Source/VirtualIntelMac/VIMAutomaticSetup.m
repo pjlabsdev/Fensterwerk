@@ -93,7 +93,7 @@ static BOOL PrivateCredential(struct stat *st) {return S_ISREG(st->st_mode)&&st-
     NSMutableDictionary *query=[identity mutableCopy];query[(__bridge id)kSecReturnData]=@YES;query[(__bridge id)kSecMatchLimit]=(__bridge id)kSecMatchLimitOne;
     query[(__bridge id)kSecUseAuthenticationUI]=(__bridge id)kSecUseAuthenticationUIFail;
     CFTypeRef result=NULL;OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)query,&result);
-    if(status!=errSecSuccess){SetupFailure(error,VIMLocalized(@"automaticsetup.enter-the-virtual-mac-s-setup-password-again-its-saved", @"Enter the virtual Mac’s setup password again. Its saved credential is not available on this Mac."));return nil;}
+    if(status!=errSecSuccess){SetupFailure(error,VIMLocalized(@"automaticsetup.enter-the-virtual-mac-s-setup-password-again-its-saved", @"Enter the VM’s setup password again. Its saved credential is not available on this Mac."));return nil;}
     NSData *data=CFBridgingRelease(result);NSString *password=[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if(!password||![self savePassword:password identifier:identifier error:error])return nil;
     NSMutableDictionary *cleanup=[identity mutableCopy];cleanup[(__bridge id)kSecUseAuthenticationUI]=(__bridge id)kSecUseAuthenticationUIFail;
@@ -120,7 +120,7 @@ static BOOL PrivateCredential(struct stat *st) {return S_ISREG(st->st_mode)&&st-
         @"MachineIdentifier":machine.configuration[@"Identifier"],@"VolumeUUID":target[@"VolumeUUID"],@"Enabled":@NO} mutableCopy];
     if(profile) {
         if(![profile[@"MachineIdentifier"] isEqual:machine.configuration[@"Identifier"]]||
-           ![profile[@"VolumeUUID"] isEqual:target[@"VolumeUUID"]]){SetupFailure(error,VIMLocalized(@"automaticsetup.the-saved-automatic-setup-target-does-not-match-this-mac", @"The saved automatic setup target does not match this Mac."));return nil;}
+           ![profile[@"VolumeUUID"] isEqual:target[@"VolumeUUID"]]){SetupFailure(error,VIMLocalized(@"automaticsetup.the-saved-automatic-setup-target-does-not-match-this-mac", @"The saved automatic setup target does not match this VM."));return nil;}
         if(![self validateUsername:profile[@"Username"] error:error])return nil;
         for(NSString *key in @[@"Enabled",@"Username",@"FileSharing",@"RemoteLogin",@"AutomaticLogin"])if(profile[key])policy[key]=profile[key];
     }
@@ -142,7 +142,7 @@ static BOOL PrivateCredential(struct stat *st) {return S_ISREG(st->st_mode)&&st-
     task.arguments=@[@"makehybrid",@"-hfs",@"-hfs-volume-name",@"VIM Setup",@"-o",output.path,content.path];
     task.standardInput=NSFileHandle.fileHandleWithNullDevice;task.standardOutput=handle;task.standardError=handle;
     BOOL launched=[task launchAndReturnError:error];if(launched)[task waitUntilExit];[handle closeFile];
-    if(!launched||task.terminationStatus){SetupFailure(error,VIMLocalized(@"automaticsetup.the-automatic-setup-disc-could-not-be-prepared-its-diagnostic", @"The automatic setup disc could not be prepared. Its diagnostic files were retained in this Mac’s State folder."));return nil;}
+    if(!launched||task.terminationStatus){SetupFailure(error,VIMLocalized(@"automaticsetup.the-automatic-setup-disc-could-not-be-prepared-its-diagnostic", @"The automatic setup disc could not be prepared. Its diagnostic files were retained in this VM’s State folder."));return nil;}
     // Only this stopped VM's generated file is replaced. Never modify a
     // reusable installer, a mounted disc or any user's selected media.
     if(rename(output.fileSystemRepresentation,image.fileSystemRepresentation)||![policy writeToURL:receipt error:error]) {

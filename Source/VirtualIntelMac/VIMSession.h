@@ -26,6 +26,9 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 
 @interface VIMSession : NSWindowController <NSMenuItemValidation>
 @property(nonatomic, readonly) NSString *machineIdentifier;
+@property(nonatomic, readonly) VIMMachine *currentMachine;
+/// The open session of a VM, running or stopped, or nil.
++ (nullable VIMSession *)sessionForMachine:(VIMMachine *)machine;
 @property(nonatomic, readonly) BOOL retinaEnabled;
 @property(nonatomic, readonly) NSString *displayMode;
 @property(nonatomic, readonly) BOOL supportsRetinaDisplay;
@@ -107,6 +110,21 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 - (IBAction)togglePause:(nullable id)sender;
 - (IBAction)pauseMachine:(nullable id)sender;
 - (IBAction)resumeMachine:(nullable id)sender;
+/// Windows programs as Mac windows of their own, without the Windows desktop.
+@property(nonatomic, readonly) BOOL supportsProgramWindows;
+@property(nonatomic, readonly) BOOL showsProgramWindows;
+- (IBAction)toggleProgramWindows:(nullable id)sender;
+/// Programs in the Windows Start menu, nil while the desktop shows.
+@property(nonatomic, readonly, nullable) NSMenu *programMenu;
+/// Open windows of Windows, to detach one of them from the desktop.
+@property(nonatomic, readonly, nullable) NSMenu *detachMenu;
+/// The Windows desktop shown in the VM window, in guest pixels.
+@property(nonatomic, readonly) NSSize windowsDesktopPixelSize;
+@property(nonatomic, readonly) CGFloat windowsEffectiveBackingScale;
+/// Applies a changed setting to the running VM.
++ (void)programWindowsChangedForMachine:(VIMMachine *)machine;
+/// Starts the VM if needed, then opens a program from its Start menu.
++ (BOOL)openProgram:(NSString *)identifier machine:(VIMMachine *)machine error:(NSError **)error;
 - (void)syncWindowsRefreshRate;
 - (IBAction)showInstallationGuide:(id)sender;
 - (IBAction)showSessionDetails:(id)sender;

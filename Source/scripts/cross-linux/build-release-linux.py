@@ -773,7 +773,7 @@ def compile_xcstrings(vim_src: Path, res_dir: Path):
     for xc in sorted(vim_src.glob("*.xcstrings")):
         data = json.loads(xc.read_text(encoding="utf-8"))
         src_lang = data.get("sourceLanguage", "en")
-        by_lang = {src_lang: {}, "zh-Hans": {}}
+        by_lang = {src_lang: {}, "de": {}}
         for key, entry in data.get("strings", {}).items():
             locs = entry.get("localizations", {})
             for lang in list(by_lang.keys()):
@@ -819,7 +819,7 @@ def build_appkit_and_package(
     mod_cache.mkdir(parents=True, exist_ok=True)
 
     m_files = sorted(vim_src.glob("*.m"))
-    c_files = sorted(vim_src.glob("*.c"))
+    c_files = sorted(vim_src.glob("*.c")) + sorted((vim_src / "lzma").glob("*.c"))
 
     def compile_one(p: Path):
         o = obj_dir / f"{p.stem}.o"
@@ -886,7 +886,7 @@ def build_appkit_and_package(
         "--xib", str(vim_src / "Base.lproj/MainMenu.xib"),
         "--out", str(res / "Base.lproj/MainMenu.nib"),
     ])
-    for lproj in ("en.lproj", "zh-Hans.lproj"):
+    for lproj in ("en.lproj", "de.lproj"):
         if (vim_src / lproj).is_dir():
             shutil.copytree(vim_src / lproj, res / lproj, dirs_exist_ok=True)
     compile_xcstrings(vim_src, res)
@@ -1077,6 +1077,7 @@ def main():
     args = ap.parse_args()
 
     repo = args.repo.resolve()
+    run([sys.executable, str(repo / "Source/scripts/check-translations.py")])
     sdk = args.sdk.resolve()
     brew = args.brew_sysroot.resolve()
     aero_dir = args.aero_runtime.resolve()

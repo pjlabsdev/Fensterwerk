@@ -33,8 +33,7 @@ static BOOL CheckForwardingSettings(void) {
         activeTrace = &trace;
         SharingMachine *machine = (SharingMachine *)fixture.machine;
         ForwardingEditor *editor = [[ForwardingEditor alloc] initWithMachine:machine];
-        editor.section = @"Sharing";
-        editor.hardwareIndex = 1;
+        editor.page = @"Sharing";
         [editor render];
         SendButton(editor.fields[@"SSHEnabled"], YES);
         ok &= [machine.submitted isEqual:@{@"SSHEnabled":@NO}] && machine.attempts == 1;
@@ -73,8 +72,7 @@ static BOOL CheckForwardingSettings(void) {
         activeTrace = &trace;
         SharingMachine *machine = (SharingMachine *)fixture.machine;
         ForwardingEditor *editor = [[ForwardingEditor alloc] initWithMachine:machine];
-        editor.section = @"Sharing";
-        editor.hardwareIndex = 0;
+        editor.page = @"Sharing";
         [editor toggleAdvancedSharing:nil];
         NSTextField *field = PortField(editor.sheet.window.contentView);
         ok &= field.integerValue >= 1024 && trace.portLookups == 1;
@@ -83,7 +81,6 @@ static BOOL CheckForwardingSettings(void) {
         ok &= editor.sheet.save(editor.sheet.window) && [machine.submitted isEqual:@{@"FileSharingPort":@2222}];
         [editor toggleAdvancedSharing:nil];
         ok &= PortField(editor.sheet.window.contentView).integerValue == 2222 && trace.portLookups == 1;
-        editor.hardwareIndex = 1;
         [editor render];
         SendButton(editor.fields[@"SSHEnabled"], YES);
         NSNumber *port = machine.submitted[@"SSHPort"];

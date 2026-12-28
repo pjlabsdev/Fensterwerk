@@ -11,6 +11,10 @@ NSDictionary *VIMFWSummary(NSDictionary *configuration);
 /// Einstellungen, die ueber die lokale Schnittstelle (MCP) geaendert werden duerfen.
 NSSet<NSString *> *VIMFWRemoteKeys(void);
 
+/// Name einer Einstellung und lesbarer Wert, z. B. fuer Protokoll und Import. nil und NSNull stehen fuer den Standard.
+NSString *VIMFWSettingName(NSString *key);
+NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
+
 @interface VIMFWProtocol : NSObject
 + (void)machine:(NSURL *)package before:(NSDictionary *)before changes:(NSDictionary *)changes source:(nullable NSString *)source;
 + (void)machine:(NSURL *)package note:(NSString *)note;
@@ -36,8 +40,26 @@ NSSet<NSString *> *VIMFWRemoteKeys(void);
 + (void)chooseForWindow:(NSWindow *)window;
 @end
 
+/// Befehle der Seiten „Claude“ und „Sicherung“, auch fuer die Menueleiste.
 @interface VIMFWPane : NSObject
-+ (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)values running:(BOOL)running
-                    window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;
+@property VIMMachine *machine;
+- (instancetype)initWithWindow:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;
+/// Zeile mit der Zahl der Rechte ohne Rueckfrage, oder nil.
+- (nullable NSString *)rightsSummary;
+/// Name und Wert der gesetzten Kennungen, dazu immer Hersteller, Modell und Seriennummer.
+- (NSArray<NSArray<NSString *> *> *)identitySummary:(NSDictionary *)configuration;
+- (void)editRights:(nullable id)sender;
+- (void)copyMCP:(nullable id)sender;
+- (void)export:(nullable id)sender;
+- (void)showProtocol:(nullable id)sender;
+- (void)editIdentity:(nullable id)sender;
+@end
+/// Rechte fuer Claude ohne Rueckfrage. Dieselbe Datei liest der MCP-Server vor jeder Aktion. Nicht im VM-Paket, damit ein Export keine Rechte mitbringt.
+@interface VIMFWRights : NSObject
+@property(class, readonly) NSArray<NSArray<NSString *> *> *all;
+@property(class, readonly) NSURL *file;
+@property(class, readonly) NSDictionary *stored;
++ (NSArray<NSString *> *)kindsForMachine:(nullable NSString *)identifier;
++ (BOOL)setKinds:(NSArray *)kinds forMachine:(NSString *)identifier error:(NSError **)error;
 @end
 NS_ASSUME_NONNULL_END

@@ -104,6 +104,7 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
             @"DisplayResolution": ^BOOL(id value, NSString *guest) {
                 return [value isEqual:@""] || !NSEqualSizes(VIMFWResolution(value), NSZeroSize);
             },
+            @"ProgramWindowsEnabled": ^BOOL(id value, NSString *guest) { return [@[@"win10", @"win11"] containsObject:guest ?: @""] && ValidSettingBoolean(value); },
             @"NetworkIsolated": flag, @"DriveShareEnabled": flag, @"TextClipboardEnabled": flag,
             @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
             @"SystemManufacturer": identity(@"SystemManufacturer"), @"SystemProduct": identity(@"SystemProduct"),
@@ -263,7 +264,7 @@ static NSDictionary *ValidatedSettings(NSDictionary *request, NSDictionary *base
         if ([ForwardingKeys() containsObject:key]) checkForwarding = YES;
     }
     if ([changes[@"PassPowerStatus"] boolValue] && !VIMGuestSupportsBatteryPassthrough(guest)) {
-        SettingError(error, @"GuestRestriction", @"PassPowerStatus", VIMLocalized(@"vimmachine.battery-passthrough-is-not-supported-for-this-guest", @"Battery status passthrough is only available for Windows virtual machines."));
+        SettingError(error, @"GuestRestriction", @"PassPowerStatus", VIMLocalized(@"vimmachine.battery-passthrough-is-not-supported-for-this-guest", @"Battery status passthrough is only available for Windows VMs."));
         return nil;
     }
     if (checkForwarding && !ForwardingValid(base, pending, changes, error)) return nil;

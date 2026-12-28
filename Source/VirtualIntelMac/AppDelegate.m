@@ -1,5 +1,9 @@
+#import "VIMFWProgramMode.h"
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWBackup.h"
+#import "VIMFWFullBackup.h"
 #import "AppDelegate.h"
 #import "VIMLibraryLocation.h"
 #import "VIMLibraryViewController.h"
@@ -56,11 +60,23 @@
 @property (strong) VIMLibraryViewController *libraryController;
 @property (strong) NSWindow *settingsWindow;
 @property (strong) NSPopUpButton *libraryLocationPopup;
+@property (strong) NSPopUpButton *languagePopup;
+@property (strong) NSTextField *languageNote;
+@property BOOL relaunchAfterQuit;
 @property (strong) NSTimer *quitTimer;
 @property BOOL quitConfirmationPending;
 @property BOOL quitApproved;
 @property VIMMenuController *menuController;
 @end
+
+// Empty means that the language follows macOS. A language chosen for this app
+// in System Settings appears here as well, because both use one preference.
+static NSString *VIMChosenLanguage(void) {
+    NSArray *languages=[NSUserDefaults.standardUserDefaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    NSString *first=[languages isKindOfClass:NSArray.class]?languages.firstObject:nil;
+    if(![first isKindOfClass:NSString.class])return @"";
+    return [first hasPrefix:@"de"]?@"de":@"en";
+}
 
 @implementation AppDelegate
 
@@ -143,8 +159,8 @@
     NSMenuItem *settings=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"app.settings", @"Settings…") action:@selector(showSettings:) keyEquivalent:@","];
     settings.target=self;[appMenu insertItem:settings atIndex:MIN(2,appMenu.numberOfItems)];
     NSMenu *help = [[NSMenu alloc] initWithTitle:VIMLocalized(@"app.help", @"Help")];
-    [help addItemWithTitle:VIMLocalized(@"app.virtual-intel-mac-project", @"Fensterwerk Project") action:@selector(visitProject:) keyEquivalent:@""].target = self;
-    [help addItemWithTitle:VIMLocalized(@"app.get-help-from-community", @"Get Help from Community") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
+    [help addItemWithTitle:VIMLocalized(@"app.manual", @"Manual") action:@selector(showManual:) keyEquivalent:@"?"].target = self;
+    [help addItemWithTitle:VIMLocalized(@"app.export-diagnostics", @"Export Diagnostics…") action:@selector(exportDiagnostics:) keyEquivalent:@""].target = self;
     [help addItemWithTitle:VIMLocalized(@"app.report-an-issue", @"Report an Issue…") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
     NSMenuItem *helpItem = nil;
     for (NSMenuItem *item in NSApp.mainMenu.itemArray) if (item.submenu == NSApp.helpMenu) helpItem = item;
@@ -233,9 +249,14 @@
                 [VIMMachineSettings showForMachine:machine window:nil completion:nil];
                 NSUInteger paneIndex=[arguments indexOfObject:@"--configuration-pane"];
                 NSString *pane=paneIndex!=NSNotFound&&paneIndex+1<arguments.count?arguments[paneIndex+1]:nil;
-                if(pane)[VIMMachineSettings showForMachine:machine section:[@[@"File Sharing",@"Remote Login",@"Clipboard"] containsObject:pane]?@"Sharing":([pane isEqual:@"General"]?@"General":@"Hardware") category:pane window:nil];
+                if(pane)[VIMMachineSettings showForMachine:machine page:pane window:nil];
                 if([arguments containsObject:@"--configuration-cycle-check"])
                     [VIMMachineSettings checkPaneCyclingForMachine:machine completion:^(BOOL passed){NSLog(@"Configuration pane cycling: %@ (21 transitions, outgoing table layout and sidebar elasticity)",passed?@"PASS":@"FAIL");}];
+                NSUInteger pagesIndex=[arguments indexOfObject:@"--configuration-pages"];
+                if(pagesIndex!=NSNotFound&&pagesIndex+1<arguments.count&&[arguments[pagesIndex+1] isAbsolutePath])
+                    [VIMMachineSettings capturePagesForMachine:machine toDirectory:[NSURL fileURLWithPath:arguments[pagesIndex+1] isDirectory:YES] completion:^(NSError *failure){
+                        NSLog(@"Settings pages: %@",failure.localizedDescription?:@"captured");[NSApp terminate:nil];
+                    }];
                 NSUInteger captureIndex=[arguments indexOfObject:@"--configuration-capture"];
                 if(captureIndex!=NSNotFound&&captureIndex+1<arguments.count&&[arguments[captureIndex+1] isAbsolutePath]) {
                     NSURL *destination=[NSURL fileURLWithPath:arguments[captureIndex+1]];
@@ -288,13 +309,13 @@
     if(self.quitConfirmationPending)return NSTerminateCancel;
     if(VIMNewMachineWindow.isCreating||VIMFWImport.active) {
         self.quitApproved=NO;
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.a-mac-is-being-created", @"A Mac is being created");
-        alert.informativeText=VIMLocalized(@"app.wait-for-the-new-disk-to-finish-being-created-before", @"Wait for the new disk to finish being created before quitting. Your existing Macs are unchanged.");
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.a-mac-is-being-created", @"A VM is being created");
+        alert.informativeText=VIMLocalized(@"app.wait-for-the-new-disk-to-finish-being-created-before", @"Wait for the new disk to finish being created before quitting. Your existing VMs are unchanged.");
         [alert addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];VIMPresentAlert(alert,nil,nil);return NSTerminateCancel;
     }
     if(VIMSession.hasRunningMachines&&!self.quitApproved) {
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.shut-down-your-macs-and-quit", @"Shut down your Macs and quit?");
-        alert.informativeText=[NSString stringWithFormat:VIMLocalized(@"app.running-save-your-work-in-each-virtual-mac-before-shutting", @"Running: %@\n\nSave your work in each virtual Mac before shutting down. Force Stop stops immediately without letting macOS finish."),[[VIMSession runningMachineNames] componentsJoinedByString:@", "]];
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.shut-down-your-macs-and-quit", @"Shut down your VMs and quit?");
+        alert.informativeText=[NSString stringWithFormat:VIMLocalized(@"app.running-save-your-work-in-each-virtual-mac-before-shutting", @"Running: %@\n\nSave your work in each VM before shutting down. Force Stop stops immediately without letting macOS finish."),[[VIMSession runningMachineNames] componentsJoinedByString:@", "]];
         [alert addButtonWithTitle:VIMLocalized(@"app.shut-down-and-quit", @"Shut Down and Quit")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];[alert addButtonWithTitle:VIMLocalized(@"app.force-stop-and-quit", @"Force Stop and Quit")];
         self.quitConfirmationPending=YES;
         VIMPresentAlert(alert,nil,^(NSModalResponse response){
@@ -319,8 +340,8 @@
         if(!VIMSession.hasRunningMachines){[timer invalidate];weakSelf.quitTimer=nil;[NSApp terminate:nil];return;}
         if(deadline.timeIntervalSinceNow>0)return;
         [timer invalidate];weakSelf.quitTimer=nil;
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.your-virtual-mac-is-still-shutting-down", @"Your virtual Mac is still shutting down");
-        alert.informativeText=VIMLocalized(@"app.the-app-will-stay-open-so-you-can-check-the", @"The app will stay open so you can check the virtual Mac’s window. If guest tools are unavailable, choose Shut Down from its Apple menu. Use Force Stop only if it is unresponsive.");
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.your-virtual-mac-is-still-shutting-down", @"Your VM is still shutting down");
+        alert.informativeText=VIMLocalized(@"app.the-app-will-stay-open-so-you-can-check-the", @"The app will stay open so you can check the VM’s window. If guest tools are unavailable, choose Shut Down from its Apple menu. Use Force Stop only if it is unresponsive.");
         [alert addButtonWithTitle:VIMLocalized(@"app.keep-app-open", @"Keep App Open")];VIMPresentAlert(alert,nil,nil);
     }];
     [NSRunLoop.mainRunLoop addTimer:self.quitTimer forMode:NSRunLoopCommonModes];
@@ -337,8 +358,22 @@
             [VIMNewMachineWindow showWithInstaller:URL guest:nil];
             continue;
         }
-        if(!URL.isFileURL||![ext isEqual:@"vintelmac"]) {
-            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-virtual-intel-mac-package-vintelmac", @"Choose a Fensterwerk package (.vintelmac).")}];
+        if([ext isEqual:@"fensterwerk"]) {
+            [self.libraryController showLibrary];
+            [self openConfiguration:URL attempts:10];
+            continue;
+        }
+        if([ext isEqual:VIMFWArchiveExtension]) {
+            [self.libraryController showLibrary];
+            [VIMFWFullBackup restoreFile:URL window:self.libraryController.view.window];
+            continue;
+        }
+        if([ext isEqual:VIMFWProgramLaunchExtension]) {
+            [self openProgram:URL attempts:10];
+            continue;
+        }
+        if(!URL.isFileURL||!VIMIsPackageExtension(ext)) {
+            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-vm-file", @"Choose a VM (.fewe or .vintelmac).")}];
         } else {
             [self.libraryController registerPackageURL:URL];
             VIMMachine *machine=[VIMMachine loadURL:URL error:&error];
@@ -347,6 +382,33 @@
         if(error)VIMPresentError(error,nil);
     }
     [self.libraryController reloadLibrary];
+}
+// A file can also launch the app. Wait for the first library scan, because the
+// import offers the VMs in it.
+- (void)openConfiguration:(NSURL *)URL attempts:(NSUInteger)attempts {
+    if(!self.libraryController.machines.count&&attempts) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{[self openConfiguration:URL attempts:attempts-1];});
+        return;
+    }
+    [VIMFWBackup openFile:URL target:nil library:self.libraryController.machines window:self.libraryController.view.window];
+}
+// A Windows program saved as a Mac app names its VM and the program.
+- (void)openProgram:(NSURL *)URL attempts:(NSUInteger)attempts {
+    NSNumber *size=nil;[URL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    NSData *data=size&&size.unsignedLongLongValue<65536?[NSData dataWithContentsOfURL:URL]:nil;
+    NSDictionary *start=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:nil]:nil;
+    if(![start isKindOfClass:NSDictionary.class])start=nil;
+    NSString *identifier=start[@"Machine"],*program=start[@"Program"];
+    VIMMachine *machine=nil;NSError *error=nil;
+    if([identifier isKindOfClass:NSString.class]&&identifier.length&&[program isKindOfClass:NSString.class]&&program.length)
+        for(VIMMachine *candidate in self.libraryController.machines)if([candidate.configuration[@"Identifier"] isEqual:identifier]){machine=candidate;break;}
+    if(!machine&&attempts) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{[self openProgram:URL attempts:attempts-1];});
+        return;
+    }
+    if(!machine)error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:2 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"fw.programs.vm-missing", @"The VM of this program is not in the library.")}];
+    else [VIMSession openProgram:program machine:machine error:&error];
+    if(error)VIMPresentError(error,nil);
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
     if (!visible) {
@@ -405,15 +467,25 @@
         [self.libraryLocationPopup.widthAnchor constraintEqualToConstant:400].active=YES;
         self.libraryLocationPopup.cell.lineBreakMode=NSLineBreakByTruncatingMiddle;[self refreshLibraryLocationPopup];
         NSButton *showLibrary=[NSButton buttonWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") target:self action:@selector(revealLibrary:)];
-        NSTextField *explanation=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.changing-libraries-does-not-move-existing-macs-setups-already-in", @"Changing libraries does not move existing Macs. Setups already in progress keep their original location.")];explanation.textColor=NSColor.secondaryLabelColor;
+        NSTextField *explanation=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.changing-libraries-does-not-move-existing-macs-setups-already-in", @"Changing libraries does not move existing VMs. Setups already in progress keep their original location.")];explanation.textColor=NSColor.secondaryLabelColor;
         NSButton *downloads=[NSButton buttonWithTitle:VIMLocalized(@"app.show-downloads-in-finder", @"Show Downloads in Finder") target:self action:@selector(revealDownloads:)];
         NSStackView *libraryActions=[NSStackView stackViewWithViews:@[showLibrary,downloads]];libraryActions.spacing=12;
         NSButton *diagnostics=[NSButton buttonWithTitle:VIMLocalized(@"app.export-diagnostics", @"Export Diagnostics…") target:self action:@selector(exportDiagnostics:)];
         NSStackView *library=[NSStackView stackViewWithViews:@[self.libraryLocationPopup,libraryActions,explanation]];library.orientation=NSUserInterfaceLayoutOrientationVertical;library.alignment=NSLayoutAttributeLeading;library.spacing=8;
-        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"Fensterwerk folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
+        self.languagePopup=[NSPopUpButton new];self.languagePopup.target=self;self.languagePopup.action=@selector(languageChanged:);
+        self.languagePopup.accessibilityLabel=VIMLocalized(@"app.language", @"Language");
+        [self.languagePopup.widthAnchor constraintEqualToConstant:220].active=YES;
+        // Each language is listed by its own name, so it can be found again
+        // after choosing one that the user cannot read.
+        for(NSArray<NSString *> *choice in @[@[@"",VIMLocalized(@"app.language-system", @"Same as macOS")],@[@"de",@"Deutsch"],@[@"en",@"English"]]) {
+            [self.languagePopup addItemWithTitle:choice[1]];self.languagePopup.lastItem.representedObject=choice[0];
+        }
+        self.languageNote=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.language-after-restart", @"Applies the next time Fensterwerk is opened.")];self.languageNote.textColor=NSColor.secondaryLabelColor;
+        NSStackView *language=[NSStackView stackViewWithViews:@[self.languagePopup,self.languageNote]];language.orientation=NSUserInterfaceLayoutOrientationVertical;language.alignment=NSLayoutAttributeLeading;language.spacing=8;
+        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.language-label", @"Language:")],language],@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"Fensterwerk folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
         grid.columnSpacing=14;grid.rowSpacing=24;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:0].width=150;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;
         for(NSInteger row=0;row<2;row++)[grid rowAtIndex:row].yPlacement=NSGridCellPlacementTop;
-        [grid rowAtIndex:1].yPlacement=NSGridCellPlacementCenter;
+        [grid rowAtIndex:2].yPlacement=NSGridCellPlacementCenter;
         grid.translatesAutoresizingMaskIntoConstraints=NO;[general.view addSubview:grid];
         [NSLayoutConstraint activateConstraints:@[[grid.leadingAnchor constraintEqualToAnchor:general.view.leadingAnchor constant:24],[grid.trailingAnchor constraintEqualToAnchor:general.view.trailingAnchor constant:-24],[grid.topAnchor constraintEqualToAnchor:general.view.topAnchor constant:28],
             [grid.bottomAnchor constraintEqualToAnchor:general.view.bottomAnchor constant:-22],
@@ -437,7 +509,28 @@
         [self.settingsWindow setContentSize:fitting];[self.settingsWindow center];
     }
     [self refreshLibraryLocationPopup];
+    [self.languagePopup selectItemAtIndex:MAX(0,[self.languagePopup indexOfItemWithRepresentedObject:VIMChosenLanguage()])];
     [self.settingsWindow makeKeyAndOrderFront:nil];
+}
+- (void)languageChanged:(NSPopUpButton *)sender {
+    NSString *language=sender.selectedItem.representedObject;
+    if([language isEqual:VIMChosenLanguage()])return;
+    // This is the preference that System Settings > Language & Region writes
+    // for a single app. Foundation reads it before the first string lookup.
+    if(language.length)[NSUserDefaults.standardUserDefaults setObject:@[language] forKey:@"AppleLanguages"];
+    else [NSUserDefaults.standardUserDefaults removeObjectForKey:@"AppleLanguages"];
+    if(VIMSession.hasRunningMachines||VIMNewMachineWindow.isCreating||VIMFWImport.active||[VIMDiskMaintenance hasActiveOperation])return;
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.language-restart", @"Restart Fensterwerk now?");
+    alert.informativeText=VIMLocalized(@"app.language-restart-detail", @"The new language applies after a restart.");
+    [alert addButtonWithTitle:VIMLocalized(@"app.restart-now", @"Restart Now")];[alert addButtonWithTitle:VIMLocalized(@"app.later", @"Later")];
+    VIMPresentAlert(alert,self.settingsWindow,^(NSModalResponse response){
+        if(response!=NSAlertFirstButtonReturn)return;
+        dispatch_async(dispatch_get_main_queue(),^{
+            self.relaunchAfterQuit=YES;[NSApp terminate:nil];
+            // terminate: returns only when quitting was cancelled.
+            self.relaunchAfterQuit=NO;
+        });
+    });
 }
 - (void)changeInstallerRetention:(NSButton *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"VIMKeepInstallers"];
@@ -445,7 +538,7 @@
 - (void)changeGuestInstaller:(NSButton *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"VIMUseGuestInstaller"];
 }
-- (void)exportDiagnostics:(id)sender {[VIMDiagnostics exportFromWindow:self.settingsWindow];}
+- (void)exportDiagnostics:(id)sender {[VIMDiagnostics exportFromWindow:self.settingsWindow.visible?self.settingsWindow:NSApp.mainWindow?:self.window];}
 - (void)showAbout:(id)sender {
     NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];paragraph.alignment=NSTextAlignmentCenter;paragraph.paragraphSpacing=5;
     NSArray *developers=@[@[@"Damon Lu",@"https://github.com/WhatDamon"],
@@ -469,12 +562,12 @@
 - (void)revealDownloads:(id)sender {
     NSURL *URL=VIMLibraryLocation.downloadsURL;
     if(![NSFileManager.defaultManager fileExistsAtPath:URL.path]) {
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.no-downloads-yet", @"No downloads yet");alert.informativeText=VIMLocalized(@"app.downloads-will-appear-here-when-you-create-a-mac", @"Downloads will appear here when you create a Mac.");VIMPresentAlert(alert,self.settingsWindow,nil);return;
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.no-downloads-yet", @"No downloads yet");alert.informativeText=VIMLocalized(@"app.downloads-will-appear-here-when-you-create-a-mac", @"Downloads will appear here when you create a VM.");VIMPresentAlert(alert,self.settingsWindow,nil);return;
     }
     [NSWorkspace.sharedWorkspace openURL:URL];
 }
-- (void)visitProject:(id)sender {
-    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk"]];
+- (void)showManual:(id)sender {
+    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk#readme"]];
 }
 - (void)reportIssue:(id)sender {
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk/issues?q=is%3Aissue"]];
@@ -482,6 +575,13 @@
 
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
+    if(self.relaunchAfterQuit) {
+        // Wait for this process to exit; two copies must not share a library.
+        NSTask *task=[NSTask new];task.executableURL=[NSURL fileURLWithPath:@"/bin/sh"];
+        task.arguments=@[@"-c",@"while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.1; done; exec /usr/bin/open \"$2\"",@"relaunch",
+            [NSString stringWithFormat:@"%d",NSProcessInfo.processInfo.processIdentifier],NSBundle.mainBundle.bundlePath];
+        [task launchAndReturnError:NULL];
+    }
     [VIMDebugServer.sharedServer stop];
     [self.quitTimer invalidate];[NSNotificationCenter.defaultCenter removeObserver:self];
 }

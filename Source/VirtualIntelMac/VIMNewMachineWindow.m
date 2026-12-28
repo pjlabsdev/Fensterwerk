@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMGuestFamilies.h"
 #import "VIMNewMachineWindow.h"
 #import "VIMCPUBackend.h"
@@ -314,7 +315,7 @@ static NSImage *VIMGuestIconImage(NSString *guest) {
     NSImage *named=[NSImage imageNamed:[guest stringByAppendingString:@"Icon"]];
     if(named)return named;
     if(!VIMIsWindowsGuest(guest))
-        return [NSImage imageWithSystemSymbolName:@"desktopcomputer" accessibilityDescription:VIMSystemTitleForGuest(guest)?:@"Virtual Machine"];
+        return [NSImage imageWithSystemSymbolName:@"desktopcomputer" accessibilityDescription:VIMSystemTitleForGuest(guest)?:VIMLocalized(@"creation.virtual-machine", @"VM")];
     NSArray<NSColor *> *colors=VIMWindowsPaletteForGuest(guest);
     BOOL modern=VIMIsUEFIWindowsGuest(guest);
     return [NSImage imageWithSize:NSMakeSize(64,64) flipped:NO drawingHandler:^BOOL(NSRect rect){
@@ -691,6 +692,8 @@ static NSURL *InstallerDownloadDirectory(NSURL *source,NSString *library) {
 @property NSProgressIndicator *dropSpinner;
 @property NSTextField *dropStatusLabel;
 @property BOOL nameCustomized;
+@property NSDictionary *importedSettings;
+@property NSString *importedName;
 @property BOOL cpuCustomized;
 @property BOOL memoryCustomized;
 - (void)focusConfigurationEditor;
@@ -790,6 +793,15 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     creationController.resumeAfterTermination=![creationController.job[@"Phase"] isEqual:@"stopping"];
     creationController.terminationCompletion=completion;[creationController pause:nil];return YES;
 }
++ (void)showWithSettings:(NSDictionary *)settings name:(NSString *)name {
+    [self showWithInstaller:nil guest:nil];
+    if(creationController.creating||creationController.transfer||creationController.assembly){NSBeep();return;}
+    creationController.importedSettings=settings;creationController.importedName=name;
+    [creationController applyImportedHardware];
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"fw.backup.new-ready", @"Choose a Windows image for the new VM");
+    alert.informativeText=VIMLocalized(@"fw.backup.new-ready-detail", @"The imported settings are applied to the VM as soon as it has been created. Closing this window discards them.");
+    VIMPresentAlert(alert,creationController.window,nil);
+}
 + (void)showWithInstaller:(NSURL *)installer guest:(NSString *)guest {
     static VIMNewMachineWindow *controller;static dispatch_once_t once;
     dispatch_once(&once, ^{controller=[self new];creationController=controller;});
@@ -820,7 +832,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     if((self=[super initWithWindow:window])) {
         NSArray<NSString *> *initialGuests=CreationGuests();
         BOOL windowsDefault=initialGuests.count>0&&VIMIsWindowsGuest(initialGuests.firstObject);
-        window.title=windowsDefault?@"Create Windows Virtual Machine":VIMLocalized(@"creation.create-virtual-intel-mac", @"Create Fensterwerk");window.titleVisibility=NSWindowTitleHidden;window.titlebarAppearsTransparent=YES;
+        window.title=windowsDefault?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM");window.titleVisibility=NSWindowTitleHidden;window.titlebarAppearsTransparent=YES;
         window.releasedWhenClosed=NO;window.delegate=self;
         window.autorecalculatesKeyViewLoop=YES;
         window.backgroundColor=NSColor.windowBackgroundColor;
@@ -857,12 +869,12 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         for(NSTextField *field in @[self.cpuField,self.memoryField,self.diskField]) {
             [field.widthAnchor constraintEqualToConstant:56].active=YES;field.alignment=NSTextAlignmentRight;
         }
-        self.mediaLabel=AssistantText(windowsDefault?VIMLocalized(@"windows.install.media", @"Select a Windows ISO, WIM or ESD. Windows XP requires an ISO."):VIMLocalized(@"creation.downloaded-from-apple-your-mac-starts-automatically-when-its-installer", @"Downloaded from Apple. Your Mac starts automatically when its installer is ready."),12,NSFontWeightRegular);self.mediaLabel.textColor=NSColor.secondaryLabelColor;
+        self.mediaLabel=AssistantText(windowsDefault?VIMLocalized(@"windows.install.media", @"Select a Windows ISO, WIM or ESD. Windows XP requires an ISO."):VIMLocalized(@"creation.downloaded-from-apple-your-mac-starts-automatically-when-its-installer", @"Downloaded from Apple. Your VM starts automatically when its installer is ready."),12,NSFontWeightRegular);self.mediaLabel.textColor=NSColor.secondaryLabelColor;
         self.chooseButton=[NSButton buttonWithTitle:VIMLocalized(@"creation.choose-installer", @"Choose Installer…") target:self action:@selector(choose:)];
         self.createButton=[NSButton buttonWithTitle:VIMLocalized(@"ui.create", @"Create") target:self action:@selector(beginSetup:)];self.createButton.keyEquivalent=@"\r";
         self.status=AssistantText(@"",12,NSFontWeightRegular);self.status.textColor=NSColor.secondaryLabelColor;
         self.configurationStatus=self.status;
-        self.systemTitle=AssistantText(VIMLocalized(@"creation.configure-your-mac", @"Configure Your Mac"),27,NSFontWeightSemibold);
+        self.systemTitle=AssistantText(VIMLocalized(@"creation.configure-your-mac", @"Configure Your VM"),27,NSFontWeightSemibold);
 #if defined(__arm64__)
         BOOL appleSilicon=YES;
 #else
@@ -877,7 +889,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         self.cpuSlider=[NSSlider sliderWithValue:self.cpuField.doubleValue minValue:1 maxValue:VIMMaximumProcessorCount(nil,appleSilicon) target:self action:@selector(cpuChanged:)];
         [self.cpuSlider.widthAnchor constraintEqualToConstant:140].active=YES;
         self.cpuSlider.accessibilityLabel=VIMLocalized(@"creation.number-of-processors", @"Number of processors");self.cpuField.target=self;self.cpuField.action=@selector(cpuFieldChanged:);
-        self.xpMemoryNote=AssistantText(@"32-bit Windows XP requires a PAE-patched kernel above 3 GB (Windows XP x64 recognizes >3 GB natively).",11,NSFontWeightRegular);
+        self.xpMemoryNote=AssistantText(VIMLocalized(@"settings.xp-memory-note", @"32-bit Windows XP requires a PAE-patched kernel above 3 GB (Windows XP x64 recognizes >3 GB natively)."),11,NSFontWeightRegular);
         self.xpMemoryNote.textColor=NSColor.secondaryLabelColor;
         self.xpMemoryNote.hidden=YES;
         NSStackView *memory=[NSStackView stackViewWithViews:@[self.memorySlider,self.memoryField,[NSTextField labelWithString:@"GB"]]];memory.spacing=8;memory.alignment=NSLayoutAttributeCenterY;
@@ -899,11 +911,11 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         NSStackView *installControls=[NSStackView stackViewWithViews:@[self.installMethodPopup,self.firmwarePopup]];
         installControls.spacing=8;installControls.alignment=NSLayoutAttributeCenterY;
         self.diskBusPopup=[NSPopUpButton new];
-        [self.diskBusPopup addItemWithTitle:@"PIIX3 IDE (Compatible)"];self.diskBusPopup.lastItem.representedObject=@"ide";
+        [self.diskBusPopup addItemWithTitle:VIMLocalized(@"creation.ide-compatible", @"PIIX3 IDE (Compatible)")];self.diskBusPopup.lastItem.representedObject=@"ide";
         [self.diskBusPopup addItemWithTitle:@"SATA AHCI (ICH9)"];self.diskBusPopup.lastItem.representedObject=@"ahci";
         self.diskBusPopup.target=self;self.diskBusPopup.action=@selector(windowsInstallOptionChanged:);
         self.diskBusPopup.hidden=!VIMIsXPWindowsGuest(defaultGuest);
-        self.diskBusPopup.toolTip=@"PIIX3 IDE works with all retail Windows 2000/XP/2003 discs. Choose SATA AHCI (ICH9) only if your ISO includes AHCI drivers (e.g. Integral Edition).";
+        self.diskBusPopup.toolTip=VIMLocalized(@"creation.xp-bus-tip", @"PIIX3 IDE works with all retail Windows 2000/XP/2003 discs. Choose SATA AHCI (ICH9) only if your ISO includes AHCI drivers (e.g. Integral Edition).");
         NSStackView *disk=[NSStackView stackViewWithViews:@[self.diskField,[NSTextField labelWithString:@"GB"],self.diskBusPopup]];disk.spacing=8;disk.alignment=NSLayoutAttributeCenterY;
         self.automaticSection=[self automaticSetupSection];
         NSGridView *form=[NSGridView gridViewWithViews:@[
@@ -971,18 +983,27 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         [window center];
     }return self;
 }
+- (void)windowWillClose:(NSNotification *)notification {self.importedSettings=nil;self.importedName=nil;}
+// Name, cores and memory stay visible and editable before the VM exists.
+- (void)applyImportedHardware {
+    if(!self.importedSettings)return;
+    if(self.importedName.length){self.nameField.stringValue=self.importedName;self.nameCustomized=YES;}
+    NSNumber *cores=self.importedSettings[@"CPUCount"],*memory=self.importedSettings[@"MemoryMiB"];
+    if(cores){self.cpuField.integerValue=MIN(cores.integerValue,(NSInteger)self.cpuSlider.maxValue);self.cpuSlider.doubleValue=self.cpuField.doubleValue;self.cpuCustomized=YES;}
+    if(memory){self.memoryField.integerValue=MAX(1,MIN(memory.integerValue/1024,(NSInteger)self.memorySlider.maxValue));self.memorySlider.doubleValue=self.memoryField.doubleValue;self.memoryCustomized=YES;}
+}
 - (BOOL)windowShouldClose:(NSWindow *)sender {
     if(self.creating && VIMIsWindowsGuest(CreationGuests()[self.system.indexOfSelectedItem])) {
         [self presentCreationError:VIMLocalized(@"windows.install.wait", @"Wait for Windows preparation to finish before closing this window.")];
         return NO;
     }
-    if(self.creating){[self presentCreationError:VIMLocalized(@"creation.your-virtual-mac-is-being-created-wait-for-this-step", @"Your virtual Mac is being created. Wait for this step to finish before closing the window.")];return NO;}
+    if(self.creating){[self presentCreationError:VIMLocalized(@"creation.your-virtual-mac-is-being-created-wait-for-this-step", @"Your VM is being created. Wait for this step to finish before closing the window.")];return NO;}
     if(!self.showingProgress||!self.job)return YES;
     [self confirmCancellationClosing:YES];return NO;
 }
 - (void)windowDidEndSheet:(NSNotification *)notification {dispatch_async(dispatch_get_main_queue(),^{[self presentPendingFailure];});}
 - (void)presentCreationError:(NSString *)message {
-    [self presentCreationTitle:VIMLocalized(@"creation.your-mac-couldn-t-be-set-up", @"Your Mac couldn’t be set up") detail:message?:VIMLocalized(@"creation.setup-could-not-finish-please-try-again", @"Setup could not finish. Please try again.")];
+    [self presentCreationTitle:VIMLocalized(@"creation.your-mac-couldn-t-be-set-up", @"Your VM couldn’t be set up") detail:message?:VIMLocalized(@"creation.setup-could-not-finish-please-try-again", @"Setup could not finish. Please try again.")];
 }
 - (void)presentCreationTitle:(NSString *)title detail:(NSString *)detail {
     self.pendingSetupLog=nil;self.pendingFailureTitle=title;self.pendingFailure=detail;[self presentPendingFailure];
@@ -990,8 +1011,8 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
 - (void)presentHostInstallFailure:(NSError *)failure {
     NSString *logPath=failure.userInfo[@"PreparationLog"];
     self.pendingSetupLog=logPath.isAbsolutePath?[NSURL fileURLWithPath:logPath]:nil;
-    self.pendingFailureTitle=VIMLocalized(@"creation.your-mac-couldn-t-be-set-up", @"Your Mac couldn’t be set up");
-    self.pendingFailure=failure.localizedDescription?:VIMLocalized(@"vimnewmachinewindow.could-not-prepare-this-virtual-mac-your-original-installer", @"Could not prepare this virtual Mac. Your original installer was kept.");
+    self.pendingFailureTitle=VIMLocalized(@"creation.your-mac-couldn-t-be-set-up", @"Your VM couldn’t be set up");
+    self.pendingFailure=failure.localizedDescription?:VIMLocalized(@"vimnewmachinewindow.could-not-prepare-this-virtual-mac-your-original-installer", @"Could not prepare this VM. Your original installer was kept.");
     [self presentPendingFailure];
 }
 - (NSAlert *)creationAlertWithTitle:(NSString *)title detail:(NSString *)detail {
@@ -1134,7 +1155,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     self.automaticSharing.controlSize=NSControlSizeSmall;self.automaticRemoteLogin.controlSize=NSControlSizeSmall;
     self.automaticLogin=[NSSwitch new];self.automaticLogin.state=NSControlStateValueOn;
     self.automaticLogin.controlSize=NSControlSizeSmall;self.automaticLogin.accessibilityLabel=VIMLocalized(@"creation.automatic-login", @"Automatic Login");
-    self.automaticLogin.toolTip=VIMLocalized(@"creation.sign-in-to-this-virtual-mac-automatically-after-it-starts", @"Sign in to this virtual Mac automatically after it starts. Its password is stored by the guest’s standard automatic-login service.");
+    self.automaticLogin.toolTip=VIMLocalized(@"creation.sign-in-to-this-virtual-mac-automatically-after-it-starts", @"Sign in to this VM automatically after it starts. Its password is stored by the guest’s standard automatic-login service.");
     NSView *headingSpacer=[NSView new];[headingSpacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *headingTitle=(NSStackView *)[self configurationLabel:VIMLocalized(@"creation.automatic-setup", @"Automatic Setup") symbol:@"wand.and.stars"];
     ((NSTextField *)headingTitle.arrangedSubviews.lastObject).font=[NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
@@ -1266,8 +1287,8 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     self.status=self.configurationStatus;
     NSArray *guests=CreationGuests();BOOL experimental=ExperimentalModernGuests();
     BOOL windowsMode=guests.count>0&&VIMIsWindowsGuest(guests.firstObject);
-    self.window.title=windowsMode?@"Create Windows Virtual Machine":VIMLocalized(@"creation.create-virtual-intel-mac", @"Create Fensterwerk");
-    NSTextField *title=AssistantText(windowsMode?@"Create Windows Virtual Machine":VIMLocalized(@"creation.create-virtual-intel-mac", @"Create Fensterwerk"),27,NSFontWeightSemibold);
+    self.window.title=windowsMode?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM");
+    NSTextField *title=AssistantText(windowsMode?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM"),27,NSFontWeightSemibold);
     NSImageView *appIcon=[NSImageView imageViewWithImage:NSApp.applicationIconImage];[appIcon.widthAnchor constraintEqualToConstant:48].active=YES;[appIcon.heightAnchor constraintEqualToConstant:48].active=YES;
     NSStackView *heading=[NSStackView stackViewWithViews:@[appIcon,title]];heading.spacing=12;AddAssistantView(page,heading);
     if(windowsMode) {
@@ -1293,7 +1314,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         self.dropCard=card;
         AddAssistantView(page,card);
 
-        NSImage *symbol=[NSImage imageWithSystemSymbolName:@"opticaldiscdrive" accessibilityDescription:@"Windows Image"];
+        NSImage *symbol=[NSImage imageWithSystemSymbolName:@"opticaldiscdrive" accessibilityDescription:VIMLocalized(@"creation.windows-image", @"Windows Image")];
         if(@available(macOS 12.0,*)) {
             NSImageSymbolConfiguration *cfg=[NSImageSymbolConfiguration configurationWithPointSize:44 weight:NSFontWeightRegular];
             symbol=[symbol imageWithSymbolConfiguration:cfg];
@@ -1339,7 +1360,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
             [dropTitle.widthAnchor constraintEqualToConstant:490],
         ]];
 
-        NSButton *other=[NSButton buttonWithTitle:@"Where can I get a Windows ISO image?" target:self action:@selector(showWindowsISOLinks:)];
+        NSButton *other=[NSButton buttonWithTitle:VIMLocalized(@"creation.where-iso", @"Where can I get a Windows ISO image?") target:self action:@selector(showWindowsISOLinks:)];
         other.bordered=NO;other.font=[NSFont systemFontOfSize:12];other.contentTintColor=NSColor.linkColor;
         AddAssistantView(page,other);
 
@@ -1438,12 +1459,12 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         plain(label);plain(@" ↗\n");
         [text addAttributes:@{NSLinkAttributeName:[NSURL URLWithString:URL],NSForegroundColorAttributeName:NSColor.linkColor,NSUnderlineStyleAttributeName:@0} range:NSMakeRange(start,text.length-start-1)];
     };
-    heading(@"Official Microsoft ISO Downloads (x64)");
-    link(@"Windows 11 Disk Image (ISO)",@"https://www.microsoft.com/software-download/windows11");
-    link(@"Windows 10 Disk Image (ISO)",@"https://www.microsoft.com/software-download/windows10ISO");
+    heading(VIMLocalized(@"creation.iso-official", @"Official Microsoft ISO Downloads (x64)"));
+    link(VIMLocalized(@"creation.iso-win11", @"Windows 11 Disk Image (ISO)"),@"https://www.microsoft.com/software-download/windows11");
+    link(VIMLocalized(@"creation.iso-win10", @"Windows 10 Disk Image (ISO)"),@"https://www.microsoft.com/software-download/windows10ISO");
     plain(@"\n");
-    heading(@"Windows XP, Vista, 7 & 8");
-    link(@"NTRiver Windows ISO Downloads",@"https://ntriver.org/download-windows-office");
+    heading(VIMLocalized(@"creation.iso-older", @"Windows XP, Vista, 7 & 8"));
+    link(VIMLocalized(@"creation.iso-ntriver", @"NTRiver Windows ISO Downloads"),@"https://ntriver.org/download-windows-office");
     plain(VIMLocalized(@"windows.install.help", @"Click “Choose Windows Image…” to open the downloaded ISO."));
     CGFloat width=390;
     VIMRecommendationParagraph *body=[[VIMRecommendationParagraph alloc] initWithFrame:NSMakeRect(18,16,width,220)];
@@ -1592,7 +1613,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     };
     // macOS guests contain their own Rosetta installation. Do not promise
     // compatibility with an unreleased host OS or future Apple silicon.
-    NSTextField *intro=Body([NSString stringWithFormat:VIMLocalized(@"vimnewmachinewindow.virtualbuddy-runs-the-apple-silicon-version-of-with-hardware", @"VirtualBuddy runs the Apple silicon version of %@ with hardware acceleration. Intel apps use Rosetta inside the virtual Mac, independently of this Mac’s Rosetta installation."),release]);
+    NSTextField *intro=Body([NSString stringWithFormat:VIMLocalized(@"vimnewmachinewindow.virtualbuddy-runs-the-apple-silicon-version-of-with-hardware", @"VirtualBuddy runs the Apple silicon version of %@ with hardware acceleration. Intel apps use Rosetta inside the VM, independently of this Mac’s Rosetta installation."),release]);
     NSTextField *when=Body(VIMLocalized(@"vimnewmachinewindow.continue-with-virtual-intel-mac-for-intel-specific-apps", @"Continue with Fensterwerk for Intel-only apps, OpenGL-based apps, plug-ins, or kernel extensions that can’t run using Rosetta."));
     NSImageView *icon=[NSImageView imageViewWithImage:[NSImage imageNamed:@"RecommendedVirtualBuddy"]?:NSApp.applicationIconImage];
     [icon.widthAnchor constraintEqualToConstant:44].active=YES;[icon.heightAnchor constraintEqualToConstant:44].active=YES;
@@ -1755,6 +1776,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
             if(self.editionPopup.numberOfItems>0)[self.editionPopup selectItemAtIndex:0];
             self.nameCustomized=NO;self.cpuCustomized=NO;self.memoryCustomized=NO;self.diskCustomized=NO;
             [self applyDetectedWindowsSelectionResettingFields:YES];
+            [self applyImportedHardware];
             [self showConfigurationPage];
         });
     });
@@ -1980,7 +2002,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         [self setHardwareRowAtIndex:4 visible:NO];
         self.advancedButton.title=VIMLocalized(@"settings.advanced", @"Advanced…");
         self.advancedButton.action=@selector(showAutomaticOptions:);
-        self.systemTitle.stringValue=VIMLocalized(@"creation.configure-your-mac", @"Configure Your Mac");
+        self.systemTitle.stringValue=VIMLocalized(@"creation.configure-your-mac", @"Configure Your VM");
         self.configurationIntro.stringValue=VIMLocalized(@"creation.start-with-the-recommended-settings-or-make-room-for-the", @"Start with the recommended settings, or make room for the apps you want to run.");
         self.mediaLabel.hidden=YES;
     }
@@ -2073,7 +2095,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 - (void)setPhase:(NSString *)phase {
     if(self.job){self.job[@"Phase"]=phase;[self saveJob];}
     BOOL busy=[@[@"downloading",@"preparing",@"creating",@"stopping"] containsObject:phase];
-    if(busy&&!self.sleepActivity)self.sleepActivity=[VIMInstallationActivity beginWithReason:VIMLocalized(@"creation.preparing-a-virtual-mac-installer", @"Preparing a virtual Mac installer")];
+    if(busy&&!self.sleepActivity)self.sleepActivity=[VIMInstallationActivity beginWithReason:VIMLocalized(@"creation.preparing-a-virtual-mac-installer", @"Preparing a VM installer")];
     else if(!busy)self.sleepActivity=nil;
     self.pauseResume.title=busy?VIMLocalized(@"installerwindow.pause", @"Pause"):([phase isEqual:@"failed"]?VIMLocalized(@"library.try-again", @"Try Again"):VIMLocalized(@"ui.resume", @"Resume"));
     self.pauseResume.enabled=![phase isEqual:@"creating"]&&![phase isEqual:@"stopping"];
@@ -2166,7 +2188,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         [logScroll.heightAnchor constraintEqualToConstant:132].active=YES;
         [stack addArrangedSubview:logScroll];
 
-        NSTextField *hint=AssistantText(VIMLocalized(@"windows.install.first-boot", @"Windows will finish setup on first boot. This may take several minutes and the virtual machine may restart automatically."),13,NSFontWeightRegular);
+        NSTextField *hint=AssistantText(VIMLocalized(@"windows.install.first-boot", @"Windows will finish setup on first boot. This may take several minutes and the VM may restart automatically."),13,NSFontWeightRegular);
         hint.textColor=NSColor.secondaryLabelColor;
         [stack addArrangedSubview:hint];
     }
@@ -2193,7 +2215,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         @"hive":VIMLocalized(@"windows.install.hive", @"Building Windows registry hives…"),
         @"boot":VIMLocalized(@"windows.install.boot", @"Installing boot files…"),
         @"verify":VIMLocalized(@"windows.install.verify", @"Checking the disk layout…"),
-        @"save":VIMLocalized(@"windows.install.save", @"Saving virtual machine settings…"),
+        @"save":VIMLocalized(@"windows.install.save", @"Saving VM settings…"),
     };
     NSTimeInterval startedAt=NSProcessInfo.processInfo.systemUptime;
     __block NSTimeInterval extractStartedAt=0;
@@ -2347,20 +2369,20 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 - (void)createWindowsMachineWithGuest:(NSString *)guest installerISO:(NSURL *)installerISO mode:(NSString *)mode index:(NSUInteger)index {
     if(![self.window makeFirstResponder:nil])return;
     NSString *name=[self.nameField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    NSString *recipient=name.length?name:@"this virtual machine";
+    NSString *recipient=name.length?name:VIMLocalized(@"creation.recipient", @"this VM");
     NSInteger maxCores=self.cpuSlider.maxValue,maxMemory=self.memorySlider.maxValue;
     if(![self wholeNumber:self.cpuField minimum:1 maximum:maxCores]) {
-        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-number-of-cores", @"Enter a valid number of cores") detail:[NSString stringWithFormat:@"You can assign between 1 and %ld cores to %@.",(long)maxCores,recipient]];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-number-of-cores", @"Enter a valid number of cores") detail:[NSString stringWithFormat:VIMLocalized(@"creation.cores-range", @"You can assign between 1 and %ld cores to %@."),(long)maxCores,recipient]];return;
     }
     if(![self wholeNumber:self.memoryField minimum:1 maximum:maxMemory]) {
-        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-amount-of-memory", @"Enter a valid amount of memory") detail:[NSString stringWithFormat:@"You can assign between 1 and %ld GB of memory to %@. Leave memory available for macOS and graphics processing.",(long)maxMemory,recipient]];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-amount-of-memory", @"Enter a valid amount of memory") detail:[NSString stringWithFormat:VIMLocalized(@"creation.memory-range", @"You can assign between 1 and %ld GB of memory to %@. Leave memory available for macOS and graphics processing."),(long)maxMemory,recipient]];return;
     }
     if((uint64_t)self.memoryField.integerValue*1024*1024*1024>=NSProcessInfo.processInfo.physicalMemory) {
-        [self presentCreationTitle:@"Your virtual machine couldn’t be set up" detail:@"Leave memory available for this Mac. Allocating all of your host’s memory can make both systems unresponsive. Choose a smaller amount."];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:VIMLocalized(@"creation.memory-all", @"Leave memory available for this Mac. Allocating all of your host’s memory can make both systems unresponsive. Choose a smaller amount.")];return;
     }
     NSScanner *scanner=[NSScanner scannerWithString:self.diskField.stringValue];long long size=0;
     if(!name.length||![scanner scanLongLong:&size]||!scanner.isAtEnd||size<20||size>2048) {
-        [self presentCreationTitle:@"Your virtual machine couldn’t be set up" detail:@"Enter a valid name and a disk size from 20 to 2048 GB."];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:VIMLocalized(@"creation.name-and-size", @"Enter a valid name and a disk size from 20 to 2048 GB.")];return;
     }
     NSURL *runtime=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Runtime"];
     NSURL *image=[runtime URLByAppendingPathComponent:@"bin/qemu-img"];
@@ -2375,7 +2397,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         }
     }
     if(![NSFileManager.defaultManager isExecutableFileAtPath:image.path]) {
-        [self presentCreationTitle:@"Your virtual machine couldn’t be set up" detail:[NSString stringWithFormat:@"Missing qemu-img runtime tool: %@",image.path]];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:[NSString stringWithFormat:VIMLocalized(@"creation.qemu-img-missing", @"Missing qemu-img runtime tool: %@"),image.path]];return;
     }
     NSUInteger cores=(NSUInteger)self.cpuField.integerValue;
     NSUInteger memoryMiB=(NSUInteger)self.memoryField.integerValue*1024;
@@ -2396,11 +2418,19 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
             self.creating=NO;self.createButton.enabled=self.chooseButton.enabled=self.advancedButton.enabled=self.system.enabled=self.nameField.enabled=self.diskField.enabled=self.diskBusPopup.enabled=self.editionPopup.enabled=self.firmwarePopup.enabled=YES;self.installMethodPopup.enabled=(self.installMethodPopup.numberOfItems>1);
             update(@"stop",0,0);
             self.window.contentView=configuration;
-            if(!machine){[self presentCreationTitle:@"Your virtual machine couldn’t be set up" detail:error.localizedDescription?:@"Could not create this Windows virtual machine."];return;}
+            if(!machine){[self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:error.localizedDescription?:VIMLocalized(@"creation.windows-failed", @"Could not create this Windows VM.")];return;}
             [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
+            NSMutableDictionary *imported=[self.importedSettings mutableCopy];
+            [imported removeObjectsForKeys:@[@"CPUCount",@"MemoryMiB"]]; // Taken from this window.
+            NSError *importError=nil;
+            if(imported.count&&![machine replaceSettings:imported source:VIMLocalized(@"fw.backup.new-source", @"Imported configuration") error:&importError]) {
+                self.importedSettings=nil;self.importedName=nil;
+                [self presentCreationTitle:VIMLocalized(@"fw.backup.new-failed", @"The VM was created without the imported settings") detail:importError.localizedDescription];return;
+            }
+            self.importedSettings=nil;self.importedName=nil;
             NSError *launchError=nil;
             if([VIMSession openMachine:machine error:&launchError])[self close];
-            else [self presentCreationTitle:@"Your virtual machine couldn’t be set up" detail:[NSString stringWithFormat:@"The virtual machine was created but could not start: %@",launchError.localizedDescription]];
+            else [self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:[NSString stringWithFormat:VIMLocalized(@"creation.start-failed", @"The VM was created but could not start: %@"),launchError.localizedDescription]];
         });
     });
 }
@@ -2497,7 +2527,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     // Commit the secure editor (and numeric fields) before saving the job.
     if(![self.window makeFirstResponder:nil])return;
     NSString *name=[self.nameField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    NSString *recipient=name.length?name:VIMLocalized(@"creation.this-virtual-mac", @"this virtual Mac");
+    NSString *recipient=name.length?name:VIMLocalized(@"creation.this-virtual-mac", @"this VM");
     NSInteger maxCores=self.cpuSlider.maxValue,maxMemory=self.memorySlider.maxValue;
     if(![self wholeNumber:self.cpuField minimum:1 maximum:maxCores]) {
         [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-number-of-cores", @"Enter a valid number of cores") detail:[NSString stringWithFormat:VIMLocalized(@"creation.you-can-assign-between-1-and-ld-cores-to", @"You can assign between 1 and %ld cores to %@."),(long)maxCores,recipient]];return;
@@ -2509,11 +2539,11 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         [self presentCreationTitle:VIMLocalized(@"creation.enter-a-valid-storage-size", @"Enter a valid storage size") detail:[NSString stringWithFormat:VIMLocalized(@"creation.you-can-assign-between-40-and-2048-gb-of-storage", @"You can assign between 40 and 2048 GB of storage to %@."),recipient]];return;
     }
     if(!name.length) {
-        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-name-for-your-mac", @"Enter a name for your Mac") detail:VIMLocalized(@"creation.give-this-virtual-mac-a-name-so-you-can-find", @"Give this virtual Mac a name so you can find it in your library.")];return;
+        [self presentCreationTitle:VIMLocalized(@"creation.enter-a-name-for-your-mac", @"Enter a name for your VM") detail:VIMLocalized(@"creation.give-this-virtual-mac-a-name-so-you-can-find", @"Give this VM a name so you can find it in your library.")];return;
     }
     self.nameField.stringValue=name;
     if((uint64_t)self.memoryField.integerValue*1024*1024*1024>=NSProcessInfo.processInfo.physicalMemory) {
-        [self presentCreationError:VIMLocalized(@"creation.leave-memory-available-for-this-mac-allocating-all-of-your", @"Leave memory available for this Mac. Allocating all of your host’s memory can make both Macs unresponsive. Choose a smaller amount.")];return;
+        [self presentCreationError:VIMLocalized(@"creation.leave-memory-available-for-this-mac-allocating-all-of-your", @"Leave memory available for this Mac. Allocating all of your host’s memory can make both systems unresponsive. Choose a smaller amount.")];return;
     }
     NSString *guest=CreationGuests()[self.system.indexOfSelectedItem];
     NSString *password=self.visibleGuestPassword.hidden?self.guestPassword.stringValue:self.visibleGuestPassword.stringValue;
@@ -2521,10 +2551,10 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     if(automatic) {
         NSError *issue=nil;
         if(![VIMAutomaticSetup validateUsername:self.guestUsername.stringValue error:&issue]||![VIMAutomaticSetup validatePassword:password error:&issue]) {
-            [self presentCreationTitle:VIMLocalized(@"creation.check-your-virtual-mac-s-account", @"Check your virtual Mac’s account") detail:issue.localizedDescription];return;
+            [self presentCreationTitle:VIMLocalized(@"creation.check-your-virtual-mac-s-account", @"Check your VM’s account") detail:issue.localizedDescription];return;
         }
         if(!password.length) {
-            NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"creation.enter-a-password-for-your-virtual-mac", @"Enter a password for your virtual Mac");
+            NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"creation.enter-a-password-for-your-virtual-mac", @"Enter a password for your VM");
             alert.informativeText=VIMLocalized(@"creation.automatic-setup-needs-a-password-to-create-your-account-to", @"Automatic Setup needs a password to create your account. To set up the account yourself, turn off Automatic Setup in \"Advanced...\".");
             VIMSetInstallerAlertIcon(alert,guest);[alert addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];
             VIMPresentAlert(alert,self.window,^(NSModalResponse result){
@@ -2721,7 +2751,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     [self sizeAssistantForConfiguration:NO];
     NSView *page=[VIMAssistantPage new];self.window.contentView=page;
     [self artworkForGuest:self.job[@"Guest"] page:page];
-    self.status=AssistantText(VIMLocalized(@"creation.preparing-your-mac", @"Preparing your Mac…"),13,NSFontWeightRegular);
+    self.status=AssistantText(VIMLocalized(@"creation.preparing-your-mac", @"Preparing your VM…"),13,NSFontWeightRegular);
     self.progressDetail=AssistantText(VIMLocalized(@"creation.estimating-remaining-time", @"Estimating remaining time…"),12,NSFontWeightRegular);self.progressDetail.textColor=NSColor.secondaryLabelColor;
     self.progressDetail.font=[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
     VIMConstrainCreationProgressRow(self.status);
@@ -2738,12 +2768,12 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     NSString *instructions=
         [@[@"tiger",@"leopard",@"snowleopard"] containsObject:self.job[@"Guest"]]?VIMLocalized(@"creation.when-the-installer-opens-follow-the-onscreen-instructions-and-install", @"When the installer opens, follow the onscreen instructions and install on Macintosh HD."):
         [NSString stringWithFormat:VIMLocalized(@"creation.when-utilities-appears-choose-reinstall-and-install-on-macintosh-hd", @"When %@ Utilities appears, choose Reinstall %@ and install on Macintosh HD."),os,os];
-    NSString *hostPreparation=existing?VIMLocalized(@"vimnewmachinewindow.we-ll-use-your-installer-to-prepare-the-virtual", @"We’ll use your installer to prepare the virtual disk. Your virtual Mac will start when it’s ready."):
-        [NSString stringWithFormat:VIMLocalized(@"vimnewmachinewindow.we-ll-download-from-and-prepare-your-virtual-disk", @"We’ll download %@ from %@ and prepare your virtual disk. Your virtual Mac will start when it’s ready."),system,
+    NSString *hostPreparation=existing?VIMLocalized(@"vimnewmachinewindow.we-ll-use-your-installer-to-prepare-the-virtual", @"We’ll use your installer to prepare the virtual disk. Your VM will start when it’s ready."):
+        [NSString stringWithFormat:VIMLocalized(@"vimnewmachinewindow.we-ll-download-from-and-prepare-your-virtual-disk", @"We’ll download %@ from %@ and prepare your virtual disk. Your VM will start when it’s ready."),system,
         [@[@"tiger",@"leopard",@"snowleopard"] containsObject:self.job[@"Guest"]]?VIMLocalized(@"creation.the-internet-archive", @"the Internet Archive"):@"Apple"];
     NSString *introCopy=VIMCreationProgressIntroduction(self.downloadOnly,hostInstall,
         [self.job[@"AutomaticSetup"][@"Enabled"] boolValue],preparation,hostPreparation,instructions,
-        VIMLocalized(@"creation.your-virtual-mac-will-install-and-set-itself-up-automatically", @"Your virtual Mac will install and set itself up automatically."));
+        VIMLocalized(@"creation.your-virtual-mac-will-install-and-set-itself-up-automatically", @"Your VM will install and set itself up automatically."));
     NSTextField *intro=AssistantText(introCopy,13,NSFontWeightRegular);
     NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];paragraph.lineSpacing=4;paragraph.lineBreakMode=NSLineBreakByWordWrapping;
     intro.attributedStringValue=[[NSAttributedString alloc] initWithString:intro.stringValue attributes:@{NSFontAttributeName:intro.font,NSForegroundColorAttributeName:NSColor.labelColor,NSParagraphStyleAttributeName:paragraph}];
@@ -2925,7 +2955,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
     NSArray *packages=[fm contentsOfDirectoryAtURL:[VIMLibraryLocation machinesURLForLibrary:library] includingPropertiesForKeys:nil options:0 error:nil];
     if(!packages)return; // Offline/unreadable library: never infer unused media.
     for(NSURL *package in packages) {
-        if(![package.pathExtension isEqual:@"vintelmac"])continue;
+        if(!VIMIsPackageExtension(package.pathExtension))continue;
         NSDictionary *config=[NSDictionary dictionaryWithContentsOfURL:[package URLByAppendingPathComponent:@"Machine.plist"]];
         NSString *media=config[@"InstallerMedia"];
         if(!config)return; // Unreadable configuration: keep everything.
@@ -2945,7 +2975,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
     if([self.job[@"HostInstall"] boolValue]){[self prepareHostInstalledSystem];return;}
     [self stopLengthProbes];
     [self setPhase:@"preparing"];
-    self.status.stringValue=VIMLocalized(@"creation.checking-download-and-preparing-your-mac", @"Checking download and preparing your Mac…");[self updateOverallProgress:.70];
+    self.status.stringValue=VIMLocalized(@"creation.checking-download-and-preparing-your-mac", @"Checking download and preparing your VM…");[self updateOverallProgress:.70];
     VIMInstallerAssembly *worker=[VIMInstallerAssembly new];self.assembly=worker;
     NSString *guest=self.job[@"Guest"];NSDictionary *inputs=[self.inputs copy];NSString *existingInstaller=[self.job[@"SourceInstaller"] copy];
     NSString *preparedInput=[self.job[@"PreparedInstaller"] copy];
@@ -2955,7 +2985,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
     if(![fm createDirectoryAtURL:root withIntermediateDirectories:YES attributes:nil error:&lockError]){self.assembly=nil;[self setPhase:@"failed"];[self presentCreationError:lockError.localizedDescription];return;}
     int preparationLock=open([root URLByAppendingPathComponent:@".Preparation.lock"].fileSystemRepresentation,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);struct stat lockInfo;
     if(preparationLock<0||fstat(preparationLock,&lockInfo)||!S_ISREG(lockInfo.st_mode)||lockInfo.st_nlink!=1||flock(preparationLock,LOCK_EX|LOCK_NB)) {
-        if(preparationLock>=0)close(preparationLock);self.assembly=nil;[self setPhase:@"failed"];[self presentCreationError:VIMLocalized(@"creation.another-mac-is-preparing-an-installer-in-this-library-try", @"Another Mac is preparing an installer in this library. Try again when it finishes.")];return;
+        if(preparationLock>=0)close(preparationLock);self.assembly=nil;[self setPhase:@"failed"];[self presentCreationError:VIMLocalized(@"creation.another-mac-is-preparing-an-installer-in-this-library-try", @"Another VM is preparing an installer in this library. Try again when it finishes.")];return;
     }
     VIMRemoveAbandonedPreparation(root,[NSURL fileURLWithPath:self.job[@"Library"]],self.job[@"Media"],existingInstaller);
     worker.progress=^(NSString *stage){self.status.stringValue=stage;};
@@ -3004,7 +3034,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
             close(preparationLock);
             if([self finishCancellation]||[self completeTermination])return;
             if(!media){[self setPhase:worker.cancelled?@"paused":@"failed"];if(!worker.cancelled)[self presentCreationTitle:VIMLocalized(@"creation.the-installer-couldn-t-be-prepared", @"The installer couldn’t be prepared") detail:[NSString stringWithFormat:@"%@\n\n%@",error.localizedDescription?:VIMLocalized(@"creation.preparation-could-not-finish", @"Preparation could not finish."),error.localizedRecoverySuggestion?:VIMLocalized(@"creation.your-downloads-are-saved-try-again-to-resume-setup", @"Your downloads are saved. Try again to resume setup.")]];else self.status.stringValue=VIMLocalized(@"creation.preparation-paused", @"Preparation paused");return;}
-            [self updateOverallProgress:1];self.progressDetail.stringValue=VIMLocalized(@"creation.installer-ready-creating-your-virtual-mac", @"Installer ready. Creating your virtual Mac.");[self create:nil];
+            [self updateOverallProgress:1];self.progressDetail.stringValue=VIMLocalized(@"creation.installer-ready-creating-your-virtual-mac", @"Installer ready. Creating your VM.");[self create:nil];
         });
     });
 }
@@ -3017,15 +3047,15 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
         NSDictionary *notice=receipt[@"HostUpdateNotice"];
         [self finishJob];[self close];
         if(notice) {
-            NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"vimnewmachinewindow.your-mac-is-ready-without-the-optional-updates", @"Your Mac is ready without the optional updates");
-            alert.informativeText=VIMLocalized(@"vimnewmachinewindow.the-original-system-was-installed-successfully-but-additional-system", @"The original system was installed successfully, but additional system updates could not be applied. You can check Software Update inside your virtual Mac later.");
+            NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"vimnewmachinewindow.your-mac-is-ready-without-the-optional-updates", @"Your VM is ready without the optional updates");
+            alert.informativeText=VIMLocalized(@"vimnewmachinewindow.the-original-system-was-installed-successfully-but-additional-system", @"The original system was installed successfully, but additional system updates could not be applied. You can check Software Update inside your VM later.");
             VIMSetInstallerAlertIcon(alert,machine.guest);[alert addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];
             VIMPresentAlert(alert,NSApp.keyWindow,nil);
         }
         return;
     }
     [self setPhase:@"failed"];
-    [self presentCreationError:[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-was-saved-in-the-library-but-could-not", @"Your Mac was saved in the library, but could not start: %@"),error.localizedDescription?:VIMLocalized(@"vimnewmachinewindow.try-starting-it-from-the-library", @"Try starting it from the library.")]];
+    [self presentCreationError:[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-was-saved-in-the-library-but-could-not", @"Your VM was saved in the library, but could not start: %@"),error.localizedDescription?:VIMLocalized(@"vimnewmachinewindow.try-starting-it-from-the-library", @"Try starting it from the library.")]];
 }
 - (void)prepareHostInstalledSystem {
     [self stopLengthProbes];
@@ -3131,9 +3161,9 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
     else [self.transfer pause];
 }
 - (NSAlert *)cancellationAlert {
-    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"creation.are-you-sure-you-want-to-cancel-creating-this-mac", @"Are you sure you want to cancel creating this Mac?");
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"creation.are-you-sure-you-want-to-cancel-creating-this-mac", @"Are you sure you want to cancel creating this VM?");
     VIMSetInstallerAlertIcon(alert,CreationGuests()[self.system.indexOfSelectedItem]);
-    alert.informativeText=VIMLocalized(@"creation.downloaded-files-and-any-mac-already-created-will-be-kept", @"Downloaded files and any Mac already created will be kept.");
+    alert.informativeText=VIMLocalized(@"creation.downloaded-files-and-any-mac-already-created-will-be-kept", @"Downloaded files and any VM already created will be kept.");
     // AppKit lays out the first button on the right. Keep No on the left and
     // make it the safe Return-key default, as in the reference confirmation.
     [alert addButtonWithTitle:VIMLocalized(@"ui.yes", @"Yes")];[alert addButtonWithTitle:VIMLocalized(@"ui.no", @"No")];alert.buttons.firstObject.keyEquivalent=@"";alert.buttons.lastObject.keyEquivalent=@"\r";
@@ -3218,7 +3248,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
         dispatch_async(dispatch_get_main_queue(), ^{
             self.creating=NO;self.createButton.enabled=self.chooseButton.enabled=self.system.enabled=self.nameField.enabled=self.diskField.enabled=YES;
             [self.progress stopAnimation:nil];
-            if(!machine){[self setPhase:@"failed"];[self presentCreationError:error.localizedDescription?:VIMLocalized(@"creation.could-not-create-this-mac", @"Could not create this Mac.")];return;}
+            if(!machine){[self setPhase:@"failed"];[self presentCreationError:error.localizedDescription?:VIMLocalized(@"creation.could-not-create-this-mac", @"Could not create this VM.")];return;}
             self.job[@"Machine"]=machine.URL.path;[self saveJob];
             NSError *settingsError=nil;
             if(self.job[@"AutomaticSetup"]&&![machine saveAutomaticSetup:self.job[@"AutomaticSetup"] error:&settingsError]) {
@@ -3228,10 +3258,10 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
                 [self setPhase:@"failed"];[self presentCreationError:settingsError.localizedDescription];return;
             }
             [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
-            self.status.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-is-ready-to-install", @"Your Mac is ready to install %@."),VIMOperatingSystemName(guest)];
+            self.status.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-is-ready-to-install", @"Your VM is ready to install %@."),VIMOperatingSystemName(guest)];
             NSError *launchError=nil;
             if([VIMSession openMachine:machine error:&launchError]){[self finishJob];[self close];}
-            else {[self setPhase:@"failed"];[self presentCreationError:[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-was-saved-in-the-library-but-could-not", @"Your Mac was saved in the library, but could not start: %@"),launchError.localizedDescription]];}
+            else {[self setPhase:@"failed"];[self presentCreationError:[NSString stringWithFormat:VIMLocalized(@"creation.your-mac-was-saved-in-the-library-but-could-not", @"Your VM was saved in the library, but could not start: %@"),launchError.localizedDescription]];}
         });
     });
 }

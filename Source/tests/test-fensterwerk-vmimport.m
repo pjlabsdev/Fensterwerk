@@ -24,7 +24,7 @@ int main(void) { @autoreleasepool {
         NSMutableDictionary *p = [utm mutableCopy]; p[@"System"] = @{@"Target": @"q35", @"CPU": c[0]};
         NSDictionary *w = VIMFWImportUTM(p, &e)[@"Werte"]; Is(w[@"CPUTemplate"], [c[1] isEqual:NSNull.null] ? nil : c[1], [NSString stringWithFormat:@"UTM CPU %@", c[0]]);
     }
-    Is(@(Note(r, @"Vorgabe von QEMU") != nil), @YES, @"Hinweis Vorgabe");
+    Is(@(Note(r, @"QEMU default") != nil), @YES, @"Hinweis Vorgabe");
     // UTM mit eigenem SMBIOS, UUID und CPU-Namen.
     NSDictionary *own = @{@"Information": @{@"Name": @"Alt", @"UUID": @"4C604D56-2010-33CE-185C-699A1E2690E2"}, @"System": @{@"Target": @"pc"},
         @"Network": @[@{@"MacAddress": @"AA:BB:CC:00:11:22"}],
@@ -45,7 +45,7 @@ int main(void) { @autoreleasepool {
     Is(r[@"Art"], @"VMware", @"Art VMware"); Is(r[@"Name"], @"Windows 10", @"Name VMware");
     Is(r[@"Werte"], (@{@"SystemManufacturer": @"VMware, Inc.", @"SystemUUID": @"564D5B66-A0E9-2C94-3B4F-3D90507C330E", @"SystemSerial": @"VMware-56 4d 5b 66 a0 e9 2c 94-3b 4f 3d 90 50 7c 33 0e",
         @"MACAddress": @"00:50:56:AA:BB:CC", @"CPUID1EAX": @"000906E9", @"CPUID1EDX": @"BFEBFBFF"}), @"VMware");
-    Is(@(Note(r, @"Modell") != nil), @YES, @"Hinweis Modell");
+    Is(@(Note(r, @"Model") != nil), @YES, @"Hinweis Modell");
     r = VIMFWImportVMware(@"displayName = \"Neu\"\nguestOS = \"windows9-64\"\n", &e);
     Is(r[@"Werte"][@"SystemUUID"], nil, @"ohne uuid.bios"); Is(r[@"Werte"][@"SystemManufacturer"], @"VMware, Inc.", @"Hersteller bleibt");
     Is(@(VIMFWImportVMware(@"nichts = \"1\"\n", &e) == nil), @YES, @"keine VMware-Konfiguration");

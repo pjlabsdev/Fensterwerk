@@ -14,6 +14,14 @@ static inline NSImage *VIMSystemSymbolImage(NSString *name,NSString *description
     return fallback?[NSImage imageWithSystemSymbolName:fallback accessibilityDescription:description]:nil;
 }
 
+// One symbol per command in the menu bar, toolbar and library context menu.
+static inline NSImage *VIMCommandImage(NSString *command,NSString *description) {
+    NSString *symbol=@{@"start":@"power",@"pause":@"pause.fill",@"resume":@"play.fill",@"shutdown":@"power.circle",@"stop":@"stop.fill",
+        @"reset":@"arrow.counterclockwise",@"firmware":@"cpu",@"configure":@"gearshape",@"performance":@"gauge.with.dots.needle.67percent",
+        @"show":@"macwindow",@"rename":@"pencil",@"reveal":@"folder",@"export":@"square.and.arrow.up",@"delete":@"trash"}[command];
+    return symbol?VIMSystemSymbolImage(symbol,description):nil;
+}
+
 static inline NSImage *VIMAppsSymbolImage(void) {
     NSImage *image=nil;
     if([NSImage respondsToSelector:@selector(_imageWithSystemSymbolName:variableValue:accessibilityDescription:allowPrivateLookup:)])

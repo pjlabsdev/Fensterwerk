@@ -82,7 +82,7 @@ def main():
         app / "Contents/Resources/Assets.car",
         app / "Contents/Resources/AppIcon.icns",
         app / "Contents/Resources/en.lproj/Localizable.strings",
-        app / "Contents/Resources/zh-Hans.lproj/Localizable.strings",
+        app / "Contents/Resources/de.lproj/Localizable.strings",
         rt / "Firmware/OVMF_CODE.fd",
         rt / "pc-bios/bios-256k.bin",
         rt / "pc-bios/vgabios-stdvga.bin",

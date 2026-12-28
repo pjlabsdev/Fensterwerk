@@ -57,7 +57,7 @@ class AppHostInstallHandoffTests(unittest.TestCase):
         (collision / "keep").touch()
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stderr)
-        published = self.machines / "New Big Sur 2.vintelmac"
+        published = self.machines / "New Big Sur 2.fewe"
         self.assertEqual(Path(result.stdout.strip()).resolve(), published.resolve())
         self.assertFalse(self.stage.exists())
         self.assertTrue((collision / "keep").exists())
@@ -75,7 +75,7 @@ class AppHostInstallHandoffTests(unittest.TestCase):
         self.qemu("create", "-f", "qcow2", "-F", "qcow2", "-b", base, self.disk)
         self.assertEqual(self.publish().returncode, 1)
         self.assertTrue(self.disk.is_file())
-        self.assertFalse(list(self.machines.glob("*.vintelmac")))
+        self.assertFalse([*self.machines.glob("*.vintelmac"), *self.machines.glob("*.fewe")])
 
     def test_does_not_publish_an_unstaged_graphics_or_wrong_volume(self):
         self.write("State/HostAssembly.plist", {**self.receipt, "BigSurGraphicsStaged": False})
@@ -83,7 +83,7 @@ class AppHostInstallHandoffTests(unittest.TestCase):
         self.write("State/HostAssembly.plist", {**self.receipt, "VolumeUUID": str(uuid4()).upper()})
         self.assertEqual(self.publish().returncode, 1)
         self.assertTrue(self.stage.is_dir())
-        self.assertFalse(list(self.machines.glob("*.vintelmac")))
+        self.assertFalse([*self.machines.glob("*.vintelmac"), *self.machines.glob("*.fewe")])
 
     def test_recovery_adopts_completed_attempt_without_installer_or_credential(self):
         attempt = self.job / str(uuid4())
@@ -92,7 +92,7 @@ class AppHostInstallHandoffTests(unittest.TestCase):
         self.stage.rename(attempt / "Prepared.vintelmac")
         result = self.publish(recover=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        published = self.machines / "New Big Sur.vintelmac"
+        published = self.machines / "New Big Sur.fewe"
         self.assertEqual(Path(result.stdout.strip()).resolve(), published.resolve())
         self.assertFalse((attempt / "Prepared.vintelmac").exists())
         self.assertEqual(list(self.job.glob("*/Request.plist")), [])

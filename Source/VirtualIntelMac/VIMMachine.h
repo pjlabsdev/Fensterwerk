@@ -145,6 +145,16 @@ typedef NS_ENUM(NSUInteger, VIMSettingsState) {
 - (BOOL)sharedFolderEditIsCurrent:(VIMSettingsResult *)result error:(NSError **)error;
 - (BOOL)restoreSharedFolderEdit:(VIMSettingsResult *)result error:(NSError **)error;
 - (BOOL)saveSettings:(NSDictionary *)settings error:(NSError **)error;
+/// Renames a stopped .vintelmac package to .fewe, only on the user's request.
+/// Older app versions and the original projects cannot open it afterwards.
+/// Haelt die VM aus, solange ihr Paket gesichert wird. Der Aufrufer schliesst die Sperre mit close(). -1: laeuft oder laesst sich so nicht sichern.
+- (int)lockForBackup:(NSError **)error;
+- (BOOL)convertToPortablePackage:(NSError **)error;
+/// The write rules without a write, for settings read from a file.
++ (BOOL)settingsValid:(NSDictionary *)settings guest:(NSString *)guest error:(NSError **)error;
+/// Import and undo of a stopped VM: every value in one write, or none. NSNull
+/// removes a key, so that its default applies again. Logged with the source.
+- (BOOL)replaceSettings:(NSDictionary *)settings source:(NSString *)source error:(NSError **)error;
 /// Pre-first-boot, non-secret policy only; credentials stay private on the host.
 - (BOOL)saveAutomaticSetup:(NSDictionary *)profile error:(NSError **)error;
 /// Atomically claims the initial automatic patch attempt for an app-created VM.

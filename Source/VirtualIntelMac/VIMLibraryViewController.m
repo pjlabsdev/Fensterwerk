@@ -1,9 +1,12 @@
+#import "VIMFWFullBackup.h"
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
 #import "VIMLibraryViewController.h"
 #import "VIMLibraryLocation.h"
 #import "VIMMachine.h"
 #import "VIMSession.h"
+#import "VIMSymbolImages.h"
 #import "VIMMachineSettings.h"
 #import "VIMNewMachineWindow.h"
 #import "VIMPlayButton.h"
@@ -175,6 +178,20 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 @property NSSize automaticContentSize;
 @end
 
+// Windows VMs have no artwork of their own: a plain blue field with a window.
+static NSImage *VIMWindowsWallpaper(void) {
+    static NSImage *image;static dispatch_once_t once;
+    dispatch_once(&once,^{
+        image=[NSImage imageWithSize:NSMakeSize(640,400) flipped:NO drawingHandler:^BOOL(NSRect r){
+            [[[NSGradient alloc] initWithStartingColor:[NSColor colorWithSRGBRed:.05 green:.20 blue:.42 alpha:1] endingColor:[NSColor colorWithSRGBRed:.16 green:.50 blue:.80 alpha:1]] drawInRect:r angle:60];
+            NSRect frame=NSMakeRect(NSMidX(r)-90,NSMidY(r)-60,180,120);
+            [[NSColor colorWithWhite:1 alpha:.16] setFill];[[NSBezierPath bezierPathWithRoundedRect:frame xRadius:10 yRadius:10] fill];
+            [[NSColor colorWithWhite:1 alpha:.45] setFill];[[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(frame)+10,NSMaxY(frame)-20,NSWidth(frame)-20,8) xRadius:4 yRadius:4] fill];
+            return YES;
+        }];
+    });
+    return image;
+}
 @implementation VIMLibraryViewController
 - (void)loadView {
     self.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,540,378)];
@@ -185,7 +202,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     self.scroll=scroll;scroll.hasVerticalScroller=YES;scroll.autohidesScrollers=YES;scroll.borderType=NSNoBorder;
     scroll.contentInsets=NSEdgeInsetsMake(0,0,0,0);scroll.automaticallyAdjustsContentInsets=NO;
     self.table=[VIMLibraryTable new];self.table.headerView=nil;self.table.style=NSTableViewStylePlain;
-    self.table.accessibilityLabel=VIMLocalized(@"library.virtual-macs", @"Virtual Macs");
+    self.table.accessibilityLabel=VIMLocalized(@"library.virtual-macs", @"VMs");
     [self.table registerForDraggedTypes:@[VIMLibraryDragType,NSPasteboardTypeFileURL]];
     [self.table setDraggingSourceOperationMask:NSDragOperationMove forLocal:YES];
     self.table.rowHeight=self.compact?63:126;self.table.intercellSpacing=NSZeroSize;
@@ -203,16 +220,16 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [self.view addSubview:self.notice];
     self.pendingSetup=[NSButton buttonWithTitle:VIMLocalized(@"library.show-setup", @"Show Setup") target:self action:@selector(newMac:)];
     self.pendingSetup.translatesAutoresizingMaskIntoConstraints=NO;self.pendingSetup.hidden=YES;[self.view addSubview:self.pendingSetup];
-    self.emptyTitle=[NSTextField labelWithString:VIMLocalized(@"library.create-your-first-mac", @"Create your first Mac")];
+    self.emptyTitle=[NSTextField labelWithString:VIMLocalized(@"library.create-your-first-mac", @"Create your first VM")];
     self.emptyTitle.font=[NSFont systemFontOfSize:22 weight:NSFontWeightSemibold];
     self.emptyDetail=[NSTextField wrappingLabelWithString:VIMLocalized(@"library.run-macos-mojave-catalina-or-big-sur-in-its-own", @"Run macOS Mojave, Catalina, or Big Sur in its own window.")];
     self.emptyDetail.alignment=NSTextAlignmentCenter;self.emptyDetail.textColor=NSColor.secondaryLabelColor;
     NSImageView *icon=[NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"desktopcomputer" accessibilityDescription:nil]];
     [icon.heightAnchor constraintEqualToConstant:48].active=YES;
     self.emptyState=[NSStackView stackViewWithViews:@[icon,self.emptyTitle,self.emptyDetail,
-        [NSButton buttonWithTitle:VIMLocalized(@"library.new-mac", @"New Mac…") target:self action:@selector(newMac:)],
-        [NSButton buttonWithTitle:VIMLocalized(@"library.open-existing-mac", @"Open Existing Mac…") target:self action:@selector(openExistingMac:)],
-        [NSButton buttonWithTitle:@"Windows-Platte importieren…" target:self action:@selector(importWindowsDisk:)]]];
+        [NSButton buttonWithTitle:VIMLocalized(@"library.new-mac", @"New VM…") target:self action:@selector(newMac:)],
+        [NSButton buttonWithTitle:VIMLocalized(@"library.open-existing-mac", @"Open Existing VM…") target:self action:@selector(openExistingMac:)],
+        [NSButton buttonWithTitle:VIMLocalized(@"menu.import-windows-disk", @"Import Windows Disk…") target:self action:@selector(importWindowsDisk:)]]];
     self.emptyState.orientation=NSUserInterfaceLayoutOrientationVertical;
     self.emptyState.alignment=NSLayoutAttributeCenterX;self.emptyState.spacing=16;
     self.emptyState.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:self.emptyState];
@@ -281,8 +298,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)insert {
     NSToolbarItem *item=[[NSToolbarItem alloc] initWithItemIdentifier:identifier];
     if([identifier isEqual:@"new"]) {
-        item.label=VIMLocalized(@"library.new-mac-2", @"New Mac");item.toolTip=VIMLocalized(@"library.new-mac-2", @"New Mac");
-        item.image=[NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:VIMLocalized(@"library.new-mac-2", @"New Mac")];
+        item.label=VIMLocalized(@"library.new-mac-2", @"New VM");item.toolTip=VIMLocalized(@"library.new-mac-2", @"New VM");
+        item.image=[NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:VIMLocalized(@"library.new-mac-2", @"New VM")];
         item.target=self;item.action=@selector(newMac:);
         if(@available(macOS 26.0,*)){}else item.view=VIMToolbarButton(item.image,item.label,item.target,item.action);
     } else if([identifier isEqual:@"density"]) {
@@ -301,7 +318,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         item.label=VIMLocalized(@"library.view", @"View");item.view=density;
     } else {
         self.search=[[NSSearchField alloc] initWithFrame:NSMakeRect(0,0,150,24)];
-        self.search.placeholderString=VIMLocalized(@"library.search-macs", @"Search Macs");self.search.delegate=self;
+        self.search.placeholderString=VIMLocalized(@"library.search-macs", @"Search VMs");self.search.delegate=self;
         item.label=VIMLocalized(@"ui.search", @"Search");item.view=self.search;
     }
     return item;
@@ -363,7 +380,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 - (NSString *)catalogKey {return [@"VIMLibraryKnown-" stringByAppendingString:VIMLibraryLocation.currentURL.path];}
 - (NSString *)orderKey {return [@"VIMLibraryOrder-" stringByAppendingString:VIMLibraryLocation.currentURL.path];}
 - (void)registerPackageURL:(NSURL *)URL {
-    if(!URL.isFileURL||![URL.pathExtension.lowercaseString isEqual:@"vintelmac"])return;
+    if(!URL.isFileURL||!VIMIsPackageExtension(URL.pathExtension))return;
     NSMutableArray *paths=[[NSUserDefaults.standardUserDefaults arrayForKey:@"VIMRegisteredPackages"] mutableCopy]?:[NSMutableArray array];
     NSString *path=URL.URLByResolvingSymlinksInPath.path;if(![paths containsObject:path])[paths addObject:path];
     [NSUserDefaults.standardUserDefaults setObject:paths forKey:@"VIMRegisteredPackages"];[self reloadLibrary];
@@ -371,8 +388,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 - (void)importWindowsDisk:(id)sender {[VIMFWImport chooseForWindow:self.view.window];}
 - (void)openExistingMac:(id)sender {
     NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.canChooseFiles=YES;panel.allowsMultipleSelection=YES;
-    panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:@"vintelmac"]];panel.prompt=VIMLocalized(@"library.add-to-library", @"Add to Library");
-    panel.message=VIMLocalized(@"library.choose-existing-mac-packages-their-disks-stay-in-their-current", @"Choose existing Mac packages. Their disks stay in their current locations.");
+    panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:VIMPackageExtension],[UTType typeWithFilenameExtension:VIMLegacyPackageExtension]];panel.prompt=VIMLocalized(@"library.add-to-library", @"Add to Library");
+    panel.message=VIMLocalized(@"library.choose-existing-mac-packages-their-disks-stay-in-their-current", @"Choose existing VM packages. Their disks stay in their current locations.");
     [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response){
         if(response==NSModalResponseOK)for(NSURL *URL in panel.URLs)[self registerPackageURL:URL];
     }];
@@ -384,7 +401,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [table setDropRow:-1 dropOperation:NSTableViewDropOn];
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
-        if([ext isEqual:@"vintelmac"])return NSDragOperationLink;
+        if(VIMIsPackageExtension(ext))return NSDragOperationLink;
+        if([ext isEqual:VIMFWArchiveExtension])return NSDragOperationCopy;
         if([@[@"iso",@"wim",@"esd"] containsObject:ext])return NSDragOperationCopy;
     }
     return NSDragOperationNone;
@@ -397,7 +415,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     BOOL accepted=NO;
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
-        if([ext isEqual:@"vintelmac"]){[self registerPackageURL:URL];accepted=YES;}
+        if(VIMIsPackageExtension(ext)){[self registerPackageURL:URL];accepted=YES;}
+        else if([ext isEqual:VIMFWArchiveExtension]){[VIMFWFullBackup restoreFile:URL window:self.view.window];accepted=YES;break;}
         else if([@[@"iso",@"wim",@"esd"] containsObject:ext]){[VIMNewMachineWindow showWithInstaller:URL guest:nil];accepted=YES;break;}
     }
     return accepted;
@@ -442,7 +461,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         NSError *error=nil;NSArray *files=[NSFileManager.defaultManager contentsOfDirectoryAtURL:library includingPropertiesForKeys:nil
             options:NSDirectoryEnumerationSkipsHiddenFiles error:&error];
         NSMutableSet *paths=[NSMutableSet setWithArray:known.allKeys];[paths addObjectsFromArray:registered];
-        for(NSURL *URL in files)if([URL.pathExtension.lowercaseString isEqual:@"vintelmac"])[paths addObject:URL.URLByResolvingSymlinksInPath.path];
+        for(NSURL *URL in files)if(VIMIsPackageExtension(URL.pathExtension))[paths addObject:URL.URLByResolvingSymlinksInPath.path];
         NSMutableArray *machines=[NSMutableArray array];NSMutableDictionary *updated=[NSMutableDictionary dictionary];NSUInteger unavailable=0;
         NSMutableSet *identifiers=[NSMutableSet set];NSMutableArray *missing=[NSMutableArray array];
         for(NSString *path in paths) {
@@ -468,7 +487,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
                     if(entries&&!entries.count)continue;
                 }
                 VIMUnavailableMac *row=[VIMUnavailableMac new];row.missingURL=URL;row.savedName=known[path][@"Name"]?:URL.lastPathComponent.stringByDeletingPathExtension;
-                row.savedGuest=known[path][@"Guest"]?:@"";row.reason=VIMLocalized(@"library.mac-unavailable", @"Mac Unavailable");[missing addObject:row];
+                row.savedGuest=known[path][@"Guest"]?:@"";row.reason=VIMLocalized(@"library.mac-unavailable", @"VM Unavailable");[missing addObject:row];
             }
         }
         for(VIMUnavailableMac *row in missing) {
@@ -495,13 +514,13 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
             // Retain known rows while the external library is disconnected.
             self.libraryLoaded=YES;self.machines=machines;[NSUserDefaults.standardUserDefaults setObject:updated forKey:catalogKey];[self applyFilter];
             self.notice.stringValue=error?VIMLocalized(@"library.library-unavailable-connect-its-drive-or-choose-a-library-in", @"Library unavailable. Connect its drive, or choose a library in Settings."):
-                (unavailable?[NSString stringWithFormat:VIMLocalized(@"library.lu-mac-packages-need-attention-check-their-files-in-finder", @"%lu Mac packages need attention. Check their files in Finder."),(unsigned long)unavailable]:@"");
+                (unavailable?[NSString stringWithFormat:VIMLocalized(@"library.lu-mac-packages-need-attention-check-their-files-in-finder", @"%lu VM packages need attention. Check their files in Finder."),(unsigned long)unavailable]:@"");
             NSDictionary *job=[NSUserDefaults.standardUserDefaults dictionaryForKey:@"VIMCreationJob"];
             self.pendingSetup.hidden=YES;
-            if(job&&!error)self.notice.stringValue=[NSString stringWithFormat:VIMLocalized(@"library.setup-in-progress", @"Setup in progress: %@"),job[@"Name"]?:VIMLocalized(@"library.new-mac-2", @"New Mac")];
+            if(job&&!error)self.notice.stringValue=[NSString stringWithFormat:VIMLocalized(@"library.setup-in-progress", @"Setup in progress: %@"),job[@"Name"]?:VIMLocalized(@"library.new-mac-2", @"New VM")];
             if(error&&!self.machines.count) {
                 self.emptyTitle.stringValue=VIMLocalized(@"library.your-library-is-unavailable", @"Your library is unavailable");
-                self.emptyDetail.stringValue=VIMLocalized(@"library.reconnect-its-drive-to-see-your-macs-your-library-location", @"Reconnect its drive to see your Macs. Your library location is saved in Settings.");
+                self.emptyDetail.stringValue=VIMLocalized(@"library.reconnect-its-drive-to-see-your-macs-your-library-location", @"Reconnect its drive to see your VMs. Your library location is saved in Settings.");
             }
         });
     });
@@ -538,7 +557,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     NSUInteger index=[self.visibleMachines indexOfObjectPassingTest:^BOOL(VIMMachine *machine,NSUInteger idx,BOOL *stop){return [machine.URL isEqual:selection];}];
     if(index!=NSNotFound)[self.table selectRowIndexes:[NSIndexSet indexSetWithIndex:index] byExtendingSelection:NO];
     self.emptyState.hidden=self.visibleMachines.count!=0;
-    self.emptyTitle.stringValue=query.length?VIMLocalized(@"library.no-matching-macs", @"No matching Macs"):VIMLocalized(@"library.create-your-first-mac", @"Create your first Mac");
+    self.emptyTitle.stringValue=query.length?VIMLocalized(@"library.no-matching-macs", @"No matching VMs"):VIMLocalized(@"library.create-your-first-mac", @"Create your first VM");
     self.emptyDetail.stringValue=query.length?VIMLocalized(@"library.try-a-different-name", @"Try a different name."):VIMLocalized(@"library.run-macos-mojave-catalina-or-big-sur-in-its-own", @"Run macOS Mojave, Catalina, or Big Sur in its own window.");
     self.emptyState.hidden=YES;[self sizeLibraryWindow];
     [self.view layoutSubtreeIfNeeded];
@@ -578,7 +597,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     // AppKit has aspect-fit but no aspect-fill enum: size the image view to
     // cover the pane and let the container crop, without custom image drawing.
     NSView *thumbnail=[NSView new];thumbnail.wantsLayer=YES;thumbnail.layer.masksToBounds=YES;
-    NSImage *wallpaper=[NSImage imageNamed:[machine.guest stringByAppendingString:@"Wallpaper"]]?:[NSImage imageNamed:@"tigerWallpaper"];
+    NSImage *wallpaper=machine.windowsGuest?VIMWindowsWallpaper():[NSImage imageNamed:[machine.guest stringByAppendingString:@"Wallpaper"]]?:[NSImage imageNamed:@"tigerWallpaper"];
     // A disconnected/previously registered package may have no saved OS type.
     // imageViewWithImage: asserts on nil; the recovery row must remain usable
     // even when its artwork (or the package itself) is unavailable.
@@ -632,7 +651,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
             [separator.centerYAnchor constraintEqualToAnchor:power.centerYAnchor],[separator.heightAnchor constraintEqualToConstant:15],[separator.widthAnchor constraintEqualToConstant:1],
             [configure.leadingAnchor constraintEqualToAnchor:separator.trailingAnchor constant:16],[configure.centerYAnchor constraintEqualToAnchor:power.centerYAnchor]]];
     }
-    cell.hovered=NO;cell.toolTip=[NSString stringWithFormat:@"%@\n%@\n%@",machine.name,resources,unavailable?VIMLocalized(@"library.unavailable-locate-this-mac-s-package", @"Unavailable. Locate this Mac’s package."):[VIMSession statusForMachine:machine]];
+    cell.hovered=NO;cell.toolTip=[NSString stringWithFormat:@"%@\n%@\n%@",machine.name,resources,unavailable?VIMLocalized(@"library.unavailable-locate-this-mac-s-package", @"Unavailable. Locate this VM’s package."):[VIMSession statusForMachine:machine]];
     cell.textField=title;return cell;
 }
 - (VIMMachine *)selected {
@@ -649,33 +668,34 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     if(row>=0)[self.table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
     if(!self.selected)return;
     if([self.selected isKindOfClass:VIMUnavailableMac.class]) {
-        [menu addItemWithTitle:VIMLocalized(@"library.locate-mac", @"Locate Mac…") action:@selector(startMachine:) keyEquivalent:@""].target=self;
+        [menu addItemWithTitle:VIMLocalized(@"library.locate-mac", @"Locate VM…") action:@selector(startMachine:) keyEquivalent:@""].target=self;
         [menu addItemWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") action:@selector(revealMachine:) keyEquivalent:@""].target=self;
         [menu addItem:NSMenuItem.separatorItem];
         [menu addItemWithTitle:VIMLocalized(@"library.remove-from-library", @"Remove from Library…") action:@selector(removeSelectedMachine:) keyEquivalent:@""].target=self;return;
     }
     BOOL selectedRunning=[VIMSession isRunningMachine:self.selected];
     BOOL selectedPaused=selectedRunning&&[VIMSession isPausedMachine:self.selected];
-    [menu addItemWithTitle:selectedRunning?VIMLocalized(@"ui.show", @"Show"):VIMLocalized(@"library.start", @"Start") action:@selector(startMachine:) keyEquivalent:@""].target=self;
-    if(selectedRunning) {
-        NSMenuItem *pauseItem=[menu addItemWithTitle:selectedPaused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause") action:@selector(togglePauseSelectedMachine:) keyEquivalent:@""];
-        pauseItem.target=self;
-        pauseItem.image=[NSImage imageWithSystemSymbolName:selectedPaused?@"play.fill":@"pause.fill" accessibilityDescription:pauseItem.title];
-    }
-    if(!selectedRunning&&[VIMSession machineSupportsFirmwareBootMenu:self.selected]) {
-        NSString *fwTitle=[VIMSession machineSupportsSeaBIOSBootMenu:self.selected]?
+    // Same names, symbols and order as the VM menu in the menu bar.
+    void (^add)(NSString *,NSString *,SEL)=^(NSString *command,NSString *title,SEL action){
+        NSMenuItem *item=[menu addItemWithTitle:title action:action keyEquivalent:@""];item.target=self;item.image=VIMCommandImage(command,title);
+    };
+    if(!selectedRunning)add(@"start",VIMLocalized(@"library.start", @"Start"),@selector(startMachine:));
+    else add(selectedPaused?@"resume":@"pause",selectedPaused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause"),@selector(togglePauseSelectedMachine:));
+    if(!selectedRunning&&[VIMSession machineSupportsFirmwareBootMenu:self.selected])
+        add(@"firmware",[VIMSession machineSupportsSeaBIOSBootMenu:self.selected]?
             VIMLocalized(@"menu.start-to-bios-boot-menu", @"Start to BIOS Boot Menu"):
-            VIMLocalized(@"menu.start-to-uefi-firmware", @"Start to UEFI Firmware");
-        [menu addItemWithTitle:fwTitle action:@selector(startMachineToUEFIFirmware:) keyEquivalent:@""].target=self;
-    }
-    [menu addItemWithTitle:VIMLocalized(@"library.open-window", @"Open Window") action:@selector(openMachineWindow:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"session.performance-monitor", @"Performance Monitor") action:@selector(showSelectedPerformanceMonitor:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"library.configure", @"Configure…") action:@selector(machineSettings:) keyEquivalent:@""].target=self;
+            VIMLocalized(@"menu.start-to-uefi-firmware", @"Start to UEFI Firmware"),@selector(startMachineToUEFIFirmware:));
+    add(@"show",VIMLocalized(@"library.open-window", @"Open Window"),@selector(openMachineWindow:));
+    add(@"performance",VIMLocalized(@"session.performance-monitor", @"Performance Monitor"),@selector(showSelectedPerformanceMonitor:));
+    add(@"configure",VIMLocalized(@"library.configure", @"Configure…"),@selector(machineSettings:));
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:VIMLocalized(@"library.rename", @"Rename…") action:@selector(renameMachine:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") action:@selector(revealMachine:) keyEquivalent:@""].target=self;
+    add(@"rename",VIMLocalized(@"library.rename", @"Rename…"),@selector(renameMachine:));
+    add(@"reveal",VIMLocalized(@"app.show-in-finder", @"Show in Finder"),@selector(revealMachine:));
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:VIMLocalized(@"library.delete", @"Delete…") action:@selector(removeSelectedMachine:) keyEquivalent:@""].target=self;
+    add(@"delete",VIMLocalized(@"library.delete", @"Delete…"),@selector(removeSelectedMachine:));
+}
+- (void)tableViewSelectionDidChange:(NSNotification *)notification {
+    [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibrarySelectionChanged" object:self];
 }
 - (void)revealMachine:(id)sender {if(self.selected)[NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[self.selected.URL]];}
 - (void)openMachineWindow:(id)sender {
@@ -714,7 +734,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [alert addButtonWithTitle:VIMLocalized(@"library.locate", @"Locate…")];[alert addButtonWithTitle:VIMLocalized(@"library.try-again", @"Try Again")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
     [alert beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response){
         if(response==NSAlertSecondButtonReturn){[self reloadLibrary];return;}if(response!=NSAlertFirstButtonReturn)return;
-        NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:@"vintelmac"]];
+        NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:VIMPackageExtension],[UTType typeWithFilenameExtension:VIMLegacyPackageExtension]];
         [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse choice){
             if(choice!=NSModalResponseOK)return;NSError *failure=nil;
             if(![VIMMachine loadURL:panel.URL error:&failure]){VIMPresentError(failure,self.view.window);return;}
@@ -728,7 +748,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 }
 - (void)renameMachine:(id)sender {
     VIMMachine *machine=self.selected;if(!machine)return;
-    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"library.rename-mac", @"Rename Mac");
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"library.rename-mac", @"Rename VM");
     VIMSetAppAlertIcon(alert);
     NSTextField *name=[[NSTextField alloc] initWithFrame:NSMakeRect(0,0,300,24)];name.stringValue=machine.name;
     alert.accessoryView=name;[alert addButtonWithTitle:VIMLocalized(@"ui.rename", @"Rename")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
@@ -742,7 +762,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     if([VIMSession isRunningMachine:machine])return;
     BOOL missing=[machine isKindOfClass:VIMUnavailableMac.class];
     NSAlert *alert=[NSAlert new];alert.messageText=[NSString stringWithFormat:missing?VIMLocalized(@"library.remove-from-the-library", @"Remove “%@” from the library?"):VIMLocalized(@"library.move-to-trash", @"Move “%@” to Trash?"),machine.name];
-    alert.informativeText=missing?VIMLocalized(@"library.the-missing-mac-will-be-removed-from-this-library-no", @"The missing Mac will be removed from this library. No files will be deleted."):VIMLocalized(@"library.this-virtual-mac-and-its-disk-will-be-moved-to", @"This virtual Mac and its disk will be moved to Trash. You can restore the package from Trash later.");
+    alert.informativeText=missing?VIMLocalized(@"library.the-missing-mac-will-be-removed-from-this-library-no", @"The missing VM will be removed from this library. No files will be deleted."):VIMLocalized(@"library.this-virtual-mac-and-its-disk-will-be-moved-to", @"This VM and its disk will be moved to Trash. You can restore the package from Trash later.");
     [alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];[alert addButtonWithTitle:missing?VIMLocalized(@"ui.remove", @"Remove"):VIMLocalized(@"library.move-to-trash-2", @"Move to Trash")];
     VIMPresentAlert(alert,self.view.window,^(NSModalResponse response){
         if(response!=NSAlertSecondButtonReturn)return;
@@ -759,8 +779,8 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         int lock=open(lockURL.fileSystemRepresentation,O_RDWR|O_CREAT|O_NOFOLLOW|O_CLOEXEC,0600);struct stat info;
         if(lock<0||fstat(lock,&info)||!S_ISREG(info.st_mode)||info.st_nlink!=1||flock(lock,LOCK_EX|LOCK_NB)) {
             if(lock>=0)close(lock);
-            NSAlert *busy=[NSAlert new];busy.messageText=VIMLocalized(@"library.this-mac-can-t-be-deleted-right-now", @"This Mac can’t be deleted right now");
-            busy.informativeText=VIMLocalized(@"library.shut-down-the-virtual-mac-and-close-any-other-virtual", @"Shut down the virtual Mac and close any other Fensterwerk session using it, then try again.");
+            NSAlert *busy=[NSAlert new];busy.messageText=VIMLocalized(@"library.this-mac-can-t-be-deleted-right-now", @"This VM can’t be deleted right now");
+            busy.informativeText=VIMLocalized(@"library.shut-down-the-virtual-mac-and-close-any-other-virtual", @"Shut down the VM and close any other Fensterwerk session using it, then try again.");
             [busy addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];VIMPresentAlert(busy,self.view.window,nil);return;
         }
         VIMMachine *current=[VIMMachine loadURL:machine.URL error:nil];
@@ -773,9 +793,11 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         BOOL running=self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class]&&[VIMSession isRunningMachine:self.selected];
         BOOL paused=running&&[VIMSession isPausedMachine:self.selected];
         item.title=paused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause");
-        item.image=[NSImage imageWithSystemSymbolName:paused?@"play.fill":@"pause.fill" accessibilityDescription:item.title];
+        item.image=VIMCommandImage(paused?@"resume":@"pause",item.title);
         return running;
     }
+    if(item.action==@selector(startMachine:))return self.selected!=nil&&![VIMSession isRunningMachine:self.selected];
+    if(item.action==@selector(machineSettings:))return self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class];
     if(item.action==@selector(removeSelectedMachine:))return self.selected!=nil&&![VIMSession isRunningMachine:self.selected];
     if(item.action==@selector(showSelectedPerformanceMonitor:))return self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class];
     return YES;

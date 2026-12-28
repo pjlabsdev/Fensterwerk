@@ -1,5 +1,7 @@
 #import "VIMMetalView.h"
 #import "VIMDisplayFingerprint.h"
+#import "VIMFWTyping.h"
+#import <Carbon/Carbon.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CATransaction.h>
@@ -162,7 +164,10 @@ static uint64_t VIMMonotonicTimeNs(void) {
 @property id<MTLTexture> lastPresentedTexture;
 @property id<MTLTexture> lastGuestTexture;
 @property id<MTLRenderPipelineState> nearestPipeline;
+// The part of the guest screen shown here. hiddenTop rows lie above it.
 @property CGSize guestPixelSize;
+@property NSUInteger hiddenTop;
+@property CGSize reportedPixelSize;
 @property(nonatomic, copy) NSString *diagnosticsDirectory;
 @property NSMutableSet *pressedKeys;
 @property NSTrackingArea *mouseTracking;
@@ -325,6 +330,10 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     CVDisplayLinkRef _legacyDisplayLink;
 #pragma clang diagnostic pop
+    NSMutableArray<id<MTLTexture>> *_programFrames; // ring of IOSurface textures
+    NSUInteger _programNext;
+    NSMutableArray<NSArray<NSString *> *> *_typing; // key presses still to send
+    BOOL _typingActive;
 }
 @synthesize displaySleeping=_displaySleeping;
 @synthesize guestDisplaySleeping=_guestDisplaySleeping;
@@ -639,7 +648,9 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         [self.layer addSublayer:self.presentationLayer];
         __weak VIMMetalView *weakSelf=self;
         self.keyMonitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskKeyUp|NSEventMaskFlagsChanged handler:^NSEvent *(NSEvent *event){
-            VIMMetalView *view=weakSelf;if(view.inputCaptured&&view.window.isKeyWindow&&view.window.firstResponder==view){[view routeCapturedKey:event];return nil;}
+            VIMMetalView *view=weakSelf;
+            if(view.inputProxy&&view.programKeyFilter&&view.programKeyFilter(event))return nil;
+            if(view.inputCaptured&&view.inputWindow.isKeyWindow&&view.inputWindow.firstResponder==view.inputResponder){[view routeCapturedKey:event];return nil;}
             return [view recaptureOnReleaseTap:event]?nil:event;
         }];
         self.appBecomeActiveObserver=[NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note){[weakSelf captureInput];[weakSelf updateWindowVisibility];[weakSelf refreshNativeCursor];}];
@@ -685,13 +696,28 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     [self updatePromotionDisplayLink];
     [self updateWindowVisibility];
 }
+// Program windows take keyboard focus in place of this view.
+- (NSWindow *)inputWindow {return self.inputProxy?self.inputProxy.window:self.window;}
+- (NSResponder *)inputResponder {return self.inputProxy?:self;}
+- (BOOL)canPresent {return self.programFrameHandler||(self.window&&self.window.visible&&!self.window.miniaturized);}
+// Program windows are fed without this view when it is replaced or cannot be seen.
+- (BOOL)presentsOnlyPrograms {
+    if(!self.programFrameHandler)return NO;
+    return !self.programsBesideView||!self.window.visible||self.window.miniaturized||!(self.window.occlusionState&NSWindowOcclusionStateVisible);
+}
+- (NSUInteger)hiddenRowsForHeight:(NSUInteger)height {
+    NSUInteger rows=self.hiddenRows[@(height)].unsignedIntegerValue;
+    return rows+200<=height?rows:0;
+}
 - (BOOL)isWindowVisiblyPresented {
+    if(self.programFrameHandler)return !NSApp.hidden;
     NSWindow *window=self.window;
     if(!window || !window.visible || window.miniaturized)return NO;
     if([NSProcessInfo.processInfo.environment[@"VIM_ASSUME_VISIBLE"] isEqual:@"1"])return YES;
     return (window.occlusionState & NSWindowOcclusionStateVisible)!=0;
 }
 - (BOOL)isWindowFocused {
+    if(self.programFrameHandler&&!(self.programsBesideView&&self.window.isKeyWindow))return self.inputProxy&&self.inputProxy.window.isKeyWindow&&NSApp.isActive;
     NSWindow *window=self.window;
     return window!=nil && window.isKeyWindow && NSApp.isActive && !self.hiddenOrHasHiddenAncestor;
 }
@@ -717,7 +743,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     BOOL focused=[self isWindowFocused];
     uint32_t hostHz=[self currentHostRefreshHz];
     atomic_store_explicit(&_vsyncHostHzAtomic, hostHz, memory_order_relaxed);
-    if(!self.window || !self.window.visible || self.window.miniaturized)[self cancelPendingSurface];
+    if(!self.canPresent)[self cancelPendingSurface];
     [self updateDisplayLinkPauseState];
     // The view can join an already-key window before the session installs
     // its handler. The first report must still reach the display socket.
@@ -992,12 +1018,12 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     _inputHandler=[inputHandler copy];
 }
 - (BOOL)canCaptureInput {
-    return self.inputHandler&&NSApp.isActive&&self.window.isKeyWindow&&!self.window.attachedSheet;
+    return self.inputHandler&&NSApp.isActive&&self.inputWindow.isKeyWindow&&!self.inputWindow.attachedSheet;
 }
 - (void)captureInput {
-    if(![self canCaptureInput]||self.window.firstResponder!=self)return;
+    if(![self canCaptureInput]||self.inputWindow.firstResponder!=self.inputResponder)return;
     self.inputCaptured=YES;
-    if(!self.pausesSystemShortcuts&&VIMSetSystemShortcutsPaused(YES))self.pausesSystemShortcuts=YES;
+    if(!self.inputProxy&&!self.pausesSystemShortcuts&&VIMSetSystemShortcutsPaused(YES))self.pausesSystemShortcuts=YES;
     [self refreshNativeCursor];
 }
 - (void)releaseInputCapture {
@@ -1026,10 +1052,10 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 // The release keys toggle: once released, a tap captures again, unless
 // something else in the window (a text field) has keyboard focus.
 - (BOOL)recaptureOnReleaseTap:(NSEvent *)event {
-    NSResponder *focus=self.window.firstResponder;
-    if(self.inputCaptured||![self canCaptureInput]||(focus&&focus!=self&&focus!=self.window))return NO;
+    NSResponder *focus=self.inputWindow.firstResponder;
+    if(self.inputCaptured||![self canCaptureInput]||(focus&&focus!=self.inputResponder&&focus!=self.inputWindow))return NO;
     if(![self releaseKeysTapped:event])return NO;
-    [self.window makeFirstResponder:self];[self captureInput];return self.inputCaptured;
+    [self.inputWindow makeFirstResponder:self.inputResponder];[self captureInput];return self.inputCaptured;
 }
 - (void)routeCapturedKey:(NSEvent *)event {
     if(self.supportsRelativeMouseMode&&event.type==NSEventTypeKeyDown&&
@@ -1042,7 +1068,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         [self releaseInputCapture];
         // Releasing capture alone leaves AppKit's first responder forwarding
         // Command equivalents (and later key-ups) straight back to the guest.
-        if(self.window.firstResponder==self)[self.window makeFirstResponder:nil];
+        if(self.inputWindow.firstResponder==self.inputResponder)[self.inputWindow makeFirstResponder:nil];
         return;
     }
     if(event.type==NSEventTypeKeyDown)[self keyDown:event];
@@ -1185,6 +1211,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     if(pixels.width<=0||pixels.height<=0||frame.size.width<=0||frame.size.height<=0)return;
     CGFloat normalizedX=MAX(0,MIN(1,guestPixelPosition.x/pixels.width)),
             normalizedY=MAX(0,MIN(1,guestPixelPosition.y/pixels.height));
+    normalizedY=MAX(0,MIN(1,(guestPixelPosition.y-self.hiddenTop)/pixels.height));
     self.relativeCursorPoint=NSMakePoint(frame.origin.x+normalizedX*frame.size.width,
         frame.origin.y+(1-normalizedY)*frame.size.height);
     if(self.relativeMouseMode)[self updateRelativeCursorView];
@@ -1219,6 +1246,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     CGFloat pixelWidth=self.guestPixelSize.width>0?self.guestPixelSize.width:self.presentationLayer.drawableSize.width;
     CGFloat scale=self.presentationLayer.frame.size.width>0&&pixelWidth>0?
         pixelWidth/self.presentationLayer.frame.size.width:1;
+    if(self.programFrameHandler&&self.programPixelsPerPoint>0)scale=self.programPixelsPerPoint;
     if(fabs(scale-self.cursorPixelsPerPoint)<.001)return;
     self.cursorPixelsPerPoint=scale;
     NSUInteger width=self.cursorSize.width,height=self.cursorSize.height;NSPoint hotspot=self.cursorHotspot;
@@ -1354,7 +1382,10 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     self.cachedCursorPixelX=px;
     self.cachedCursorPixelY=py;
 }
+- (void)setProgramPixelsPerPoint:(CGFloat)value {_programPixelsPerPoint=value;[self updateGuestCursorScale];}
+- (NSCursor *)programCursor {return self.guestCursorVisible?(self.guestCursor?:NSCursor.arrowCursor):[self ensureHiddenCursor];}
 - (void)refreshNativeCursor {
+    if(self.programCursorChanged){self.programCursorChanged();return;}
     self.hasCachedCursorState=NO;
     [self.window invalidateCursorRectsForView:self];
     [self applyCursorAtPoint:[self currentPointerLocationInView] countReassert:NO];
@@ -1458,13 +1489,51 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         }
     }
 }
+// Remote control apps such as RustDesk post text from a phone as characters with
+// key code 0 and no key-up. Turn each into presses on the guest's keyboard. As
+// for real keys, the Mac's layout stands for the one in the guest.
+- (BOOL)typeTextOfEvent:(NSEvent *)event {
+    CGEventRef source=event.CGEvent;
+    BOOL synthetic=source&&CGEventGetIntegerValueField(source,kCGEventSourceUnixProcessID)!=0;
+    BOOL shortcut=(event.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl))!=0;
+    NSString *text=event.characters;
+    if(!VIMFWTypedText(event.keyCode,text,synthetic,shortcut))return NO;
+    TISInputSourceRef layout=TISCopyCurrentKeyboardLayoutInputSource();
+    NSString *name=layout?(__bridge NSString *)TISGetInputSourceProperty(layout,kTISPropertyInputSourceID):nil;
+    BOOL german=[name containsString:@"German"]||[name containsString:@"Austrian"];
+    if(layout)CFRelease(layout);
+    if(!_typing)_typing=[NSMutableArray array];
+    [text enumerateSubstringsInRange:NSMakeRange(0,text.length) options:NSStringEnumerationByComposedCharacterSequences
+        usingBlock:^(NSString *character,NSRange range,NSRange enclosing,BOOL *stop){
+            NSArray *keys=VIMFWTypingKeys(character.precomposedStringWithCanonicalMapping,german);
+            if(keys&&self->_typing.count<2000)[self->_typing addObject:keys];
+        }];
+    if(!_typingActive)[self typeNext];
+    return YES;
+}
+- (void)typeNext {
+    if(!self.inputCaptured)[_typing removeAllObjects]; // The keyboard is back with the Mac.
+    _typingActive=_typing.count>0;
+    if(!_typingActive)return;
+    // The character already includes Shift and Option.
+    for(NSString *key in @[@"shift",@"shift_r",@"alt",@"alt_r"])[self sendKey:key down:NO];
+    NSArray<NSString *> *keys=_typing.firstObject;
+    for(NSString *key in keys)[self sendKey:key down:YES];
+    // Long enough for the guest to see the press, as for keys sent by Claude.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,20*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        for(NSString *key in keys.reverseObjectEnumerator)[self sendKey:key down:NO];
+        if(self->_typing.count)[self->_typing removeObjectAtIndex:0];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self typeNext];});
+    });
+}
 - (void)keyDown:(NSEvent *)event {
     // Typing into a newly focused guest also counts as entering it. After the
     // release shortcut the view no longer owns first responder, so typing is
     // not silently recaptured until the user clicks back into the guest.
-    if(!self.inputCaptured&&self.window.isKeyWindow&&self.window.firstResponder==self)[self captureInput];
+    if(!self.inputCaptured&&self.inputWindow.isKeyWindow&&self.inputWindow.firstResponder==self.inputResponder)[self captureInput];
     if(!self.inputCaptured){[super keyDown:event];return;}
     [self noteGuestInputPulseForced:!event.isARepeat];
+    if([self typeTextOfEvent:event])return;
     if(event.keyCode==9&&!event.isARepeat&&(event.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl))&&self.clipboardPasteRequested) {
         self.clipboardPasteRequested();
     }
@@ -1558,7 +1627,9 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     }
     [self noteGuestInputPulse];
     int x=(int)(MAX(0,MIN(1,(p.x-frame.origin.x)/frame.size.width))*32767);
-    int y=(int)(MAX(0,MIN(1,1-(p.y-frame.origin.y)/frame.size.height))*32767);
+    CGFloat down=MAX(0,MIN(1,1-(p.y-frame.origin.y)/frame.size.height)),shown=self.guestPixelSize.height;
+    if(self.hiddenTop&&shown>0)down=(self.hiddenTop+down*shown)/(self.hiddenTop+shown);
+    int y=(int)(down*32767);
     [self emit:@[@{@"type":@"abs",@"data":@{@"axis":@"x",@"value":@(x)}},
                  @{@"type":@"abs",@"data":@{@"axis":@"y",@"value":@(y)}}]];
 }
@@ -1732,7 +1803,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     if (self.displaySleeping || width < 320 || height < 200 ||
         width > 8192 || height > 8192 || (!sourceTexture && (!self.frameBuffer || stride < width * 4 || stride % 256 ||
         stride > self.frameBuffer.length / height))) { completion(NO); return; }
-    if (!self.window || !self.window.visible || self.window.miniaturized) { completion(NO); return; }
+    if (!self.canPresent) { completion(NO); return; }
     if(self.frameInFlight) {
         // CPU shared storage has one writer and its own ACK backpressure;
         // never retain it as a mutable queued image. GPU versions are
@@ -1746,17 +1817,23 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         return;
     }
     CGSize sourceSize=CGSizeMake(width,height);
-    if(!CGSizeEqualToSize(self.guestPixelSize,sourceSize)) {
-        self.guestPixelSize=sourceSize;
+    NSUInteger top=[self hiddenRowsForHeight:height];
+    self.hiddenTop=top;self.guestPixelSize=CGSizeMake(width,height-top);
+    if(!CGSizeEqualToSize(self.reportedPixelSize,sourceSize)) {
+        self.reportedPixelSize=sourceSize;
         if(self.guestPixelSizeChanged)self.guestPixelSizeChanged((uint32_t)width,(uint32_t)height);
     }
+    if(self.presentsOnlyPrograms) {
+        [self encodeProgramWidth:width height:height stride:stride sourceTexture:sourceTexture completion:completion];
+        return;
+    }
     [self layout];
-    NSUInteger drawableW=width,drawableH=height;
+    NSUInteger drawableW=width,drawableH=height-top;
     // In fullscreen Direct-to-Display scanout, Apple Silicon's DCP hardware
     // scaler ignores CALayer.magnificationFilter=kCAFilterNearest while frames
     // are actively arriving. Render nearest-neighbor at native backing pixels so
     // the drawable is 1:1 with the physical panel and stays crisp at 120Hz.
-    if(self.nearestNeighborScaling&&self.nearestPipeline) {
+    if(self.nearestNeighborScaling&&self.nearestPipeline&&!top) {
         CGFloat backingScale=self.window.backingScaleFactor>0?self.window.backingScaleFactor:1.0;
         NSUInteger backingW=(NSUInteger)llround(self.presentationLayer.frame.size.width*backingScale);
         NSUInteger backingH=(NSUInteger)llround(self.presentationLayer.frame.size.height*backingScale);
@@ -1800,13 +1877,85 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
             acquisitionEpoch:epoch submitted:submitted offered:offered completion:completion];
     }
 }
+- (void)setProgramFrameHandler:(void (^)(IOSurfaceRef))handler {
+    NSAssert(NSThread.isMainThread,@"Presentation is main-thread owned");
+    _programFrameHandler=[handler copy];
+    if(!handler){_programFrames=nil;_programNext=0;self.programPixelsPerPoint=0;}
+}
+- (IOSurfaceRef)programSurface {
+    return _programFrames.count?_programFrames[(_programNext+_programFrames.count-1)%_programFrames.count].iosurface:NULL;
+}
+// Four surfaces: the one on screen, up to two still held by the window server,
+// and the one being written. Changing the surface is what makes the layers in
+// the program windows show the new frame.
+- (id<MTLTexture>)nextProgramFrameWidth:(NSUInteger)width height:(NSUInteger)height {
+    if(_programFrames.count&&(_programFrames[0].width!=width||_programFrames[0].height!=height))_programFrames=nil;
+    if(!_programFrames) {
+        NSMutableArray *frames=[NSMutableArray array];
+        MTLTextureDescriptor *descriptor=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:width height:height mipmapped:NO];
+        descriptor.usage=MTLTextureUsageShaderRead;
+        size_t stride=IOSurfaceAlignProperty(kIOSurfaceBytesPerRow,width*4);
+        for(NSUInteger i=0;i<4;i++) {
+            IOSurfaceRef surface=IOSurfaceCreate((__bridge CFDictionaryRef)@{(id)kIOSurfaceWidth:@(width),(id)kIOSurfaceHeight:@(height),
+                (id)kIOSurfaceBytesPerElement:@4,(id)kIOSurfaceBytesPerRow:@(stride),(id)kIOSurfacePixelFormat:@(0x42475241)});
+            id<MTLTexture> texture=surface?[self.device newTextureWithDescriptor:descriptor iosurface:surface plane:0]:nil;
+            if(surface)CFRelease(surface);
+            if(!texture)return nil;
+            [frames addObject:texture];
+        }
+        _programFrames=frames;_programNext=0;
+    }
+    return _programFrames[_programNext];
+}
+// The same single GPU copy as for the view, into a surface that every program
+// window can show. No drawable, so a hidden VM window does not hold it up.
+- (void)encodeProgramWidth:(NSUInteger)width height:(NSUInteger)height stride:(NSUInteger)stride
+    sourceTexture:(id<MTLTexture>)sourceTexture completion:(void (^)(BOOL))completion {
+    id<MTLTexture> target=[self nextProgramFrameWidth:width height:height];
+    id<MTLCommandBuffer> command=target?[self.queue commandBuffer]:nil;
+    id<MTLBlitCommandEncoder> blit=[command blitCommandEncoder];
+    if(!blit){completion(NO);return;}
+    MTLSize size=MTLSizeMake(width,height,1);MTLOrigin origin=MTLOriginMake(0,0,0);
+    if(sourceTexture)[blit copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:origin sourceSize:size
+        toTexture:target destinationSlice:0 destinationLevel:0 destinationOrigin:origin];
+    else [blit copyFromBuffer:self.frameBuffer sourceOffset:0 sourceBytesPerRow:stride sourceBytesPerImage:stride*height sourceSize:size
+        toTexture:target destinationSlice:0 destinationLevel:0 destinationOrigin:origin];
+    [blit endEncoding];
+    CFTimeInterval now=CACurrentMediaTime();
+    self.lastFrameSubmittedAt=now;
+    atomic_store_explicit(&_lastFrameSubmittedAtAtomic, now, memory_order_relaxed);
+    NSUInteger epoch=self.displayEpoch;NSArray *frames=_programFrames;
+    self.frameInFlight=YES;
+    [command addCompletedHandler:^(id<MTLCommandBuffer> finished) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.frameInFlight=NO;
+            BOOL current=finished.status==MTLCommandBufferStatusCompleted&&epoch==self.displayEpoch&&!self.displaySleeping&&
+                self.programFrameHandler&&frames==self->_programFrames;
+            if(current) {
+                self->_programNext=(self->_programNext+1)%frames.count;
+                // Screenshots keep working while the VM window is hidden.
+                self.lastPresentedTexture=target;self.lastGuestTexture=nil;
+                self.programFrameHandler(target.iosurface);
+                CFTimeInterval doneAt=CACurrentMediaTime();
+                self.completedFrames++;self.lastFrameCompletedAt=doneAt;
+                self->_recentCompletionTimes[self->_recentCompletionHead]=doneAt;
+                self->_recentCompletionHead=(self->_recentCompletionHead+1)%120;
+                if(self->_recentCompletionCount<120)self->_recentCompletionCount++;
+            }
+            [self drainPendingSurface];
+            completion(current);
+        });
+    }];
+    [command commit];
+}
 - (void)encodeWidth:(NSUInteger)width height:(NSUInteger)height
     drawableWidth:(NSUInteger)drawableW drawableHeight:(NSUInteger)drawableH stride:(NSUInteger)stride
     sourceTexture:(id<MTLTexture>)sourceTexture drawable:(id<CAMetalDrawable>)drawable
     acquisitionEpoch:(NSUInteger)acquisitionEpoch submitted:(CFTimeInterval)submitted offered:(CFTimeInterval)offered
     completion:(void (^)(BOOL))completion {
     NSAssert(NSThread.isMainThread,@"Frame selection and encoding are main-thread owned");
-    if(!drawable || acquisitionEpoch!=self.displayEpoch || self.displaySleeping ||
+    NSUInteger top=[self hiddenRowsForHeight:height];
+    if((top&&drawableH!=height-top) || (!top&&drawableH<height) || !drawable || acquisitionEpoch!=self.displayEpoch || self.displaySleeping ||
        !self.window || !self.window.visible || self.window.miniaturized ||
        drawable.texture.width!=drawableW || drawable.texture.height!=drawableH ||
        (self.pendingSurfaceCompletion && (self.pendingSurfaceWidth!=width || self.pendingSurfaceHeight!=height ||
@@ -1833,7 +1982,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     // resource, not a new drawable or an additional copy.
     id<MTLTexture> presentedTexture=drawable.texture;
     id<MTLTexture> guestTexture=nil;
-    if(self.nearestNeighborScaling && self.nearestPipeline && (drawableW!=width || drawableH!=height)) {
+    if(!top && self.nearestNeighborScaling && self.nearestPipeline && (drawableW!=width || drawableH!=height)) {
         if(sourceTexture) {
             guestTexture=sourceTexture;
         } else {
@@ -1859,17 +2008,29 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         // Same GPU copy required by the command-line renderer; no CPU readback,
         // new pixel allocation, network frame encoding or intermediate texture.
         if(sourceTexture) {
-            [blit copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
-                sourceSize:MTLSizeMake(width,height,1) toTexture:presentedTexture destinationSlice:0
+            [blit copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,top,0)
+                sourceSize:MTLSizeMake(width,height-top,1) toTexture:presentedTexture destinationSlice:0
                 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
-        } else [blit copyFromBuffer:self.frameBuffer sourceOffset:0 sourceBytesPerRow:stride
-            sourceBytesPerImage:stride * height sourceSize:MTLSizeMake(width, height, 1)
+        } else [blit copyFromBuffer:self.frameBuffer sourceOffset:top*stride sourceBytesPerRow:stride
+            sourceBytesPerImage:stride * (height-top) sourceSize:MTLSizeMake(width, height-top, 1)
             toTexture:presentedTexture destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
         [blit endEncoding];
     }
+    // Detached windows need the whole guest screen, so the same frame also
+    // goes to their surface.
+    id<MTLTexture> programTarget=self.programFrameHandler&&self.programsBesideView?[self nextProgramFrameWidth:width height:height]:nil;
+    NSArray *programFrames=_programFrames;
+    if(programTarget) {
+        id<MTLBlitCommandEncoder> copy=[command blitCommandEncoder];
+        if(sourceTexture)[copy copyFromTexture:sourceTexture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0) sourceSize:MTLSizeMake(width,height,1)
+            toTexture:programTarget destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        else [copy copyFromBuffer:self.frameBuffer sourceOffset:0 sourceBytesPerRow:stride sourceBytesPerImage:stride*height sourceSize:MTLSizeMake(width,height,1)
+            toTexture:programTarget destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        [copy endEncoding];
+    }
     NSUInteger epoch=self.displayEpoch;
     VIMPresentedFingerprint *fingerprint=nil;id<MTLBuffer> fingerprintOutput=nil;NSUInteger fingerprintWords=0;
-    if(self.measureFingerprint) {
+    if(self.measureFingerprint&&!top) {
         NSUInteger gx=(width+15)/16,gy=(height+15)/16;fingerprintWords=gx*gy*4;
         if(self.fingerprintBuffer.length<fingerprintWords*sizeof(uint32_t))
             self.fingerprintBuffer=[self.device newBufferWithLength:fingerprintWords*sizeof(uint32_t) options:MTLResourceStorageModeShared];
@@ -1968,6 +2129,12 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
                 self->_recentCompletionTimes[self->_recentCompletionHead]=doneAt;
                 self->_recentCompletionHead=(self->_recentCompletionHead+1)%120;
                 if(self->_recentCompletionCount<120)self->_recentCompletionCount++;}
+            if(current&&programTarget&&self.programFrameHandler&&programFrames==self->_programFrames) {
+                self->_programNext=(self->_programNext+1)%programFrames.count;
+                // Screenshots show the whole guest screen.
+                self.lastPresentedTexture=programTarget;self.lastGuestTexture=nil;
+                self.programFrameHandler(programTarget.iosurface);
+            }
             // Explicit developer diagnostic only. Snapshot our own shared frame
             // after successful GPU presentation, before returning its ownership.
             // No capture or filesystem work occurs in normal app launches.
@@ -2043,11 +2210,13 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 }
 
 - (BOOL)convertViewPoint:(NSPoint)viewPoint toGuestPixelPoint:(CGPoint *)outGuestPoint {
-    return [self.class convertViewPoint:viewPoint
+    BOOL inside=[self.class convertViewPoint:viewPoint
                            inViewBounds:self.bounds
                            contentFrame:self.presentationLayer.frame
                          guestPixelSize:self.currentGuestPixelSize
                       toGuestPixelPoint:outGuestPoint];
+    if(inside)outGuestPoint->y+=self.hiddenTop;
+    return inside;
 }
 
 - (NSArray<NSURL *> *)droppedLocalFileURLsFromDraggingInfo:(id<NSDraggingInfo>)sender {

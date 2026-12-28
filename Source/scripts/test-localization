@@ -8,6 +8,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
@@ -21,7 +22,7 @@ catalog = app_source / 'Localizable.xcstrings'
 assert catalog.is_file(), 'The application has no localization catalog'
 
 format_specifier = re.compile(r'%(?:(\d+)\$)?[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|ll|[hljztL])?([@diuoxXfFeEgGaAcCsSp%])')
-cjk_latin_space = re.compile(r'[\u3400-\u9fff][ \u00a0]+[A-Za-z0-9]|[A-Za-z0-9][ \u00a0]+[\u3400-\u9fff]')
+subprocess.run([sys.executable, str(source / 'scripts/check-translations.py')], check=True)
 
 
 def arguments(text):
@@ -58,10 +59,9 @@ with tempfile.TemporaryDirectory(prefix='vim-localization-') as work:
             if entry.get('shouldTranslate') is False:
                 continue
             english = entry['localizations']['en']['stringUnit']['value']
-            chinese = entry['localizations']['zh-Hans']['stringUnit']['value']
-            assert english and chinese, f'{name}: empty translation for {key}'
-            assert not cjk_latin_space.search(chinese), f'{name}: manual CJK/Latin spacing in {key}'
-            assert arguments(english) == arguments(chinese), f'{name}: incompatible format arguments for {key}'
+            german = entry['localizations']['de']['stringUnit']['value']
+            assert english and german, f'{name}: empty translation for {key}'
+            assert arguments(english) == arguments(german), f'{name}: incompatible format arguments for {key}'
         subprocess.run(['xcrun', 'xcstringstool', 'compile', str(path),
                         '--output-directory', str(resources)], check=True)
     entries = json.loads(catalog.read_text())['strings']
@@ -88,10 +88,10 @@ with tempfile.TemporaryDirectory(prefix='vim-localization-') as work:
             assert json.loads('"' + fallback + '"') == entries[key]['localizations']['en']['stringUnit']['value'], f'{path.name}: fallback differs for {key}'
     session_code = (app_source / 'VIMSession.m').read_text()
     assert not re.search(r'(?:isEqual(?:ToString)?|containsString|containsObject|hasPrefix|hasSuffix|rangeOfString):\s*VIMLocalized\(', session_code), 'Session protocol parsing depends on translated display text'
-    # Every visible Base menu title needs a Chinese translation, including
+    # Every visible Base menu title needs a German translation, including
     # AppKit-provided submenus retained by the application.
     base = ET.parse(app_source / 'Base.lproj' / 'MainMenu.xib')
-    translated_menu = app_source / 'zh-Hans.lproj' / 'MainMenu.strings'
+    translated_menu = app_source / 'de.lproj' / 'MainMenu.strings'
     menu_values = plistlib.loads(subprocess.check_output(['plutil', '-convert', 'xml1', '-o', '-', str(translated_menu)]))
     for element in base.iter():
         if element.tag in ('menu', 'menuItem') and element.get('title'):
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='vim-localization-') as work:
         info = plistlib.loads((product / 'Contents/Info.plist').read_bytes())
         assert info['CFBundleDevelopmentRegion'] == 'en'
         assert info['NSMicrophoneUsageDescription'] and info['NSRemovableVolumesUsageDescription']
-        for language in ('en', 'zh-Hans'):
+        for language in ('en', 'de'):
             localized = product / 'Contents/Resources' / (language + '.lproj')
             assert (localized / 'Localizable.strings').is_file(), f'Missing packaged {language} strings'
             assert (localized / 'InfoPlist.strings').is_file(), f'Missing packaged {language} permissions'
@@ -111,8 +111,8 @@ with tempfile.TemporaryDirectory(prefix='vim-localization-') as work:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-framework', 'Cocoa',
                     '-I', str(app_source), str(source / 'probes/localization-tests.m'),
                     '-o', str(executable)], check=True)
-    for language, expected in (('en', 'en'), ('zh-Hans', 'zh-Hans'),
-                               ('zh-CN', 'zh-Hans'), ('zh_CN', 'zh-Hans'), ('fr', 'fr')):
+    for language, expected in (('en', 'en'), ('de', 'de'), ('de-AT', 'de'),
+                               ('zh-Hans', 'en'), ('fr', 'en')):
         subprocess.run([str(executable), '-AppleLanguages', f'({language})', expected], check=True)
     if options.derived_data:
         import platform
@@ -123,7 +123,7 @@ with tempfile.TemporaryDirectory(prefix='vim-localization-') as work:
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-framework', 'Cocoa', '-lbsm',
                         '-I', str(app_source), str(source / 'probes/localization-integration-tests.m'),
                         *inputs, '-o', str(integration)], check=True)
-        for language in ('en', 'zh-Hans'):
+        for language in ('en', 'de'):
             for experimental in ('NO', 'YES'):
                 # The integration probe inspects the macOS picker in both
                 # modes. The creation wizard otherwise defaults to Windows.

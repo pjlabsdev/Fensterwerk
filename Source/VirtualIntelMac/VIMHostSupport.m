@@ -133,10 +133,10 @@ static void PresentRosettaRequiredAlert(NSWindow *window,NSString *title,NSStrin
     });
 }
 void VIMPresentRosettaRequiredAlert(NSWindow *window,BOOL creating) {
-    PresentRosettaRequiredAlert(window,creating?VIMLocalized(@"vimhostsupport.install-rosetta-to-create-this-virtual-mac", @"Install Rosetta to create this virtual Mac"):VIMLocalized(@"vimhostsupport.install-rosetta-to-start-this-virtual-mac", @"Install Rosetta to start this virtual Mac"),
-        VIMLocalized(@"vimhostsupport.this-virtual-mac-needs-rosetta-for-graphics-acceleration-install", @"This virtual Mac needs Rosetta for graphics acceleration. Install Rosetta, then try again."));
+    PresentRosettaRequiredAlert(window,creating?VIMLocalized(@"vimhostsupport.install-rosetta-to-create-this-virtual-mac", @"Install Rosetta to create this VM"):VIMLocalized(@"vimhostsupport.install-rosetta-to-start-this-virtual-mac", @"Install Rosetta to start this VM"),
+        VIMLocalized(@"vimhostsupport.this-virtual-mac-needs-rosetta-for-graphics-acceleration-install", @"This VM needs Rosetta for graphics acceleration. Install Rosetta, then try again."));
 }
 void VIMPresentHostInstallerRosettaAlert(NSWindow *window) {
-    PresentRosettaRequiredAlert(window,VIMLocalized(@"vimhostsupport.install-rosetta-to-prepare-this-virtual-mac", @"Install Rosetta to prepare this virtual Mac"),
-        VIMLocalized(@"vimhostsupport.preparing-this-virtual-mac-uses-an-intel-tool-from", @"Preparing this virtual Mac uses an Intel tool from Apple. Install Rosetta, then try again."));
+    PresentRosettaRequiredAlert(window,VIMLocalized(@"vimhostsupport.install-rosetta-to-prepare-this-virtual-mac", @"Install Rosetta to prepare this VM"),
+        VIMLocalized(@"vimhostsupport.preparing-this-virtual-mac-uses-an-intel-tool-from", @"Preparing this VM uses an Intel tool from Apple. Install Rosetta, then try again."));
 }

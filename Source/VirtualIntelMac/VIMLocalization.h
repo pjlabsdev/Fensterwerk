@@ -2,10 +2,7 @@
 #define VIMLocalization_h
 
 #import <Cocoa/Cocoa.h>
-
-// Catalog entries are managed explicitly so keys remain stable when copy changes.
-// Always pass literal keys and English fallbacks; test-localization checks both.
-#define VIMLocalized(key, fallback) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, fallback, nil)
+#import "VIMLocalizedString.h"
 
 // These are existing configuration/sort tokens, never translated stored values.
 static inline NSString *VIMLocalizedLabel(NSString *identifier) {
@@ -14,6 +11,11 @@ static inline NSString *VIMLocalizedLabel(NSString *identifier) {
     dispatch_once(&once, ^{ labels = @{
         @"General": VIMLocalized(@"category.general", @"General"),
         @"Hardware": VIMLocalized(@"category.hardware", @"Hardware"),
+        @"System": VIMLocalized(@"category.system", @"System"),
+        @"Display": VIMLocalized(@"category.display", @"Display"),
+        @"Storage": VIMLocalized(@"category.storage", @"Storage"),
+        @"Input": VIMLocalized(@"category.input", @"Input"),
+        @"Transfer": VIMLocalized(@"category.transfer", @"Backup"),
         @"Sharing": VIMLocalized(@"category.sharing", @"Sharing"),
         @"CPU & Memory": VIMLocalized(@"category.cpu-memory", @"CPU & Memory"),
         @"Graphics": VIMLocalized(@"category.graphics", @"Graphics"),
@@ -33,7 +35,7 @@ static inline NSString *VIMLocalizedLabel(NSString *identifier) {
         @"Clipboard": VIMLocalized(@"category.clipboard", @"Clipboard"),
         @"Name": VIMLocalized(@"sort.name", @"Name"),
         @"Type": VIMLocalized(@"sort.type", @"Type"),
-        @"macOS Release": VIMLocalized(@"sort.release", @"macOS Release"),
+        @"macOS Release": VIMLocalized(@"sort.release", @"Operating System"),
         @"Date Last Opened": VIMLocalized(@"sort.last-opened", @"Date Last Opened"),
         @"Date Created": VIMLocalized(@"sort.created", @"Date Created"),
         @"Size": VIMLocalized(@"sort.size", @"Size"),

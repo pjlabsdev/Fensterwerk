@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMDiagnostics.h"
 #import "VIMLibraryLocation.h"
 #import "VIMAlerts.h"
@@ -51,7 +52,7 @@ static BOOL WriteRecord(NSDictionary *record,NSURL *URL,NSError **error) {
 + (void)exportFromWindow:(NSWindow *)window {
     NSSavePanel *panel=[NSSavePanel savePanel];panel.title=VIMLocalized(@"diagnostics.export-diagnostics", @"Export Diagnostics");
     panel.nameFieldStringValue=@"Fensterwerk Diagnostics.zip";
-    panel.message=VIMLocalized(@"diagnostics.includes-app-and-virtual-mac-configuration-summaries-and-recent-logs", @"Includes app and virtual Mac configuration summaries and recent logs. Review the archive before sharing it.");
+    panel.message=VIMLocalized(@"diagnostics.includes-app-and-virtual-mac-configuration-summaries-and-recent-logs", @"Includes app and VM configuration summaries and recent logs. Review the archive before sharing it.");
     panel.allowedFileTypes=@[@"zip"];panel.canCreateDirectories=YES;
     NSURL *library=VIMLibraryLocation.machinesURL;
     void (^complete)(NSModalResponse)=^(NSModalResponse response){
@@ -91,7 +92,7 @@ static BOOL WriteRecord(NSDictionary *record,NSURL *URL,NSError **error) {
                 for(NSURL *machine in [fm contentsOfDirectoryAtURL:library includingPropertiesForKeys:@[NSURLIsSymbolicLinkKey] options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL]) {
                     if(!ok||index>=100)break;
                     NSNumber *link=nil;[machine getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:NULL];
-                    if(link.boolValue||![machine.pathExtension isEqual:@"vintelmac"])continue;
+                    if(link.boolValue||!VIMIsPackageExtension(machine.pathExtension))continue;
                     NSURL *out=[folder URLByAppendingPathComponent:[NSString stringWithFormat:@"Mac %lu",(unsigned long)++index]];
                     ok=[fm createDirectoryAtURL:out withIntermediateDirectories:NO attributes:nil error:&error];
                     NSDictionary *config=ReadRecord([machine URLByAppendingPathComponent:@"Machine.plist"]);

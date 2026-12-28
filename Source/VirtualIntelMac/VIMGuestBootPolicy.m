@@ -64,7 +64,7 @@ static BOOL SavePolicy(NSDictionary *record,NSURL *file,NSError **error) {
         // never reuse an old volume's permission to write its replacement.
         if(![prior[@"FormatVersion"] isEqual:@1]||![prior[@"MachineIdentifier"] isEqual:identifier]||
            ![prior[@"Guest"] isEqual:report[@"Guest"]]||![prior[@"VolumeUUID"] isEqual:report[@"VolumeUUID"]]) {
-            completion(NO,PolicyError(VIMLocalized(@"guestbootpolicy.this-mac-s-saved-boot-policy-record-belongs-to-a", @"This Mac’s saved boot-policy record belongs to a different system. Its boot policy was not changed.")));return;
+            completion(NO,PolicyError(VIMLocalized(@"guestbootpolicy.this-mac-s-saved-boot-policy-record-belongs-to-a", @"This VM’s saved boot-policy record belongs to a different system. Its boot policy was not changed.")));return;
         }
         operation.state=[prior mutableCopy];
         if(GuestDirectory(prior[@"GuestDirectory"])&&[prior[@"DispatchAttempted"] isEqual:@YES]) {

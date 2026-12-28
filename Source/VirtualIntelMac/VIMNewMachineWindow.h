@@ -5,6 +5,9 @@
 + (BOOL)stopForTermination:(void (^)(void))completion;
 + (void)restorePendingSetup;
 + (void)showWithInstaller:(NSURL *)installer guest:(NSString *)guest;
+/// Imported settings for the next Windows VM created in this window. Closing
+/// the window discards them.
++ (void)showWithSettings:(NSDictionary *)settings name:(NSString *)name;
 /// Visible production transfer flow, without creating/booting a guest. Useful
 /// for maintaining installer assets and resuming acquisition from the CLI.
 + (void)downloadInstallerForGuest:(NSString *)guest;
