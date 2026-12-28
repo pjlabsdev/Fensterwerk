@@ -28,3 +28,14 @@ Das Ziel aus dem Plan (7-Zip mindestens 90 %) ist noch nicht erreicht. Die 7-Zip
 - Tempo mit nachgebildetem Interrupt-Controller: Messung zu unruhig (Mac in Benutzung, 4 Threads 70 bis 96 %), nachholen.
 
 Tests auf dem Mac: `test-arm-gast.m`, `test-arm-vm.sh`.
+
+## Stand Schritt 3 (2026-12-28)
+
+Geprüft mit einer Kopie einer Windows-11-ARM-Platte aus Parallels Desktop (4 Kerne, 4 GB, NVMe, ramfb, ohne Netz und ohne TPM). Das Original wurde nur gelesen.
+
+- Umwandeln: `qemu-img convert --image-opts` mit `driver=parallels` und `file.locking=off` (Quelle auf einem Netzlaufwerk).
+- Unverändert endet der Start mit `KERNEL_SECURITY_CHECK_FAILURE (0x139)`. Danach startet Windows: in der Reparatur-Eingabeaufforderung beim Datenträger-Klassenfilter `LowerFilters` den Eintrag `prl_strg` entfernen und die Dienste `prl_*` auf `Start=4` setzen.
+- `ich9-ahci` taugt nicht als Systemplatte (die Firmware hat keinen Treiber). `kernel-irqchip=on` bleibt auch beim Start von NVMe stehen.
+- Neustart bis zum Desktop mit automatischer Anmeldung: rund 27 s (Ziel 10 s).
+- Leerlauf wenige Minuten nach dem Start: rund 7 % eines Kerns (Ziel 3 %).
+- Offen: Treiber für Netz, virtuelles TPM, gemeinsame Ordner, Zwischenablage, Programmfenster.
