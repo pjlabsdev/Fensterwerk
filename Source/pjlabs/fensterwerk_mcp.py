@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Fensterwerk-MCP (PJ Labs): MCP-Server (stdio) fuer Fensterwerk- und ChimeraVM-Maschinen.
-Nutzt nur lokale Unix-Sockets: ChimeraVM-Debug, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
+"""Fensterwerk-MCP (PJ Labs): MCP-Server (stdio) fuer die VMs in Fensterwerk.
+Nutzt nur lokale Unix-Sockets: Debug-Anschluss der App, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
 Ohne Rueckfrage: Liste, Status, Start, Pause/Weiter, Bildschirmfoto. Alles andere fragt per macOS-Dialog,
 ausser der Nutzer hat das Recht fuer diese VM dauerhaft erteilt."""
 import base64, json, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
 VERSION = '1.3.0'
-# (Name, Pfad, Bundle-ID); Fensterwerk zuerst, ChimeraVM nur, wenn es gerade laeuft oder allein installiert ist
-APPS = [(n, os.path.expanduser(p), b) for n, p, b in (('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk'),
-                                                       ('ChimeraVM', '~/Applications/ChimeraVM.app', 'com.aotianneo.chimeravm'))]
+# (Name, Pfad, Bundle-ID)
+APPS = [('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk')]
 MAXW, OUTMAX = 1440, 60000
 shots = {}
 READ = {'vm_status', 'vm_screenshot', 'vm_config', 'vm_protocol'}  # genügt „Nur ansehen“
@@ -44,7 +43,7 @@ def where(v): return v.get('vm_bundle') or v['id']
 
 def vms():
     apps, out, err = app_running(), {}, None
-    if not apps: raise Err('Weder Fensterwerk noch ChimeraVM läuft. vm_start öffnet die App.')
+    if not apps: raise Err('Fensterwerk läuft nicht. vm_start öffnet die App.')
     for a in apps:
         try: l = debug({'op': 'list'}, app=a)['vms']
         except Err as e: err = e; continue
@@ -177,7 +176,7 @@ def pace(codes): time.sleep(2 * len(codes) * HOLD / 1000 + 0.015)
 def text(o): return [{'type': 'text', 'text': o if isinstance(o, str) else json.dumps(o, ensure_ascii=False, indent=1)}]
 
 def t_list(a):
-    if not app_running(): return text('Weder Fensterwerk noch ChimeraVM läuft.')
+    if not app_running(): return text('Fensterwerk läuft nicht.')
     return text([{'name': v['name'], 'id': v['id'], 'ort': where(v), 'gast': v['guest'], 'laeuft': bool(v.get('running')), 'zugriff': access(v)} for v in vms()])
 
 def t_status(a):
@@ -194,7 +193,7 @@ def t_status(a):
 
 def t_start(a):
     if not app_running():
-        subprocess.run(['/usr/bin/open', '-g', next((a[1] for a in APPS if os.path.isdir(a[1])), APPS[0][1])], check=True)
+        subprocess.run(['/usr/bin/open', '-g', APPS[0][1]], check=True)
         for _ in range(30):
             time.sleep(1)
             try: vms(); break
@@ -383,7 +382,7 @@ N = lambda d: {'type': 'number', 'description': d}
 def T(fn, desc, props=None, req=(), ro=False, destr=False): return (fn, {'description': desc, 'inputSchema': {'type': 'object', 'properties': dict(VM, **(props or {})), 'required': list(req)}, 'annotations': {'readOnlyHint': ro, 'destructiveHint': destr, 'openWorldHint': False}})
 ASK = ' Der Nutzer bestätigt am Mac in einem Dialog, außer er hat das Recht dauerhaft erteilt.'
 TOOLS = {
- 'vm_list': T(t_list, 'Listet alle virtuellen Maschinen (Fensterwerk, ChimeraVM) und ob sie laufen.', ro=True),
+ 'vm_list': T(t_list, 'Listet alle virtuellen Maschinen in Fensterwerk und ob sie laufen.', ro=True),
  'vm_status': T(t_status, 'Zustand einer VM: läuft/pausiert, Windows-Version, freier Speicher.', ro=True),
  'vm_start': T(t_start, 'Startet eine VM (öffnet Fensterwerk bei Bedarf) und wartet, bis Windows antwortet.', {'warten_sekunden': N('Wartezeit, Standard 90, höchstens 180')}),
  'vm_config': T(t_config, 'Zeigt die Einstellungen einer VM: Hardware, Netz, Austausch, MCP-Zugriff.', ro=True),

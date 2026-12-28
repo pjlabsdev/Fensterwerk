@@ -540,23 +540,35 @@ static NSString *VIMChosenLanguage(void) {
 }
 - (void)exportDiagnostics:(id)sender {[VIMDiagnostics exportFromWindow:self.settingsWindow.visible?self.settingsWindow:NSApp.mainWindow?:self.window];}
 - (void)showAbout:(id)sender {
-    NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];paragraph.alignment=NSTextAlignmentCenter;paragraph.paragraphSpacing=5;
-    NSArray *developers=@[@[@"Damon Lu",@"https://github.com/WhatDamon"],
-        @[@"Ely Wright",@"https://github.com/KiwiOnGit"],
-        @[@"Nihaal Sharma",@"https://github.com/neon443"],
-        @[@"UrkiMimi",@"https://github.com/UrkiMimi"],
-        @[@"Zach Bennoui",@"https://github.com/ZachB100"],
-        @[@"いえなが",@"https://github.com/ienaga045"]];
-    NSString *developerLine=[NSString stringWithFormat:VIMLocalized(@"appdelegate.developers", @"Developers: %@, %@, %@, %@, %@, and %@"),
-        developers[0][0],developers[1][0],developers[2][0],developers[3][0],developers[4][0],developers[5][0]];
-    NSString *project=[developerLine stringByAppendingFormat:@"\n%@",VIMLocalized(@"app.project-on-github", @"Project on GitHub")];
-    NSMutableAttributedString *credits=[[NSMutableAttributedString alloc] initWithString:[NSString stringWithFormat:VIMLocalized(@"appdelegate.gpu-acceleration-and-app-ui-by-nfzerox-hybrid-hypervisor", @"GPU Acceleration and App UI by nfzerox\nHybrid Hypervisor by Sam Henri Gold\n%@"),project]
-        attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:12],NSForegroundColorAttributeName:NSColor.labelColor,NSParagraphStyleAttributeName:paragraph,NSUnderlineStyleAttributeName:@0}];
-    [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/nfzerox"] range:[credits.string rangeOfString:@"nfzerox"]];
-    [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/samhenrigold"] range:[credits.string rangeOfString:@"Sam Henri Gold"]];
-    for(NSArray *developer in developers)[credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:developer[1]] range:[credits.string rangeOfString:developer[0]]];
-    [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk"] range:[credits.string rangeOfString:VIMLocalized(@"app.project-on-github", @"Project on GitHub")]];
-    [NSApp orderFrontStandardAboutPanelWithOptions:@{NSAboutPanelOptionApplicationName:VIMLocalized(@"app.name", @"Fensterwerk"),NSAboutPanelOptionCredits:credits}];
+    // What belongs to the projects Fensterwerk is built on stands below "Licenses". The MIT License requires its notice to stay.
+    NSArray *people=@[@[@"nfzerox",@"https://github.com/nfzerox"],@[@"AotianNeo",@"https://github.com/AotianNeo"],@[@"Sam Henri Gold",@"https://github.com/samhenrigold"],
+        @[@"Damon Lu",@"https://github.com/WhatDamon"],@[@"Ely Wright",@"https://github.com/KiwiOnGit"],@[@"Nihaal Sharma",@"https://github.com/neon443"],
+        @[@"UrkiMimi",@"https://github.com/UrkiMimi"],@[@"Zach Bennoui",@"https://github.com/ZachB100"],@[@"いえなが",@"https://github.com/ienaga045"]];
+    // Two literals, so scripts/pjlabs/umbenennen.py leaves the name of the original project alone.
+    NSString *origin=@"Chimera" @"VM",*project=@"https://github.com/pjlabsdev/Fensterwerk";
+    NSURL *folder=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Lizenzen" isDirectory:YES];
+    NSString *licence=[NSString stringWithContentsOfURL:[folder URLByAppendingPathComponent:@"LICENSE"] encoding:NSUTF8StringEncoding error:NULL];
+    NSMutableAttributedString *credits=[NSMutableAttributedString new];
+    void (^add)(NSString *,CGFloat,NSFontWeight,NSTextAlignment,NSURL *)=^(NSString *text,CGFloat size,NSFontWeight weight,NSTextAlignment alignment,NSURL *link) {
+        NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];paragraph.alignment=alignment;paragraph.paragraphSpacing=5;
+        NSMutableDictionary *style=[@{NSFontAttributeName:[NSFont systemFontOfSize:size weight:weight],NSForegroundColorAttributeName:NSColor.labelColor,NSParagraphStyleAttributeName:paragraph} mutableCopy];
+        if(link)style[NSLinkAttributeName]=link;
+        [credits appendAttributedString:[[NSAttributedString alloc] initWithString:[text stringByAppendingString:@"\n"] attributes:style]];
+    };
+    add(VIMLocalized(@"about.made-by", @"An app by PJ Labs"),12,NSFontWeightRegular,NSTextAlignmentCenter,nil);
+    add(VIMLocalized(@"app.project-on-github", @"Project on GitHub"),12,NSFontWeightRegular,NSTextAlignmentCenter,[NSURL URLWithString:project]);
+    add([@"\n" stringByAppendingString:VIMLocalized(@"about.licenses", @"Licenses")],12,NSFontWeightSemibold,NSTextAlignmentLeft,nil);
+    NSUInteger start=credits.length;
+    add([NSString stringWithFormat:VIMLocalized(@"about.origin", @"Fensterwerk is built on %@ by AotianNeo and %@ by nfzerox (MIT License). GPU acceleration and original app interface by nfzerox, Hybrid Hypervisor by Sam Henri Gold. With contributions by %@."),
+        origin,@"Virtual Intel Mac",[[[people subarrayWithRange:NSMakeRange(3,people.count-3)] valueForKey:@"firstObject"] componentsJoinedByString:@", "]],11,NSFontWeightRegular,NSTextAlignmentLeft,nil);
+    for(NSArray *person in people) {
+        NSRange range=[credits.string rangeOfString:person[0] options:0 range:NSMakeRange(start,credits.length-start)];
+        if(range.location!=NSNotFound)[credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:person[1]] range:range];
+    }
+    add(VIMLocalized(@"about.qemu", @"QEMU is licensed under the GNU General Public License, version 2. Its source code is part of the project on GitHub. The LZMA SDK is in the public domain."),11,NSFontWeightRegular,NSTextAlignmentLeft,nil);
+    if([folder checkResourceIsReachableAndReturnError:NULL])add(VIMLocalized(@"about.show-licenses", @"Show All License Texts in Finder"),11,NSFontWeightRegular,NSTextAlignmentLeft,folder);
+    if(licence.length)add([@"\n" stringByAppendingString:licence],10,NSFontWeightRegular,NSTextAlignmentLeft,nil);
+    [NSApp orderFrontStandardAboutPanelWithOptions:@{NSAboutPanelOptionApplicationName:VIMLocalized(@"app.name", @"Fensterwerk"),NSAboutPanelOptionCredits:credits,@"Copyright":@"© 2026 PJ Labs"}];
 }
 - (void)revealLibrary:(id)sender {[NSWorkspace.sharedWorkspace openURL:VIMLibraryLocation.rootURL];}
 - (void)revealDownloads:(id)sender {

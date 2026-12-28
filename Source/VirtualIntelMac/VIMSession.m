@@ -1222,7 +1222,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     CGSize guestSize=session.displayView.currentGuestPixelSize;
     NSDictionary *perf=[session.displayView livePerformanceSnapshot]?:@{};
     NSString *dest=outPath.length?outPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
-        [NSString stringWithFormat:@"chimeravm-shot-%@.png",NSUUID.UUID.UUIDString]];
+        [NSString stringWithFormat:@"fensterwerk-shot-%@.png",NSUUID.UUID.UUIDString]];
     [session.displayView capturePNG:^(NSData *png) {
         if(!png.length) {
             completion(@{@"ok":@NO,@"error":@"no_metal_frame_yet_use_qmp_screendump",@"qmp_socket":session.debugQMPPath?:@""});
@@ -1270,7 +1270,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             completion(@{@"ok":@NO,@"error":@"perf_window_capture_failed"});return;
         }
         NSString *dest=outPath.length?outPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
-            [NSString stringWithFormat:@"chimeravm-perf-%@.png",NSUUID.UUID.UUIDString]];
+            [NSString stringWithFormat:@"fensterwerk-perf-%@.png",NSUUID.UUID.UUIDString]];
         NSError *writeErr=nil;
         if(![png writeToFile:dest options:NSDataWritingAtomic error:&writeErr]) {
             completion(@{@"ok":@NO,@"error":writeErr.localizedDescription?:@"write_failed"});return;
