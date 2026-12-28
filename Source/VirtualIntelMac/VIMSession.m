@@ -2036,6 +2036,17 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         }
         NSString *qga=[self.runtimeDirectory stringByAppendingPathComponent:@"guest-agent"];
         self.debugQGAPath=qga;
+        NSString *unattend=@"";
+        if(VIMShouldAttachWin11UnattendISO(self.machine.guest,config,optical,NSProcessInfo.processInfo.environment)) {
+            NSString *iso=[self.runtimeDirectory stringByAppendingPathComponent:@"win11-unattend.iso"];
+            NSError *unattendError=nil;
+            if(VIMWriteWin11UnattendISO(iso,self.machine.guest,&unattendError)) {
+                unattend=iso;
+                win11UnattendLog=@"Win11 AutoUnattend: attached Autounattend.xml helper ISO (arm64)";
+            } else {
+                win11UnattendLog=[NSString stringWithFormat:@"Win11 AutoUnattend: failed to stage helper ISO (%@)",unattendError.localizedDescription?:@"unknown error"];
+            }
+        }
         // Windows 11 erwartet einen Sicherheitschip. swtpm liegt beim ARM-Motor und behält seinen Zustand in der VM.
         NSString *tpm=@"";
         NSString *swtpm=[qemu.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"swtpm"];
@@ -2063,7 +2074,12 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             @"DiskSerial":VIMFWDiskSerial(config),@"Optical":optical?:@"",@"ROMs":bios,
             @"CPUCount":[NSString stringWithFormat:@"%lu",(unsigned long)effectiveCPU],@"MemoryMiB":memory,
             @"MAC":mac,@"Network":network,@"QMP":qmp,@"DebugQMP":debugQMP,@"Agent":qga,
-            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm}) mutableCopy];
+            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm,@"Unattend":unattend}) mutableCopy];
+        // Ordnerfreigabe und Zwischenablage laufen über dieselben Anschlüsse wie beim x86-Windows.
+        if([self.machine.guest isEqual:@"win11arm"]&&[VIMFWExchange wantedForConfiguration:config]) {
+            self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];
+            [baseArguments addObjectsFromArray:self.fwExchange.arguments];
+        }
         self.insertedMediaPath=optical?:@"";self.insertedMediaFormat=opticalFormat;
         self.additionalMedia=[NSMutableDictionary new];
         self.imageDevices=[NSMutableSet new];
@@ -2268,7 +2284,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         if(VIMShouldAttachWin11UnattendISO(self.machine.guest,config,optical,NSProcessInfo.processInfo.environment)) {
             NSString *unattendISO=[self.runtimeDirectory stringByAppendingPathComponent:@"win11-unattend.iso"];
             NSError *unattendError=nil;
-            if(VIMWriteWin11UnattendISO(unattendISO,&unattendError)) {
+            if(VIMWriteWin11UnattendISO(unattendISO,self.machine.guest,&unattendError)) {
                 [baseArguments addObjectsFromArray:@[
                     @"-drive",[NSString stringWithFormat:@"id=win11-unattend,if=none,media=cdrom,format=raw,readonly=on,file=%@",VIMOptionPath(unattendISO)],
                     @"-device",@"ide-cd,id=win11-unattend-device,bus=ide.2,drive=win11-unattend"]];

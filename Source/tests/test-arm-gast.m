@@ -47,6 +47,10 @@ int main(int argc,char **argv) { @autoreleasepool {
     NSArray *chip=VIMARMGuestArguments(@"win11arm",@{},@{@"Name":@"x",@"TPM":@"/d/tpm.sock",@"ROMs":@"/m",@"MAC":@"m",
         @"CPUCount":@"1",@"MemoryMiB":@"1",@"Network":@"user,id=net0"});
     Check([chip containsObject:@"tpm-tis-device,tpmdev=tpm0,ppi=off"]&&Has(chip,@"path=/d/tpm.sock"),"TPM angeschlossen");
+    NSArray *setup=VIMARMGuestArguments(@"win11arm",@{},@{@"Name":@"x",@"Unattend":@"/r/a,b.iso",@"ROMs":@"/m",@"MAC":@"m",
+        @"CPUCount":@"1",@"MemoryMiB":@"1",@"Network":@"user,id=net0"});
+    Check(Has(setup,@"file=/r/a,,b.iso")&&Has(setup,@"id=win11-unattend-device"),"Antwortdatei eingelegt");
+    Check(!Has(win,@"win11-unattend"),"ohne Antwortdatei kein zweites Laufwerk");
     if(!failures)puts("test-arm-gast: ok");
     return failures?1:0;
 }}

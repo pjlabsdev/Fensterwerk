@@ -131,6 +131,8 @@ static void VIMSetOpticalImageTitle(NSPopUpButton *popup,NSImage *image,NSString
 static NSArray<NSString *> *VIMSettingsPages(VIMMachine *machine) {
     NSMutableArray *pages=[@[@"General",@"System",@"Display",@"Storage",@"Network",@"Sound",@"Input",@"Sharing",@"Claude",@"Transfer"] mutableCopy];
     if(!machine.windowsGuest)[pages removeObject:@"Claude"];
+    // Für Linux ARM gibt es noch keine Freigabe.
+    if([machine.guest isEqual:@"linuxarm"])[pages removeObject:@"Sharing"];
     return pages;
 }
 // Menus, launch arguments and diagnostics name a device; find the page it is on.
@@ -1122,10 +1124,12 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSString *problem=[VIMFWExchange wantedForConfiguration:c]?[VIMFWExchange problemForConfiguration:c]:nil;
     NSTextField *hint=VIMText(problem?:VIMLocalized(@"fw.pane.exchange-hint", @"Needs the SPICE WebDAV service in Windows (UTM guest tools). Claude can set up the rest: “Set up sharing in Windows.”"),NO);
     if(problem)hint.textColor=NSColor.systemRedColor;
-    return VIMSection(VIMLocalized(@"settings.exchange-without-tools", @"Without VMware Tools"),@[hint,drive,folder,text,[self stoppedHint]]);
+    return VIMSection(VIMIsARMGuest(self.machine.guest)?VIMLocalizedLabel(@"Sharing"):VIMLocalized(@"settings.exchange-without-tools", @"Without VMware Tools"),@[hint,drive,folder,text,[self stoppedHint]]);
 }
 - (NSView *)sharingPage {
     BOOL windows=self.machine.windowsGuest;NSMutableArray *sections=[NSMutableArray array];
+    // VMware Tools gibt es für ARM nicht: dort bleibt nur der Austausch ohne sie.
+    if(windows&&VIMIsARMGuest(self.machine.guest))return VIMColumn(@[[self exchangeSection]]);
     if(windows)[sections addObject:[self windowsSharedFoldersPane]];
     else for(NSNumber *host in @[@YES,@NO])[sections addObject:[self sharingContentForHost:host.boolValue files:YES]];
     [sections addObject:VIMSection(VIMLocalizedLabel(@"Clipboard"),@[[self toggle:windows?@"ClipboardSyncEnabled":@"ClipboardEnabled" title:VIMLocalized(@"settings.share-copied-text-with-this-mac", @"Share copied text with this Mac")]])];
