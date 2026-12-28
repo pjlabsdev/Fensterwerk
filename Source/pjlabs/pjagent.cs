@@ -25,7 +25,7 @@ static class PjAgent {
     public static int I(Map m, string k, int d) { object v; return m.TryGetValue(k, out v) && v != null ? Convert.ToInt32(v) : d; }
     public static bool B(Map m, string k) { object v; return m.TryGetValue(k, out v) && v != null && Convert.ToBoolean(v); }
     public static object[] A(Map m, string k) { object v; return m.TryGetValue(k, out v) && v is object[] ? (object[])v : new object[0]; }
-    public static string Reason(Exception e) { while (e.InnerException != null && (e is TargetInvocationException || e is AggregateException)) e = e.InnerException; return e is Fehler ? e.Message : e.GetType().Name + ": " + e.Message; }
+    public static string Reason(Exception e) { while (e.InnerException != null && (e is TargetInvocationException || e is AggregateException)) e = e.InnerException; return e is Fehler || e is Moved ? e.Message : e.GetType().Name + ": " + e.Message; }
 
     static IntPtr Open() { lock (gate) { if (port == new IntPtr(-1)) port = CreateFile(Port, 0xC0000000, 0, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero); return port; } }
     static void Drop(IntPtr h) { lock (gate) if (h == port && h != new IntPtr(-1)) { CloseHandle(h); port = new IntPtr(-1); } }
@@ -252,6 +252,7 @@ static class Ui {
         r["elemente"] = l.Where(Telling).Select(n => (object)(n.Nr + " " + new string(' ', Math.Max(0, n.Depth - 1)) + n.Type + (n.Name != "" ? " „" + Cut(n.Name) + "“" : "") + (n.Value != "" && n.Value != n.Name ? " = " + Cut(n.Value) : "")
             + (n.State != "" ? " [" + n.State + "]" : "") + (n.On ? "" : " [gesperrt]") + " @" + (int)(n.R.X + n.R.Width / 2) + "," + (int)(n.R.Y + n.R.Height / 2))).ToArray();
     }
+    public static string Lines(string s) { return s.Replace("\r\n", "\n").Replace('\r', '\n'); }
     static string Cut(string s) { s = s.Replace("\r", "").Replace("\n", " "); return s.Length > 160 ? s.Substring(0, 160) + "…" : s; }
 
     // ---------- Finden und Bedienen ----------
@@ -326,7 +327,7 @@ static class Ui {
             }
         }
         string now = Current(n); if (now == null) return "nicht prüfbar";
-        if (t != null && n.Type != "Edit" ? false : now != value) throw new Fehler("„" + n.Name + "“ zeigt „" + Cut(now) + "“ statt „" + Cut(value) + "“.");
+        if (!(t != null && n.Type != "Edit") && Lines(now) != Lines(value)) throw new Fehler("„" + n.Name + "“ zeigt „" + Cut(now) + "“ statt „" + Cut(value) + "“.");
         return "geprüft";
     }
 }
@@ -352,7 +353,7 @@ static class Flow {
                     case "druecke": Ui.Press(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "")); break;
                     case "setze": note = Ui.Set(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], true), ""), PjAgent.S(s, "wert", "")); break;
                     case "pruefe": {
-                        string want = PjAgent.S(s, "wert", ""); Until(PjAgent.I(s, "sekunden", 2), () => { string v = Ui.Current(Ui.Find(Ui.GetForegroundWindow(), s[kind], true)); if (v == want) return v; throw new Fehler("Dort steht „" + v + "“ statt „" + want + "“."); }, "Prüfung fehlgeschlagen."); note = "stimmt"; break;
+                        string want = PjAgent.S(s, "wert", ""); Until(PjAgent.I(s, "sekunden", 2), () => { string v = Ui.Current(Ui.Find(Ui.GetForegroundWindow(), s[kind], true)); if (v != null && Ui.Lines(v) == Ui.Lines(want)) return v; throw new Fehler("Dort steht „" + v + "“ statt „" + want + "“."); }, "Prüfung fehlgeschlagen."); note = "stimmt"; break;
                     }
                     case "text": Ui.Type(what); break;
                     case "tasten": Ui.Keys(what); break;
@@ -375,7 +376,7 @@ static class Flow {
 // Fernsteuerung von EPLAN (EPLAN Remoting) mit den Dateien, die EPLAN selbst mitbringt. Startet und beendet EPLAN nie.
 static class Eplan {
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr t, ref int size, bool order, int family, int kind, uint reserved);
-    static object client; static Type context; static MethodInfo execute; static int process; static readonly object busy = new object(); static bool resolving; static string bin = "";
+    static object client; static Type context; static MethodInfo execute; static int process; static readonly object busy = new object(); static Thread hung; static int hungIn; static bool resolving; static string bin = "";
     static readonly string[] Noise = { "_cmdline", "uxdetailsex", "databaseid" };
     const string Unread = "?ungelesen?";
 
@@ -394,14 +395,16 @@ static class Eplan {
     }
     static T Limited<T>(int ms, Func<T> f, string fault) {
         T x = default(T); Exception e = null; var t = new Thread(() => { try { x = f(); } catch (Exception y) { e = y; } }); t.IsBackground = true; t.Start();
-        if (!t.Join(ms)) { client = null; throw new Fehler(fault); }
+        if (!t.Join(ms)) { client = null; hung = t; hungIn = process; throw new Fehler(fault); }
         if (e != null) throw e; return x;
     }
     static void Connect() {
         var l = Process.GetProcessesByName("EPLAN"); if (l.Length == 0) { client = null; throw new Fehler("EPLAN läuft nicht."); }
         if (l.Length > 1) throw new Fehler("EPLAN ist mehrfach offen. Bitte nur eines offen lassen.");
         if (client != null && process == l[0].Id) return;
-        client = null; process = l[0].Id; bin = Path.GetDirectoryName(l[0].MainModule.FileName);
+        // Ein Befehl nach Zeitablauf laeuft in EPLAN weiter. Bis er fertig ist, kommt kein neuer dazu.
+        if (hung != null && hung.IsAlive && hungIn == l[0].Id) throw new Fehler("EPLAN arbeitet noch am vorigen Befehl oder wartet in einem Dialog. Bitte in EPLAN nachsehen.");
+        hung = null; client = null; process = l[0].Id; bin = Path.GetDirectoryName(l[0].MainModule.FileName);
         if (!resolving) { AppDomain.CurrentDomain.AssemblyResolve += Resolve; resolving = true; Environment.SetEnvironmentVariable("PATH", bin + ";" + Environment.GetEnvironmentVariable("PATH")); }
         if (!File.Exists(Path.Combine(bin, "Eplan.EplApi.RemoteClientu.dll"))) throw new Fehler("Diese EPLAN-Fassung bringt keine Fernsteuerung mit.");
         context = Assembly.LoadFrom(Path.Combine(bin, "Eplan.EplApi.Remotingu.dll")).GetType("Eplan.EplApi.Remoting.CallingContext", true);
@@ -437,11 +440,12 @@ static class Eplan {
                 var args = s.ContainsKey("parameter") && s["parameter"] is Map ? new Map((Map)s["parameter"]) : new Map(); bool reads = action.StartsWith("XEsGet", StringComparison.OrdinalIgnoreCase);
                 bool opens = action.Equals("edit", StringComparison.OrdinalIgnoreCase) || action.Equals("ProjectOpen", StringComparison.OrdinalIgnoreCase); var w = Stopwatch.StartNew(); Dictionary<string, object> back = null; bool ok = false;
                 if (reads) args["PropertyValue"] = Unread;
+                string file = PjAgent.S(s, "erwarte_datei"); DateTime before = file != null && File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
                 try {
                     if (project != null && !opens) { string now = Project(); if (!string.Equals(now, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("In EPLAN ist " + (now == "" ? "kein Projekt" : "„" + now + "“") + " gewählt, nicht „" + project + "“. Nichts ausgeführt."); }
                     back = Call(action, args, limit, out ok, out fault); if (!ok && fault == "") fault = "EPLAN meldet einen Fehler. Näheres in EPLAN unter „Systemmeldungen“.";
                     object v; if (ok && reads && back.TryGetValue("PropertyValue", out v) && Convert.ToString(v) == Unread) { ok = false; fault = "EPLAN hat keinen Wert geliefert."; }
-                    string file = PjAgent.S(s, "erwarte_datei"); if (ok && file != null && !File.Exists(file)) { ok = false; fault = "Die Datei " + file + " ist nicht entstanden."; }
+                    if (ok && file != null && (!File.Exists(file) || File.GetLastWriteTimeUtc(file) == before)) { ok = false; fault = "Die Datei " + file + " ist nicht entstanden oder nicht neu geschrieben worden."; }
                 } catch (Exception e) { ok = false; fault = PjAgent.Reason(e); }
                 if (ok) done++; else bad++;
                 var wanted = PjAgent.A(s, "ausgabe").Select(Convert.ToString).ToList(); if (wanted.Count == 0 && reads) wanted.Add("PropertyValue");
