@@ -12,6 +12,7 @@ static inline NSArray<NSString *> *VIMFWIdentityKeys(void) {
 
 /// CPUID Leaf 1 (EAX, EBX, ECX, EDX) als genau 8 Hexziffern. Gross- oder Kleinschreibung gilt gleich.
 static inline BOOL VIMFWIsCPUIDKey(NSString *key) { return [@[@"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"] containsObject:key]; }
+static inline unsigned VIMFWHexValue(NSString *s) { return (unsigned)strtoul(s.UTF8String, NULL, 16); }
 static inline BOOL VIMFWIsHex32(NSString *s) {
     if (s.length != 8) return NO;
     for (NSUInteger i = 0; i < 8; i++) { unichar c = [s characterAtIndex:i]; if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'))) return NO; }
@@ -75,15 +76,14 @@ static inline void VIMFWDecodeCPUID1EAX(uint32_t eax, unsigned *family, unsigned
 /// EAX der eigenen Kennungen, falls gesetzt und gueltig.
 static inline BOOL VIMFWCPUID1EAXValue(NSDictionary *c, uint32_t *eax) {
     NSString *v = VIMFWIdentityValue(c, @"CPUID1EAX"); if (!v) return NO;
-    unsigned x = 0; if (![[NSScanner scannerWithString:v] scanHexInt:&x]) return NO;
-    if (eax) *eax = x; return YES;
+    if (eax) *eax = VIMFWHexValue(v); return YES;
 }
 
 /// "Family 6, Model 0x9E (158), Stepping 9" fuer die Anzeige. Leer bei ungueltiger Eingabe.
 static inline NSString *VIMFWCPUID1EAXSummary(NSString *hex) {
-    unsigned x = 0, f, m, st;
-    if (!VIMFWIsHex32(hex) || ![[NSScanner scannerWithString:hex] scanHexInt:&x]) return @"";
-    VIMFWDecodeCPUID1EAX(x, &f, &m, &st);
+    unsigned f, m, st;
+    if (!VIMFWIsHex32(hex)) return @"";
+    VIMFWDecodeCPUID1EAX(VIMFWHexValue(hex), &f, &m, &st);
     return [NSString stringWithFormat:@"Family %u, Model 0x%X (%u), Stepping %u", f, m, m, st];
 }
 

@@ -3,6 +3,7 @@
 #import "VIMNetworkDefaults.h"
 #import "VIMSession.h"
 #import "VIMFWDiskImport.h"
+#import "VIMFWVMImport.h"
 #import "VIMGuestFamilies.h"
 #import "VIMLibraryLocation.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -342,7 +343,9 @@ static NSTextField *Label(NSString *s, BOOL heading) {
         }
     }
     self.identityFields = fields;
-    [rows addObject:@[NSGridCell.emptyContentView, [NSButton buttonWithTitle:@"Aus Datei laden…" target:self action:@selector(loadIdentity:)]]];
+    NSStackView *sources = [NSStackView stackViewWithViews:@[[NSButton buttonWithTitle:@"Aus Datei laden…" target:self action:@selector(loadIdentity:)],
+                                                            [NSButton buttonWithTitle:@"Aus anderer VM lesen…" target:self action:@selector(readOtherVM:)]]]; sources.spacing = 8;
+    [rows addObject:@[NSGridCell.emptyContentView, sources]];
     NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 10; g.rowSpacing = 8;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
     g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
@@ -370,6 +373,49 @@ static NSTextField *Label(NSString *s, BOOL heading) {
             });
         } else if (changes.count) self.commit(changes);
     }];
+}
+/// Liest die Kennungen aus der Konfiguration einer UTM- oder VMware-VM. Die VM muss nicht laufen, ihre Platte bleibt unberührt.
+/// Entweder fließen die Werte in die Felder (zum Prüfen, gesichert wird erst mit „Sichern“) oder in eine pc-kennungen.json,
+/// die „Aus Datei laden…“ auch in einer anderen VM versteht.
+- (void)readOtherVM:(NSButton *)sender {
+    NSOpenPanel *o = [NSOpenPanel openPanel]; o.canChooseFiles = YES; o.canChooseDirectories = YES;
+    o.message = @"VM von UTM (.utm) oder VMware (.vmwarevm oder .vmx) wählen. Gelesen wird nur die Konfiguration.";
+    for (NSString *d in @[@"~/Library/Containers/com.utmapp.UTM/Data/Documents", @"~/Virtual Machines.localized"]) {
+        NSString *path = d.stringByExpandingTildeInPath; BOOL dir = NO;
+        if ([NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&dir] && dir) { o.directoryURL = [NSURL fileURLWithPath:path]; break; }
+    }
+    if ([o runModal] != NSModalResponseOK) return;
+    NSError *error = nil; NSDictionary *r = VIMFWImportVM(o.URL, &error);
+    NSDictionary *values = r[@"Werte"];
+    if (!values.count) {
+        NSAlert *w = [NSAlert new]; w.messageText = r ? @"Keine Kennungen gefunden" : @"VM nicht gelesen";
+        w.informativeText = r ? [r[@"Hinweise"] componentsJoinedByString:@"\n"] : error.localizedDescription ?: @"Unbekannter Fehler.";
+        [w runModal]; return;
+    }
+    NSMutableString *text = [NSMutableString string];
+    for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) if (values[key]) [text appendFormat:@"%@: %@\n", Name(key), values[key]];
+    if ([r[@"Hinweise"] count]) [text appendFormat:@"\nHinweise:\n%@", [r[@"Hinweise"] componentsJoinedByString:@"\n"]];
+    NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:@"Kennungen aus „%@“ (%@)", [r[@"Name"] length] ? r[@"Name"] : o.URL.lastPathComponent, r[@"Art"]];
+    a.informativeText = text; [a addButtonWithTitle:@"Übernehmen"]; [a addButtonWithTitle:@"Als Datei sichern…"]; [a addButtonWithTitle:@"Abbrechen"];
+    for (;;) {
+        NSModalResponse resp = [a runModal];
+        if (resp == NSAlertSecondButtonReturn) {
+            NSSavePanel *sp = [NSSavePanel savePanel]; sp.nameFieldStringValue = @"pc-kennungen.json"; sp.allowedContentTypes = @[UTTypeJSON];
+            if ([sp runModal] != NSModalResponseOK) continue;
+            NSData *j = [NSJSONSerialization dataWithJSONObject:values options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:nil]; NSError *we = nil;
+            if (![j writeToURL:sp.URL options:NSDataWritingAtomic error:&we]) {
+                NSAlert *w = [NSAlert new]; w.messageText = @"Datei nicht gesichert"; w.informativeText = we.localizedDescription ?: @""; [w runModal];
+            } else sender.title = [NSString stringWithFormat:@"Gesichert: %@", sp.URL.lastPathComponent];
+            continue;
+        }
+        if (resp != NSAlertFirstButtonReturn) return;
+        break;
+    }
+    NSUInteger found = 0;
+    for (NSString *key in values) if (self.identityFields[key]) { self.identityFields[key].stringValue = values[key]; found++; }
+    NSTextField *eax = self.identityFields[@"CPUID1EAX"];
+    if (eax) [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:eax];
+    sender.title = [NSString stringWithFormat:@"%lu Werte übernommen", (unsigned long)found];
 }
 - (void)loadIdentity:(id)sender {
     NSOpenPanel *o = [NSOpenPanel openPanel]; o.canChooseDirectories = NO; o.message = @"Datei „pc-kennungen.json“ vom alten PC wählen.";

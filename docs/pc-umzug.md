@@ -16,6 +16,10 @@ Fensterwerk erkennt BIOS oder UEFI selbst, prüft den freien Platz, kopiert und 
    `powershell -ExecutionPolicy Bypass -File pc-kennungen.ps1`
    Das Skript liest nur und schreibt `pc-kennungen.json`. Platzhalter des Herstellers lässt es weg und nennt sie als Hinweis. CPUID Leaf 1 liest es in 64-Bit-PowerShell direkt vom Prozessor. Sonst liefert Windows nur EAX und EDX, dann fehlen EBX und ECX mit Hinweis.
 2. Die VM herunterfahren. In ihren Einstellungen auf der Seite „Fensterwerk“ „Hardwarekennungen…“ öffnen, „Aus Datei laden…“ wählen, Werte prüfen und sichern. Alternativ setzt Claude die Werte über `vm_set_config`, mit Rückfrage am Mac.
+   Steht der alte PC als VM in UTM oder VMware auf diesem Mac, liest „Aus anderer VM lesen…“ die Kennungen aus deren Konfiguration: eine `.utm`-VM (`config.plist`) oder eine `.vmwarevm`-VM beziehungsweise `.vmx`-Datei. Die VM muss nicht laufen, ihre Platte bleibt unberührt. Danach „Übernehmen“ (die Werte stehen zum Prüfen in den Feldern) oder „Als Datei sichern…“ (schreibt eine `pc-kennungen.json`, die „Aus Datei laden…“ in jeder VM versteht).
+   - UTM: UUID und MAC-Adresse stehen in der Konfiguration. Hersteller und Modell nur, wenn sie als `-smbios` eingetragen sind. Sonst setzt Fensterwerk die Vorgabe von QEMU („QEMU“, „Standard PC (Q35 + ICH9, 2009)“ oder „Standard PC (i440FX + PIIX, 1996)“) und sagt das im Hinweis.
+   - VMware: UUID und Seriennummer folgen aus `uuid.bios`, die MAC-Adresse aus `ethernet0`. Den Hersteller setzt Fensterwerk auf „VMware, Inc.“. Das Modell hängt von der Hardwareversion ab und bleibt leer. Eine CPUID-Maske übernimmt es nur, wenn alle 32 Bit festgelegt sind.
+   - Seriennummer der Platte steht in keiner der beiden Konfigurationen. Das CPU-Modell nur, wenn die VM eines vorgibt.
 3. Den alten PC nicht mehr im selben Netz betreiben, wenn die VM im Modus „bridged“ läuft. Zwei Geräte mit derselben MAC-Adresse stören sich.
 
 Leere Felder behalten den Standard der VM. Änderungen stehen im Änderungsprotokoll.
