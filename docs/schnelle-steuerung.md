@@ -6,6 +6,10 @@ Claude steuert Windows über den MCP-Server von Fensterwerk. Ein Helfer in Windo
 
 `guest_setup_agent` richtet den Helfer ein, einmal je VM und ohne Neustart. Ohne dauerhaftes Recht fragt der Mac vorher. Danach startet der Helfer bei jeder Anmeldung von selbst. Der Anschluss kommt beim ersten Aufruf nach dem Start in die laufende VM.
 
+## Anleitung für den KI-Agenten
+
+Beim Verbinden schickt der MCP-Server eine kurze Anleitung mit (`GUIDE` in `fensterwerk_mcp.py`): welches Werkzeug für welche Aufgabe, in welcher Reihenfolge und mit welchen Regeln. Neue Werkzeuge gehören dort und in ihre eigene Beschreibung.
+
 ## Werkzeuge
 
 | Werkzeug | Zweck | Recht |
