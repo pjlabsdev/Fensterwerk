@@ -1440,7 +1440,6 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 - (BOOL)launch:(NSError **)error {
     BOOL armGuest=VIMIsARMGuest(self.machine.guest);
     BOOL windowsGuest=self.machine.windowsGuest;
-    BOOL armGuest=VIMIsARMGuest(self.machine.guest);
     NSString *installer=self.machine.configuration[@"InstallerMedia"];
     if(!windowsGuest&&installer.length) {
         NSURL *URL=[self.machine.configuration[@"InstallerMediaShared"] boolValue]?
