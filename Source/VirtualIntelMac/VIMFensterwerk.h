@@ -30,6 +30,12 @@ NSSet<NSString *> *VIMFWRemoteKeys(void);
 - (void)stop;
 @end
 
+/// Import der Platte eines eigenen PCs: Datei waehlen, pruefen, bestaetigen, kopieren.
+@interface VIMFWImport : NSObject
+@property(class, readonly) BOOL active;
++ (void)chooseForWindow:(NSWindow *)window;
+@end
+
 @interface VIMFWPane : NSObject
 + (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)values running:(BOOL)running
                     window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;

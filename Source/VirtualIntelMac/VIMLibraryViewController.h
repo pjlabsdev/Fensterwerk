@@ -7,6 +7,7 @@
 - (void)reloadLibrary;
 - (void)showLibrary;
 - (void)openExistingMac:(id)sender;
+- (void)importWindowsDisk:(id)sender;
 - (void)registerPackageURL:(NSURL *)URL;
 - (void)setDensityFromMenu:(NSMenuItem *)sender;
 - (void)arrangeFromMenu:(NSMenuItem *)sender;

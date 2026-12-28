@@ -117,6 +117,10 @@ typedef NS_ENUM(NSUInteger, VIMSettingsState) {
     installerISO:(nullable NSURL *)installerISO firmwareMode:(NSString *)mode imageIndex:(NSUInteger)imageIndex
     library:(NSURL *)library qemuImage:(NSURL *)qemuImage progress:(nullable VIMWindowsDeploymentProgress)progress
     error:(NSError **)error;
+/// Uebernimmt das Plattenabbild eines eigenen PCs als neue Windows-VM. inspected kommt aus VIMFWInspectDisk. Die Quelle bleibt unveraendert.
++ (nullable instancetype)importWindowsDisk:(NSURL *)disk inspected:(NSDictionary *)inspected guest:(NSString *)guest
+    name:(NSString *)name diskBus:(NSString *)diskBus library:(NSURL *)library qemuImage:(NSURL *)qemuImage
+    progress:(nullable NSProgress *)progress error:(NSError **)error;
 + (NSData *)alignedXPMBRForDiskGiB:(NSUInteger)diskGiB;
 /// Creates an independent formatted disk and references shared installer media.
 + (nullable instancetype)createGuest:(NSString *)guest name:(NSString *)name diskGiB:(NSUInteger)diskGiB

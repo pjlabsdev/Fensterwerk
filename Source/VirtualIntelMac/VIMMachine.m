@@ -1,3 +1,4 @@
+#import "VIMFWDiskImport.h"
 #import "VIMLocalization.h"
 #import "VIMGuestFamilies.h"
 #import "VIMCPUBackend.h"
@@ -2005,14 +2006,35 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
     installerISO:(NSURL *)installerISO firmwareMode:(NSString *)mode imageIndex:(NSUInteger)imageIndex
     library:(NSURL *)library qemuImage:(NSURL *)qemuImage progress:(VIMWindowsDeploymentProgress)progress
     error:(NSError **)error {
+    return [self createWindowsGuest:guest name:name diskGiB:diskGiB cores:cores memoryMiB:memoryMiB
+        diskBus:diskBus installerISO:installerISO firmwareMode:mode imageIndex:imageIndex
+        library:library qemuImage:qemuImage progress:progress sourceDisk:nil inspected:nil importProgress:nil error:error];
+}
++ (instancetype)importWindowsDisk:(NSURL *)disk inspected:(NSDictionary *)inspected guest:(NSString *)guest
+    name:(NSString *)name diskBus:(NSString *)diskBus library:(NSURL *)library qemuImage:(NSURL *)qemuImage
+    progress:(NSProgress *)progress error:(NSError **)error {
+    uint64_t bytes=[inspected[@"Size"] unsignedLongLongValue];
+    if(!bytes||(VIMIsXPWindowsGuest(guest)&&![inspected[@"WindowsFirmware"] isEqual:@"bios"])) {
+        Fail(error,@"Diese Windows-Version kann von der Platte nicht starten.");return nil;
+    }
+    return [self createWindowsGuest:guest name:name diskGiB:(NSUInteger)((bytes+(1ULL<<30)-1)>>30) cores:0 memoryMiB:0
+        diskBus:diskBus installerISO:nil firmwareMode:inspected[@"WindowsFirmware"] imageIndex:0
+        library:library qemuImage:qemuImage progress:nil sourceDisk:disk inspected:inspected importProgress:progress error:error];
+}
++ (instancetype)createWindowsGuest:(NSString *)guest name:(NSString *)name diskGiB:(NSUInteger)diskGiB
+    cores:(NSUInteger)cores memoryMiB:(NSUInteger)memoryMiB diskBus:(NSString *)diskBus
+    installerISO:(NSURL *)installerISO firmwareMode:(NSString *)mode imageIndex:(NSUInteger)imageIndex
+    library:(NSURL *)library qemuImage:(NSURL *)qemuImage progress:(VIMWindowsDeploymentProgress)progress
+    sourceDisk:(NSURL *)sourceDisk inspected:(NSDictionary *)inspected importProgress:(NSProgress *)importProgress
+    error:(NSError **)error {
     if(![VIMWindowsFirmwareModes() containsObject:mode] ||
        (imageIndex && (!installerISO || (VIMIsXPWindowsGuest(guest) && ![mode isEqual:@"bios"])))) {
         Fail(error,@"Select compatible Windows media and firmware.");return nil;
     }
-    if(!VIMIsWindowsGuest(guest)||!NameValid(name)||diskGiB<20||diskGiB>2048||!library.isFileURL) {
+    if(!VIMIsWindowsGuest(guest)||!NameValid(name)||diskGiB<(sourceDisk?1:20)||diskGiB>(sourceDisk?16384:2048)||!library.isFileURL) {
         Fail(error,@"Choose a supported Windows version, a valid name, and a disk size from 20 to 2048 GB.");return nil;
     }
-    if(diskBus&&![@[@"ide",@"ahci",@"virtio",@"virtio-blk"] containsObject:diskBus]) {
+    if(diskBus&&![@[@"ide",@"ahci",@"virtio",@"virtio-blk"] containsObject:diskBus]&&!(sourceDisk&&[diskBus isEqual:@"nvme"])) {
         Fail(error,@"Unsupported Windows disk controller.");return nil;
     }
     NSFileManager *fm=NSFileManager.defaultManager;
@@ -2047,7 +2069,12 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
     NSString *architecture=nil;
     BOOL mountISO=NO;
     if(ok) {
-        if(imageIndex) {
+        if(sourceDisk) {
+            uint64_t free=[[fm attributesOfFileSystemForPath:library.path error:nil][NSFileSystemFreeSize] unsignedLongLongValue];
+            uint64_t missing=VIMFWMissingSpace([inspected[@"Required"] unsignedLongLongValue],free);
+            ok=missing?Fail(error,[NSString stringWithFormat:@"Es fehlen %@ freier Platz für die Kopie.",[NSByteCountFormatter stringFromByteCount:(long long)missing countStyle:NSByteCountFormatterCountStyleFile]]):
+                VIMFWConvertDisk(sourceDisk,inspected,qemuImage,disk,importProgress,error);
+        } else if(imageIndex) {
             NSURL *helper=[qemuImage.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"vim-deploy"];
             NSURL *log=[stage URLByAppendingPathComponent:@"Logs/Deploy.log"];
             ok=RunWithProgress(helper,@[installerISO.path,@(imageIndex).stringValue,mode,

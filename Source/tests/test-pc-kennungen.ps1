@@ -14,12 +14,12 @@ function Lauf {
 function Ist($a, $b, $was) { if ("$a" -cne "$b") { $script:fehler++; "FEHLER ${was}: '$a' statt '$b'" } }
 
 $global:system = [pscustomobject]@{ Vendor = 'Dell Inc. '; Name = 'OptiPlex 7050'; IdentifyingNumber = '5BT4N32'; UUID = '4C4C4544-0042-3510-8054-B7C04F4E3332' }
-$global:platte = [pscustomobject]@{ DeviceId = '1'; SerialNumber = '0025_38B1_0123_4567.'; AdapterSerialNumber = ' S3Z8NB0K ' }
+$global:platte = [pscustomobject]@{ DeviceId = '1'; SerialNumber = '0025_38B1_0123_4567.'; AdapterSerialNumber = ' S3Z8NB0K '; BusType = 'NVMe' }
 $global:karten = @((Karte 'Intel Wi-Fi 6' 'aa:00:00:00:00:01' $true 1), (Karte 'VPN' 'aa:00:00:00:00:09' $true 0 'ROOT\NET'), (Karte 'Intel Ethernet' '18:66:da:12:34:56' $true 5), (Karte 'Alt' 'aa:00:00:00:00:02' $false 0))
 $r = Lauf
 Ist $r.Bom $false 'ohne BOM'; Ist $r.Werte.SystemManufacturer 'Dell Inc.' 'Hersteller'; Ist $r.Werte.SystemProduct 'OptiPlex 7050' 'Modell'; Ist $r.Werte.SystemSerial '5BT4N32' 'Seriennummer'
 Ist $r.Werte.SystemUUID $system.UUID 'UUID'; Ist $r.Werte.DiskSerial 'S3Z8NB0K' 'NVMe-Nummer'; Ist $r.Werte.MACAddress '18:66:DA:12:34:56' 'Kabel vor WLAN'
-Ist ($r.Text -match 'Weitere Netzwerkkarte: Intel Wi-Fi 6') $true 'Hinweis auf weitere Karten'
+Ist ($r.Text -match 'Weitere Netzwerkkarte: Intel Wi-Fi 6') $true 'Hinweis auf weitere Karten'; Ist ($r.Text -match 'Anschluss der Platte: NVMe') $true 'Anschluss'
 
 $global:system = [pscustomobject]@{ Vendor = 'To Be Filled By O.E.M.'; Name = 'Gerät'; IdentifyingNumber = 'System Serial Number'; UUID = 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF' }
 $global:platte = [pscustomobject]@{ DeviceId = '1'; SerialNumber = '0025_38B1_0123_4567.' }
