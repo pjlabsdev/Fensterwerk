@@ -381,7 +381,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     NSString *problem = [self detachProblem]; if (problem) { [self refuse:problem]; return; }
     [_detached addObject:identifier]; _heard = NSDate.date;
     if (self.split) { [self sendSplit:NO]; return; }
-    self.split = YES; self.secure = NO; _rows = 0; _latest = nil; _accepted = 0;
+    self.split = YES; self.secure = NO; _rows = 0; _latest = nil; _accepted = -1; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12];
     // Die Sitzung fragt beim Setzen der Aufloesung nach den verborgenen Zeilen, damit gilt der Streifen.
     if (self.screenChanged) self.screenChanged();
 }
@@ -420,7 +420,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     if (((VIMSession *)self.controller).paused) { _heard = NSDate.date; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12]; return; }
     if (-_heard.timeIntervalSinceNow > 13) { self.ready = NO; [self note:@"Windows antwortet nicht mehr"]; [self endSplit]; return; }
     if (_accepted != _seq && _splitUntil.timeIntervalSinceNow < 0) { [self endSplit]; [self refuse:VIMLocalized(@"fw.detach.resolution-refused", @"Windows did not switch to the taller screen. Check that VMware Tools is installed in Windows.")]; return; }
-    [self keepSplit:NO];
+    if (_rows) [self keepSplit:NO];
 }
 /// Bringt ein abgekoppeltes Fenster in Windows an seinen Platz im Streifen. YES, sobald es dort liegt.
 - (BOOL)settle:(NSDictionary *)entry moving:(NSNumber *)moving {
