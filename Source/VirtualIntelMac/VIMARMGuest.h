@@ -63,7 +63,7 @@ static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictio
         @"-action",@"reboot=shutdown"]];
     if(keys[@"TPM"].length)
         [a addObjectsFromArray:@[@"-chardev",[NSString stringWithFormat:@"socket,id=tpm,path=%@",file(@"TPM")],
-            @"-tpmdev",@"emulator,id=tpm0,chardev=tpm",@"-device",@"tpm-tis-device,tpmdev=tpm0"]];
+            @"-tpmdev",@"emulator,id=tpm0,chardev=tpm",@"-device",@"tpm-tis-device,tpmdev=tpm0,ppi=off"]];
     if(!config[@"AudioEnabled"]||[config[@"AudioEnabled"] boolValue])
         [a addObjectsFromArray:@[@"-audiodev",@"coreaudio,id=audio0,out.buffer-length=46440,out.buffer-count=8",
             @"-device",@"usb-audio,audiodev=audio0,bus=xhci.0,port=5"]];

@@ -46,7 +46,7 @@ int main(int argc,char **argv) { @autoreleasepool {
     Check(!Has(win,@"tpm"),"ohne swtpm kein TPM");
     NSArray *chip=VIMARMGuestArguments(@"win11arm",@{},@{@"Name":@"x",@"TPM":@"/d/tpm.sock",@"ROMs":@"/m",@"MAC":@"m",
         @"CPUCount":@"1",@"MemoryMiB":@"1",@"Network":@"user,id=net0"});
-    Check([chip containsObject:@"tpm-tis-device,tpmdev=tpm0"]&&Has(chip,@"path=/d/tpm.sock"),"TPM angeschlossen");
+    Check([chip containsObject:@"tpm-tis-device,tpmdev=tpm0,ppi=off"]&&Has(chip,@"path=/d/tpm.sock"),"TPM angeschlossen");
     if(!failures)puts("test-arm-gast: ok");
     return failures?1:0;
 }}
