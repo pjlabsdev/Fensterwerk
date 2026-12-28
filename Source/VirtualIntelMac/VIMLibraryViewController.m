@@ -177,6 +177,20 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 @property NSSize automaticContentSize;
 @end
 
+// Windows VMs have no artwork of their own: a plain blue field with a window.
+static NSImage *VIMWindowsWallpaper(void) {
+    static NSImage *image;static dispatch_once_t once;
+    dispatch_once(&once,^{
+        image=[NSImage imageWithSize:NSMakeSize(640,400) flipped:NO drawingHandler:^BOOL(NSRect r){
+            [[[NSGradient alloc] initWithStartingColor:[NSColor colorWithSRGBRed:.05 green:.20 blue:.42 alpha:1] endingColor:[NSColor colorWithSRGBRed:.16 green:.50 blue:.80 alpha:1]] drawInRect:r angle:60];
+            NSRect frame=NSMakeRect(NSMidX(r)-90,NSMidY(r)-60,180,120);
+            [[NSColor colorWithWhite:1 alpha:.16] setFill];[[NSBezierPath bezierPathWithRoundedRect:frame xRadius:10 yRadius:10] fill];
+            [[NSColor colorWithWhite:1 alpha:.45] setFill];[[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(frame)+10,NSMaxY(frame)-20,NSWidth(frame)-20,8) xRadius:4 yRadius:4] fill];
+            return YES;
+        }];
+    });
+    return image;
+}
 @implementation VIMLibraryViewController
 - (void)loadView {
     self.view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,540,378)];
@@ -580,7 +594,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     // AppKit has aspect-fit but no aspect-fill enum: size the image view to
     // cover the pane and let the container crop, without custom image drawing.
     NSView *thumbnail=[NSView new];thumbnail.wantsLayer=YES;thumbnail.layer.masksToBounds=YES;
-    NSImage *wallpaper=[NSImage imageNamed:[machine.guest stringByAppendingString:@"Wallpaper"]]?:[NSImage imageNamed:@"tigerWallpaper"];
+    NSImage *wallpaper=machine.windowsGuest?VIMWindowsWallpaper():[NSImage imageNamed:[machine.guest stringByAppendingString:@"Wallpaper"]]?:[NSImage imageNamed:@"tigerWallpaper"];
     // A disconnected/previously registered package may have no saved OS type.
     // imageViewWithImage: asserts on nil; the recovery row must remain usable
     // even when its artwork (or the package itself) is unavailable.

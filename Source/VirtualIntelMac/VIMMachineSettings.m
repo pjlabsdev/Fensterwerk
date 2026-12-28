@@ -723,7 +723,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSPopUpButton *release=[NSPopUpButton new];[release addItemsWithTitles:@[@"Control–Option",@"Command–Option"]];
     release.identifier=@"InputReleaseShortcut";release.target=self;release.action=@selector(inputPreferenceChanged:);
     [release selectItemAtIndex:[c[release.identifier] isEqual:@"command-option"]?1:0];
-    for(NSPopUpButton *popup in @[region,release])[popup.widthAnchor constraintEqualToConstant:170].active=YES;
+    for(NSPopUpButton *popup in @[region,release])[popup.widthAnchor constraintEqualToConstant:220].active=YES;
     NSGridView *grid=[NSGridView gridViewWithViews:@[
         @[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.mouse-region-accommodation", @"Mouse Region Accommodation:")],region],
         @[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.release-mouse-keyboard", @"Release Mouse & Keyboard:")],release]]];
@@ -909,7 +909,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         copy.enabled=address.length>0;
         NSURLComponents *connection=[NSURLComponents new];connection.scheme=files?@"smb":@"ssh";connection.host=hostIP;if(!files)connection.user=NSUserName();
         NSButton *open=[self button:files?VIMLocalized(@"settings.open-in-finder", @"Open in Finder"):VIMLocalized(@"settings.open-in-terminal", @"Open in Terminal") action:@selector(openGuestConnection:)];open.identifier=address.length?connection.URL.absoluteString:@"";open.enabled=[network[@"Connected"] boolValue]&&address.length;
-        NSStackView *actions=[NSStackView stackViewWithViews:@[open,copy]];actions.spacing=12;
+        NSStackView *actions=[NSStackView stackViewWithViews:self.machine.windowsGuest?@[copy]:@[open,copy]];actions.spacing=12;
         return VIMColumn(@[VIMText(files?VIMLocalized(@"settings.open-this-mac-s-files-inside-the-virtual-mac", @"Open this Mac’s files inside the VM"):VIMLocalized(@"settings.connect-to-this-mac-from-the-virtual-mac", @"Connect to this Mac from the VM"),YES),
             VIMText(sharingInstructions,NO),
             [self button:VIMLocalized(@"settings.open-sharing-settings", @"Open Sharing Settings") action:@selector(openSharing:)],
@@ -952,7 +952,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSString *enableSharing=tigerSharing?VIMLocalized(@"vimmachinesettings.1-in-the-virtual-mac-open-system-preferences-sharing", @"1. In the VM, open System Preferences → Sharing and turn on Windows Sharing for your account."):
         VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and", @"1. In the VM, open System Preferences → Sharing and turn on File Sharing. In Options, enable SMB for your account.");
     NSMutableArray *views=[NSMutableArray arrayWithArray:@[VIMText(files?VIMLocalized(@"settings.open-the-virtual-mac-s-files-on-this-mac", @"Open the VM’s files on this Mac"):VIMLocalized(@"settings.connect-to-the-virtual-mac-with-ssh", @"Connect to the VM with SSH"),YES),
-        VIMText(files?enableSharing:VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and-2", @"1. In the VM, open System Preferences → Sharing and turn on Remote Login."),NO)]];
+        VIMText(files?enableSharing:self.machine.windowsGuest?VIMLocalized(@"settings.ssh-windows-server", @"1. In Windows, install the optional feature “OpenSSH Server” and start its service."):VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and-2", @"1. In the VM, open System Preferences → Sharing and turn on Remote Login."),NO)]];
     if(files) {
         [views addObject:[self guestSettingsButton:VIMLocalized(@"settings.open-sharing-in-virtual-mac", @"Open Sharing in VM…") pane:@"sharing"]];
     }
@@ -960,7 +960,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         NSButton *automatic=[self button:VIMLocalized(@"settings.set-up-remote-login", @"Set Up Remote Login…") action:@selector(enableGuestRemoteLogin:)];
         automatic.enabled=[VIMSession isRunningMachine:self.machine];
         automatic.toolTip=VIMLocalized(@"settings.uses-the-built-in-guest-tools-start-the-virtual-mac", @"Uses the built-in guest tools. Start the VM first.");
-        [views addObject:automatic];
+        if(!self.machine.windowsGuest)[views addObject:automatic]; // macOS guest tools only
         NSTextField *username=[self field:@"GuestUsername" value:self.guestUsername];username.placeholderString=VIMLocalized(@"settings.guest-account-short-name", @"Guest account short name");
         username.accessibilityLabel=VIMLocalized(@"settings.guest-account-short-name", @"Guest account short name");[views addObject:username];
     }
@@ -1356,6 +1356,8 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     BOOL hasRestore=[@[@"System",@"Display",@"Network",@"Sound"] containsObject:self.page];
     self.fields=[NSMutableDictionary dictionary];self.descriptionEditor=nil;
     VIMConfigurationDocument *content=[VIMConfigurationDocument new];content.drawsWindowBackground=YES;self.window.contentView=content;
+    // Every page keeps the window at one size; AppKit otherwise shrinks it to the page.
+    [NSLayoutConstraint activateConstraints:@[[content.widthAnchor constraintEqualToConstant:VIMSettingsWidth],[content.heightAnchor constraintEqualToConstant:VIMSettingsHeight]]];
     self.feedback=VIMText(error.localizedDescription?:@"",NO);self.feedback.textColor=NSColor.systemRedColor;
     self.feedback.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:self.feedback];
     NSScrollView *sidebar=[VIMFixedSidebarScroll new];sidebar.translatesAutoresizingMaskIntoConstraints=NO;
@@ -1709,7 +1711,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     if(!controller){completion(NO);return;}
     __block NSUInteger cycle=0;__block void (^step)(void);
     step=^{
-        if(cycle==21){step=nil;completion(YES);return;}
+        if(cycle==21){void (^done)(BOOL)=completion;step=nil;done(YES);return;}
         NSArray *pages=VIMSettingsPages(machine);NSString *page=pages[cycle%pages.count];
         NSTableView *outgoing=controller.sidebar;
         [controller showPage:page];[outgoing layoutSubtreeIfNeeded];
@@ -1720,7 +1722,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
            controller.sidebar.numberOfRows!=(NSInteger)pages.count||
            controller.sidebar.selectedRow!=(NSInteger)[pages indexOfObject:page]||
            fabs(NSWidth(controller.window.contentView.bounds)-VIMSettingsWidth)>.5||
-           !VIMConfigurationFormLayoutIsValid(controller.window.contentView)){step=nil;completion(NO);return;}
+           !VIMConfigurationFormLayoutIsValid(controller.window.contentView)){void (^done)(BOOL)=completion;step=nil;done(NO);return;}
         cycle++;dispatch_after(dispatch_time(DISPATCH_TIME_NOW,20*NSEC_PER_MSEC),dispatch_get_main_queue(),step);
     };
     step();
@@ -1742,7 +1744,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     for(NSString *page in VIMSettingsPages(machine))for(NSString *look in @[@"Light",@"Dark"])[views addObject:@[page,look]];
     __block NSUInteger index=0;__block void (^step)(void);
     step=^{
-        if(index==views.count){step=nil;completion(nil);return;}
+        if(index==views.count){void (^done)(NSError *)=completion;step=nil;done(nil);return;} // Clearing step frees this block and what it captured.
         NSString *page=views[index][0],*look=views[index][1];index++;
         NSApp.appearance=[NSAppearance appearanceNamed:[look isEqual:@"Dark"]?NSAppearanceNameDarkAqua:NSAppearanceNameAqua];
         [self showForMachine:machine page:page window:nil];

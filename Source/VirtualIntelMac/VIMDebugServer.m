@@ -129,6 +129,20 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
         if (!sockPath || strlen(sockPath) >= sizeof(addr.sun_path)) {
             return;
         }
+
+        addr.sun_family = AF_UNIX;
+        strlcpy(addr.sun_path, sockPath, sizeof(addr.sun_path));
+        // Another Fensterwerk may be running. Removing its socket would cut
+        // Claude off from its VMs, so wait until it has quit.
+        int probe = socket(AF_UNIX, SOCK_STREAM, 0);
+        if (probe < 0) return;
+        BOOL taken = connect(probe, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+        close(probe);
+        if (taken) {
+            __weak typeof(self) waiting = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), self->_queue, ^{ [waiting start]; });
+            return;
+        }
         unlink(sockPath);
 
         int fd = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -139,8 +153,6 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
         int one = 1;
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 
-        addr.sun_family = AF_UNIX;
-        strlcpy(addr.sun_path, sockPath, sizeof(addr.sun_path));
         if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
             chmod(sockPath, 0600) != 0 ||
             listen(fd, 16) != 0) {

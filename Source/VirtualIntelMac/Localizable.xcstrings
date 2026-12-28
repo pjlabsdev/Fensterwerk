@@ -19682,19 +19682,19 @@
       }
     },
     "sort.release": {
-      "comment": "Library arrangement: chronological macOS release",
+      "comment": "VIMLocalization.h",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS-Version"
+            "value": "Betriebssystem"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS Release"
+            "value": "Operating System"
           }
         }
       }
@@ -34534,6 +34534,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Windows Programs Only"
+          }
+        }
+      }
+    },
+    "settings.ssh-windows-server": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. In Windows das optionale Feature „OpenSSH-Server“ installieren und den Dienst starten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. In Windows, install the optional feature “OpenSSH Server” and start its service."
           }
         }
       }
