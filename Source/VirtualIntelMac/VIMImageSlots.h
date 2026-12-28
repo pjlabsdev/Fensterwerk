@@ -9,7 +9,7 @@
 // keep older guests on the proven EHCI path.
 static const NSUInteger VIMImageSlotCount=4;
 static inline BOOL VIMImageUsesUSB3(NSString *guest) {
-    return [@[@"elcapitan",@"sierra",@"highsierra"] containsObject:guest]||VIMIsModernGuest(guest);
+    return VIMIsARMGuest(guest)||[@[@"elcapitan",@"sierra",@"highsierra"] containsObject:guest]||VIMIsModernGuest(guest);
 }
 static inline NSString *VIMImageUSBBus(NSString *guest) {
     return VIMImageUsesUSB3(guest)?@"xhci.0":@"usb.0";

@@ -11,8 +11,9 @@
 /// 3. Sets BypassNRO and AllowUpgradesWithUnsupportedTPMOrCPU in specialize.
 /// 4. Hides forced Microsoft online account screens in OOBE (21H2–25H2) so users
 ///    can create a local ("offline") account interactively without pre-creating one.
-NS_INLINE NSString *VIMWin11AutounattendXMLString(void) {
-    return
+/// `architecture` ist die Angabe für Windows Setup: "amd64" oder "arm64".
+NS_INLINE NSString *VIMWin11AutounattendXMLForArchitecture(NSString *architecture) {
+    NSString *xml=
         @"<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
          "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\">\r\n"
          "  <settings pass=\"windowsPE\">\r\n"
@@ -65,7 +66,9 @@ NS_INLINE NSString *VIMWin11AutounattendXMLString(void) {
          "    </component>\r\n"
          "  </settings>\r\n"
          "</unattend>\r\n";
+    return [xml stringByReplacingOccurrencesOfString:@"\"amd64\"" withString:[NSString stringWithFormat:@"\"%@\"",architecture]];
 }
+NS_INLINE NSString *VIMWin11AutounattendXMLString(void) { return VIMWin11AutounattendXMLForArchitecture(@"amd64"); }
 
 /// Returns YES if the ISO image at `path` contains an El Torito Boot Record
 /// Volume Descriptor (identifying a bootable OS installer ISO rather than a
@@ -96,7 +99,7 @@ NS_INLINE BOOL VIMISOContainsElToritoBootRecord(NSString *path) {
 /// Decides whether to automatically stage and attach the helper Win11
 /// Autounattend.xml CD-ROM alongside `opticalPath`.
 NS_INLINE BOOL VIMShouldAttachWin11UnattendISO(NSString *guest,NSDictionary *config,NSString *opticalPath,NSDictionary<NSString *,NSString *> *environment) {
-    if(![guest isEqual:@"win11"])return NO;
+    if(![guest isEqual:@"win11"]&&![guest isEqual:@"win11arm"])return NO;
     if(!opticalPath.length)return NO;
     if([environment[@"VIM_WIN11_UNATTEND"] isEqual:@"0"])return NO;
     if(config[@"Win11AutoUnattend"]&&![config[@"Win11AutoUnattend"] boolValue])return NO;
@@ -280,8 +283,8 @@ NS_INLINE NSData *VIMBuildSingleFileUnattendISOData(NSData *xmlData) {
 }
 
 /// Writes the Win11 Autounattend.xml helper ISO atomically to `path`.
-NS_INLINE BOOL VIMWriteWin11UnattendISO(NSString *path,NSError **error) {
-    NSData *xmlData=[VIMWin11AutounattendXMLString() dataUsingEncoding:NSUTF8StringEncoding];
+NS_INLINE BOOL VIMWriteWin11UnattendISO(NSString *path,NSString *guest,NSError **error) {
+    NSData *xmlData=[VIMWin11AutounattendXMLForArchitecture([guest isEqual:@"win11arm"]?@"arm64":@"amd64") dataUsingEncoding:NSUTF8StringEncoding];
     NSData *isoData=VIMBuildSingleFileUnattendISOData(xmlData);
     return [isoData writeToFile:path options:NSDataWritingAtomic error:error];
 }

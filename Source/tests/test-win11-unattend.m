@@ -49,6 +49,10 @@ int main(void) {
         check(![xml containsString:@"<LocalAccounts>"],
               "Autounattend.xml does not hardcode pre-created local user accounts");
 
+        NSString *arm = VIMWin11AutounattendXMLForArchitecture(@"arm64");
+        check([arm containsString:@"processorArchitecture=\"arm64\""] && ![arm containsString:@"amd64"],
+              "Windows 11 ARM answer file targets arm64 only");
+
         // 3. Single-file ISO 9660 Level 2 + Joliet builder & El Torito gate
         NSString *tmpDir = [NSTemporaryDirectory() stringByAppendingPathComponent:
                             [NSString stringWithFormat:@"vim-win11-unattend-%d", getpid()]];
@@ -60,7 +64,7 @@ int main(void) {
               "created temp directory");
 
         NSString *unattendISO = [tmpDir stringByAppendingPathComponent:@"win11-unattend.iso"];
-        check(VIMWriteWin11UnattendISO(unattendISO, &err), "wrote win11-unattend.iso");
+        check(VIMWriteWin11UnattendISO(unattendISO, @"win11", &err), "wrote win11-unattend.iso");
         NSData *isoData = [NSData dataWithContentsOfFile:unattendISO];
         check(isoData.length == 32u * 2048u, "helper ISO is 64 KiB (32 sectors)");
         check(!VIMISOContainsElToritoBootRecord(unattendISO),
@@ -98,6 +102,8 @@ int main(void) {
               "VIM_WIN11_UNATTEND=0 disables helper ISO");
         check(!VIMShouldAttachWin11UnattendISO(@"win11", @{}, unattendISO, @{}),
               "win11 + non-bootable ISO does not attach helper ISO");
+        check(VIMShouldAttachWin11UnattendISO(@"win11arm", @{}, bootISO, @{}),
+              "attaches for win11arm too");
         check(!VIMShouldAttachWin11UnattendISO(@"win10", @{}, bootISO, @{}),
               "win10 does not attach win11 helper ISO");
         check(!VIMShouldAttachWin11UnattendISO(@"win8", @{}, bootISO, @{}),

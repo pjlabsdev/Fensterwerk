@@ -18,6 +18,7 @@
 #import "VIMQMPConnection.h"
 #import "VIMGuestAgent.h"
 #import "VIMCPUBackend.h"
+#import "VIMARMGuest.h"
 #import "VIMGuestProductImage.h"
 #import "VIMGuestPreparation.h"
 #import "VIMDiagnosticSession.h"
@@ -244,6 +245,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 @property VIMPerformanceMonitorController *performanceMonitor;
 @property(copy) NSString *launchedPriorityExecutables;
 @property NSTask *task;
+@property NSTask *tpmTask;
 @property VIMFWExchange *fwExchange;
 @property VIMFWProgramMode *fwPrograms;
 @property(copy) NSString *waitingProgram;
@@ -1437,6 +1439,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     session.repairRequested=YES;session.explicitRepair=YES;[session refreshGuestStatus];return YES;
 }
 - (BOOL)launch:(NSError **)error {
+    BOOL armGuest=VIMIsARMGuest(self.machine.guest);
     BOOL windowsGuest=self.machine.windowsGuest;
     NSString *installer=self.machine.configuration[@"InstallerMedia"];
     if(!windowsGuest&&installer.length) {
@@ -1499,6 +1502,12 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                                     &developmentQEMU,&developmentError)) {
         if(error)*error=VIMSessionError(developmentError);
         [self cleanUp];return NO;
+    }
+    if(armGuest) {
+        // Eigener Motor für ARM-Gäste, getrennt von den x86-Bibliotheken der App.
+        NSString *arm=[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Runtime/arm"];
+        qemu=[arm stringByAppendingPathComponent:@"bin/qemu-system-aarch64"];
+        bios=[arm stringByAppendingPathComponent:@"share"];
     }
     if(developmentQEMU)qemu=developmentQEMU;
     // Mojave's optional GL command transport never replaces PVG's display
@@ -2003,7 +2012,83 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     NSString *win11UnattendLog=nil;
     NSString *xpUnattendLog=nil;
     NSString *prioPagesLog=nil;
-    if(windowsGuest) {
+    if(armGuest) {
+        NSFileManager *fm=NSFileManager.defaultManager;
+        NSString *code=[bios stringByAppendingPathComponent:@"edk2-aarch64-code.fd"];
+        NSURL *vars=[self.machine.URL URLByAppendingPathComponent:@"State/ARMVars.fd"];
+        if(![fm fileExistsAtPath:code]) {
+            if(error)*error=VIMSessionError([VIMLocalized(@"session.missing-runtime-resource", @"Missing runtime resource: ") stringByAppendingString:code]);
+            [self cleanUp];return NO;
+        }
+        if(![fm fileExistsAtPath:vars.path]&&![fm copyItemAtPath:[bios stringByAppendingPathComponent:@"edk2-aarch64-vars.fd"] toPath:vars.path error:error]) {
+            [self cleanUp];return NO;
+        }
+        NSString *optical=config[@"OpticalMedia"];
+        NSError *opticalFailure=nil;
+        NSString *opticalFormat=optical.length?VIMOpticalImageFormat(optical,&opticalFailure):nil;
+        if(optical.length&&!opticalFormat) {
+            if([opticalFailure.domain isEqual:NSPOSIXErrorDomain]&&(opticalFailure.code==ENOENT||opticalFailure.code==ENOTDIR)) {
+                unavailableImages[@0]=optical;optical=nil;
+            } else {
+                if(error)*error=VIMFriendlyDiscImageError(optical,opticalFailure);
+                [self cleanUp];return NO;
+            }
+        }
+        NSString *qga=[self.runtimeDirectory stringByAppendingPathComponent:@"guest-agent"];
+        self.debugQGAPath=qga;
+        NSString *unattend=@"";
+        if(VIMShouldAttachWin11UnattendISO(self.machine.guest,config,optical,NSProcessInfo.processInfo.environment)) {
+            NSString *iso=[self.runtimeDirectory stringByAppendingPathComponent:@"win11-unattend.iso"];
+            NSError *unattendError=nil;
+            if(VIMWriteWin11UnattendISO(iso,self.machine.guest,&unattendError)) {
+                unattend=iso;
+                win11UnattendLog=@"Win11 AutoUnattend: attached Autounattend.xml helper ISO (arm64)";
+            } else {
+                win11UnattendLog=[NSString stringWithFormat:@"Win11 AutoUnattend: failed to stage helper ISO (%@)",unattendError.localizedDescription?:@"unknown error"];
+            }
+        }
+        // Windows 11 erwartet einen Sicherheitschip. swtpm liegt beim ARM-Motor und behält seinen Zustand in der VM.
+        NSString *tpm=@"";
+        NSString *swtpm=[qemu.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"swtpm"];
+        if([self.machine.guest isEqual:@"win11arm"]&&[fm isExecutableFileAtPath:swtpm]) {
+            NSString *state=[self.machine.URL.path stringByAppendingPathComponent:@"State/tpm"];
+            tpm=[self.runtimeDirectory stringByAppendingPathComponent:@"tpm.sock"];
+            if(![fm createDirectoryAtPath:state withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:error]) {
+                [self cleanUp];return NO;
+            }
+            [fm removeItemAtPath:tpm error:NULL];
+            self.tpmTask=[NSTask new];self.tpmTask.executableURL=[NSURL fileURLWithPath:swtpm];
+            self.tpmTask.arguments=@[@"socket",@"--tpm2",@"--terminate",
+                @"--tpmstate",[@"dir=" stringByAppendingString:VIMOptionPath(state)],
+                @"--ctrl",[@"type=unixio,path=" stringByAppendingString:VIMOptionPath(tpm)]];
+            if(![self.tpmTask launchAndReturnError:error]) {[self cleanUp];return NO;}
+            for(int i=0;i<200&&self.tpmTask.running&&![fm fileExistsAtPath:tpm];i++)usleep(10000);
+            if(![fm fileExistsAtPath:tpm]) {
+                if(error)*error=VIMSessionError([VIMLocalized(@"session.missing-runtime-resource", @"Missing runtime resource: ") stringByAppendingString:swtpm]);
+                [self cleanUp];return NO;
+            }
+        }
+        // Ohne eigene Angabe bleibt die Kennung der ARM-Maschine, wie QEMU sie vorgibt.
+        NSString *smbios=@"";
+        for(NSString *key in @[@"SystemManufacturer",@"SystemProduct",@"SystemSerial",@"SystemUUID"])
+            if(VIMFWIdentityValue(config,key))smbios=VIMFWSystemIdentity(config);
+        baseArguments=[VIMARMGuestArguments(self.machine.guest,config,@{
+            @"Name":self.machine.name,@"Firmware":code,@"Variables":vars.path,
+            @"Disk":[config[@"DiskExternal"] isEqual:@YES]?config[@"Disk"]:[self.machine.URL.path stringByAppendingPathComponent:config[@"Disk"]],
+            @"DiskSerial":VIMFWDiskSerial(config),@"Optical":optical?:@"",@"ROMs":bios,
+            @"CPUCount":[NSString stringWithFormat:@"%lu",(unsigned long)effectiveCPU],@"MemoryMiB":memory,
+            @"MAC":mac,@"Network":network,@"QMP":qmp,@"DebugQMP":debugQMP,@"Agent":qga,
+            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm,@"Unattend":unattend,@"SMBIOS":smbios}) mutableCopy];
+        // Ordnerfreigabe und Zwischenablage laufen über dieselben Anschlüsse wie beim x86-Windows.
+        if([self.machine.guest isEqual:@"win11arm"]&&[VIMFWExchange wantedForConfiguration:config]) {
+            self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];
+            [baseArguments addObjectsFromArray:self.fwExchange.arguments];
+        }
+        self.insertedMediaPath=optical?:@"";self.insertedMediaFormat=opticalFormat;
+        self.additionalMedia=[NSMutableDictionary new];
+        self.imageDevices=[NSMutableSet new];
+        self.task.arguments=baseArguments;
+    } else if(windowsGuest) {
         BOOL isWinXP=VIMIsXPWindowsGuest(self.machine.guest);
         BOOL isWin2022=[self.machine.guest isEqual:@"win2022"];
         BOOL isWin7=[self.machine.guest isEqual:@"win7"];
@@ -2203,7 +2288,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         if(VIMShouldAttachWin11UnattendISO(self.machine.guest,config,optical,NSProcessInfo.processInfo.environment)) {
             NSString *unattendISO=[self.runtimeDirectory stringByAppendingPathComponent:@"win11-unattend.iso"];
             NSError *unattendError=nil;
-            if(VIMWriteWin11UnattendISO(unattendISO,&unattendError)) {
+            if(VIMWriteWin11UnattendISO(unattendISO,self.machine.guest,&unattendError)) {
                 [baseArguments addObjectsFromArray:@[
                     @"-drive",[NSString stringWithFormat:@"id=win11-unattend,if=none,media=cdrom,format=raw,readonly=on,file=%@",VIMOptionPath(unattendISO)],
                     @"-device",@"ide-cd,id=win11-unattend-device,bus=ide.2,drive=win11-unattend"]];
@@ -2628,7 +2713,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 resolvedAero=cand;break;
             }
         }
-        if(resolvedAero) {
+        if(resolvedAero&&!armGuest) {
             NSString *libDir=[resolvedAero stringByAppendingPathComponent:@"lib"];
             NSString *icdPath=[resolvedAero stringByAppendingPathComponent:@"share/vulkan/icd.d/MoltenVK_icd.json"];
             NSString *existingDyld=environment[@"DYLD_LIBRARY_PATH"];
@@ -6889,6 +6974,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     self.displayView.relativeMouseMode=!self.displayView.relativeMouseMode;
 }
 - (NSError *)cleanUp {
+    if(self.tpmTask.running)[self.tpmTask terminate];self.tpmTask=nil;
     [self.fwExchange stop];self.fwExchange=nil;
     [self.fwPrograms stop];self.fwPrograms=nil;
     self.previewSetupNotice=NO;

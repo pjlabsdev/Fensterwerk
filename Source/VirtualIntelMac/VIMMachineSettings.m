@@ -131,6 +131,8 @@ static void VIMSetOpticalImageTitle(NSPopUpButton *popup,NSImage *image,NSString
 static NSArray<NSString *> *VIMSettingsPages(VIMMachine *machine) {
     NSMutableArray *pages=[@[@"General",@"System",@"Display",@"Storage",@"Network",@"Sound",@"Input",@"Sharing",@"Claude",@"Transfer"] mutableCopy];
     if(!machine.windowsGuest)[pages removeObject:@"Claude"];
+    // Für Linux ARM gibt es noch keine Freigabe.
+    if([machine.guest isEqual:@"linuxarm"])[pages removeObject:@"Sharing"];
     return pages;
 }
 // Menus, launch arguments and diagnostics name a device; find the page it is on.
@@ -529,14 +531,17 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     backend.enabled=YES;
     backend.toolTip=!appleSilicon?nil:VIMLocalized(@"vimmachinesettings.uses-emulation-for-unsupported-code-changes-apply-after-restart", @"Uses emulation for unsupported code. Changes apply after restart.");
     [backend.widthAnchor constraintEqualToConstant:MAX(170,backend.intrinsicContentSize.width)].active=YES;
-    NSGridView *grid=[NSGridView gridViewWithViews:@[
-        @[[NSTextField labelWithString:VIMLocalized(@"settings.processors", @"Processors:")],cpu],@[[NSTextField labelWithString:VIMLocalized(@"settings.memory", @"Memory:")],memoryColumn],
-        @[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.cpu-backend", @"CPU Backend:")],backend],
-        @[NSGridCell.emptyContentView,VIMNextStartHint()]]];
+    // ARM-Gäste laufen immer über Apples Hypervisor, da gibt es nichts zu wählen.
+    BOOL arm=VIMIsARMGuest(self.machine.guest);
+    NSMutableArray *hardware=[NSMutableArray arrayWithArray:@[
+        @[[NSTextField labelWithString:VIMLocalized(@"settings.processors", @"Processors:")],cpu],@[[NSTextField labelWithString:VIMLocalized(@"settings.memory", @"Memory:")],memoryColumn]]];
+    if(!arm)[hardware addObject:@[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.cpu-backend", @"CPU Backend:")],backend]];
+    [hardware addObject:@[NSGridCell.emptyContentView,VIMNextStartHint()]];
+    NSGridView *grid=[NSGridView gridViewWithViews:hardware];
     grid.columnSpacing=12;grid.rowSpacing=12;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;[grid rowAtIndex:1].yPlacement=NSGridCellPlacementTop;
     NSMutableArray *views=[NSMutableArray arrayWithObject:grid];
     NSTextField *credit=nil;
-    if(appleSilicon&&!VIMCPUUsesEmulation(c,appleSilicon)) {
+    if(appleSilicon&&!arm&&!VIMCPUUsesEmulation(c,appleSilicon)) {
         NSString *copy=VIMLocalized(@"vimmachinesettings.hybrid-hypervisor-is-invented-by-sam-henri-gold-the", @"Hybrid Hypervisor is developed by Sam Henri Gold.");
         credit=VIMText(copy,NO);credit.selectable=YES;credit.allowsEditingTextAttributes=YES;
         NSMutableAttributedString *text=[[NSMutableAttributedString alloc] initWithString:copy
@@ -567,12 +572,23 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
 }
 - (NSView *)systemPage {
     NSMutableArray *sections=[NSMutableArray arrayWithObject:[self processorSection]];
-    if(self.machine.windowsGuest)[sections addObject:[self firmwareForm]];
+    if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest))[sections addObject:[self firmwareForm]];
     if(VIMGuestSupportsBatteryPassthrough(self.machine.guest))[sections addObject:VIMSection(VIMLocalizedLabel(@"Battery"),@[[self batterySection]])];
     return VIMPage(sections);
 }
 - (NSView *)displayPage {
     NSDictionary *c=self.renderValues?:self.machine.editableConfiguration;
+    if(VIMIsARMGuest(self.machine.guest)) {
+        NSPopUpButton *scaling=[NSPopUpButton new];
+        [scaling addItemsWithTitles:@[VIMLocalized(@"settings.nearest-neighbor", @"Nearest Neighbor"),VIMLocalized(@"ui.linear", @"Linear")]];
+        [scaling selectItemAtIndex:[VIMDisplayScalingFilter(c) isEqual:@"nearest"]?0:1];
+        scaling.target=self;scaling.action=@selector(scalingFilterChanged:);
+        NSMutableArray *views=[NSMutableArray arrayWithObject:scaling];
+        // Windows ARM läuft noch ohne Grafiktreiber, die Auflösung folgt dem Fenster nur unter Linux.
+        if([self.machine.guest isEqual:@"linuxarm"])
+            [views addObject:[self toggle:@"DynamicResolutionEnabled" title:VIMLocalized(@"settings.auto-fit-linux", @"Automatically resize the desktop to match the window")]];
+        return VIMColumn(views);
+    }
     if(self.machine.windowsGuest) {
         NSPopUpButton *filter=[NSPopUpButton new];
         [filter addItemsWithTitles:@[VIMLocalized(@"settings.nearest-neighbor", @"Nearest Neighbor"),VIMLocalized(@"ui.linear", @"Linear")]];
@@ -755,7 +771,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [source.widthAnchor constraintEqualToConstant:VIMSettingsControl].active=YES;
         [rows addObject:@[[NSTextField labelWithString:VIMLocalized(@"settings.source", @"Source:")],source]];
     } else if(images.count<VIMImageSlotCount)[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"settings.connect-image", @"Connect Image…") action:@selector(chooseDisc:)]]];
-    if(self.machine.windowsGuest)[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"session.install-vmware-tools", @"Install VMware Tools") action:@selector(installVMwareTools:)]]];
+    if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest))[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"session.install-vmware-tools", @"Install VMware Tools") action:@selector(installVMwareTools:)]]];
     NSGridView *grid=[NSGridView gridViewWithViews:rows];grid.columnSpacing=12;grid.rowSpacing=12;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;
     return VIMColumn(@[grid,VIMText(VIMLocalized(@"vimmachinesettings.connect-iso-cdr-toast-or-unencrypted-dmg-images", @"Connect ISO, CDR, Toast or unencrypted DMG images."),NO)]);
 }
@@ -791,7 +807,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [rows addObject:@[[NSTextField labelWithString:VIMLocalized(@"settings.controller", @"Controller:")],bus]];
         [rows addObject:@[NSGridCell.emptyContentView,VIMHint(VIMLocalized(@"settings.xp-bus-note", @"IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition)."))]];
         [rows addObject:@[NSGridCell.emptyContentView,[self stoppedHint]]];
-    } else if(self.machine.windowsGuest) {
+    } else if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest)) {
         NSPopUpButton *bus=[self choice:@"DiskBus" options:@[@[@"ahci",VIMLocalized(@"fw.pane.ahci", @"SATA (AHCI), default")],@[@"nvme",@"NVMe"],@[@"virtio",@"VirtIO"]] value:VIMFWSummary(self.renderValues?:self.machine.editableConfiguration)[@"DiskBus"]];
         bus.enabled=!running;
         [rows addObject:@[VIMCaption(VIMLocalized(@"settings.controller", @"Controller:")),bus]];
@@ -1108,10 +1124,12 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSString *problem=[VIMFWExchange wantedForConfiguration:c]?[VIMFWExchange problemForConfiguration:c]:nil;
     NSTextField *hint=VIMText(problem?:VIMLocalized(@"fw.pane.exchange-hint", @"Needs the SPICE WebDAV service in Windows (UTM guest tools). Claude can set up the rest: “Set up sharing in Windows.”"),NO);
     if(problem)hint.textColor=NSColor.systemRedColor;
-    return VIMSection(VIMLocalized(@"settings.exchange-without-tools", @"Without VMware Tools"),@[hint,drive,folder,text,[self stoppedHint]]);
+    return VIMSection(VIMIsARMGuest(self.machine.guest)?VIMLocalizedLabel(@"Sharing"):VIMLocalized(@"settings.exchange-without-tools", @"Without VMware Tools"),@[hint,drive,folder,text,[self stoppedHint]]);
 }
 - (NSView *)sharingPage {
     BOOL windows=self.machine.windowsGuest;NSMutableArray *sections=[NSMutableArray array];
+    // VMware Tools gibt es für ARM nicht: dort bleibt nur der Austausch ohne sie.
+    if(windows&&VIMIsARMGuest(self.machine.guest))return VIMColumn(@[[self exchangeSection]]);
     if(windows)[sections addObject:[self windowsSharedFoldersPane]];
     else for(NSNumber *host in @[@YES,@NO])[sections addObject:[self sharingContentForHost:host.boolValue files:YES]];
     [sections addObject:VIMSection(VIMLocalizedLabel(@"Clipboard"),@[[self toggle:windows?@"ClipboardSyncEnabled":@"ClipboardEnabled" title:VIMLocalized(@"settings.share-copied-text-with-this-mac", @"Share copied text with this Mac")]])];
@@ -1159,7 +1177,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [commands addObject:undo];
     }
     [sections addObject:VIMSection(VIMLocalized(@"fw.backup.section", @"Settings only"),@[
-        VIMText(VIMLocalized(@"fw.backup.section-hint", @"A small file with the settings, without the Windows disk."),NO),
+        VIMText(VIMLocalized(@"fw.backup.section-hint", @"A small file with the settings, without the virtual disk."),NO),
         [NSStackView stackViewWithViews:commands]])];
     if(self.machine.windowsGuest) {
         NSMutableArray *rows=[NSMutableArray array];

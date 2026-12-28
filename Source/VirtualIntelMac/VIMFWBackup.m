@@ -268,7 +268,7 @@ static VIMFWBackupImport *current;
     scope.target = follow; scope.action = @selector(changed:);
     NSButton *identity = [NSButton checkboxWithTitle:VIMLocalized(@"fw.backup.with-identity", @"Include hardware identifiers (manufacturer, model, serial numbers, UUID, MAC address)") target:nil action:nil];
     NSGridView *grid = [NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"fw.backup.contents", @"Contents:")], scope], @[NSGridCell.emptyContentView, identity],
-        @[NSGridCell.emptyContentView, Text(VIMLocalized(@"fw.backup.save-hint", @"The file holds settings only. The Windows disk, passwords and Claude’s permissions are not included."), 460, YES)]]];
+        @[NSGridCell.emptyContentView, Text(VIMLocalized(@"fw.backup.save-hint", @"The file holds settings only. The virtual disk, passwords and Claude’s permissions are not included."), 460, YES)]]];
     grid.columnSpacing = 12; grid.rowSpacing = 8; grid.rowAlignment = NSGridRowAlignmentFirstBaseline; [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
     NSSize size = grid.fittingSize; NSView *accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width + 40, size.height + 24)];
     grid.translatesAutoresizingMaskIntoConstraints = NO; [accessory addSubview:grid];

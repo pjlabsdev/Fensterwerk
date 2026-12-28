@@ -433,6 +433,42 @@
         }
       }
     },
+    "arm.install.media": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine ARM64-Installations-ISO wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an ARM64 installation ISO."
+          }
+        }
+      }
+    },
+    "settings.auto-fit-linux": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desktop automatisch an die Fenstergröße anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically resize the desktop to match the window"
+          }
+        }
+      }
+    },
     "windows.install.intro": {
       "comment": "VIMNewMachineWindow.m",
       "extractionState": "manual",
@@ -32691,13 +32727,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Datei enthält nur Einstellungen. Windows-Platte, Passwörter und die Rechte für Claude sind nicht enthalten."
+            "value": "Die Datei enthält nur Einstellungen. Die virtuelle Festplatte, Passwörter und die Rechte für Claude sind nicht enthalten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file holds settings only. The Windows disk, passwords and Claude’s permissions are not included."
+            "value": "The file holds settings only. The virtual disk, passwords and Claude’s permissions are not included."
           }
         }
       }
@@ -33501,13 +33537,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine kleine Datei mit den Einstellungen, ohne die Windows-Platte."
+            "value": "Eine kleine Datei mit den Einstellungen, ohne die Festplatte der VM."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A small file with the settings, without the Windows disk."
+            "value": "A small file with the settings, without the virtual disk."
           }
         }
       }
@@ -35542,6 +35578,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "The VM’s disk is outside its package. Only a VM with its own disk can be backed up as a .fewx file."
+          }
+        }
+      }
+    },
+    "creation.configure-named": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ konfigurieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure %@"
+          }
+        }
+      }
+    },
+    "creation.choose-image": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbild wählen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Image…"
           }
         }
       }

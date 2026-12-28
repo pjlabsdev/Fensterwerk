@@ -302,7 +302,7 @@ static NSArray<NSColor *> *VIMWindowsPaletteForGuest(NSString *guest) {
     if([guest isEqual:@"win10"])
         return @[[NSColor colorWithSRGBRed:0.00 green:0.47 blue:0.84 alpha:1],
                  [NSColor colorWithSRGBRed:0.00 green:0.26 blue:0.56 alpha:1]];
-    if([guest isEqual:@"win11"])
+    if([guest isEqual:@"win11"]||[guest isEqual:@"win11arm"])
         return @[[NSColor colorWithSRGBRed:0.16 green:0.62 blue:0.98 alpha:1],
                  [NSColor colorWithSRGBRed:0.07 green:0.32 blue:0.78 alpha:1]];
     if([guest isEqual:@"win2022"])
@@ -359,10 +359,10 @@ static NSImage *VIMGuestWallpaperImageWithLabels(NSString *guest,NSString *custo
         NSImage *named=[NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
         if(named)return named;
     }
-    if(!VIMIsWindowsGuest(guest))return [NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
+    if(!VIMIsPCGuest(guest))return [NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
     NSArray<NSColor *> *colors=VIMWindowsPaletteForGuest(guest);
     NSString *title=customTitle.length?customTitle:(VIMSystemTitleForGuest(guest)?:@"Windows");
-    NSString *subtitle=customSubtitle.length?customSubtitle:(VIMIsUEFIWindowsGuest(guest)?@"VMware SVGA3D · VMware Tools":(VIMIsXPWindowsGuest(guest)?@"BIOS (SeaBIOS) · PIIX3 IDE · VMware Tools":@"Aero Glass · VMware Tools"));
+    NSString *subtitle=customSubtitle.length?customSubtitle:VIMIsARMGuest(guest)?@"ARM64 · UEFI":(VIMIsUEFIWindowsGuest(guest)?@"VMware SVGA3D · VMware Tools":(VIMIsXPWindowsGuest(guest)?@"BIOS (SeaBIOS) · PIIX3 IDE · VMware Tools":@"Aero Glass · VMware Tools"));
     return [NSImage imageWithSize:NSMakeSize(520,380) flipped:NO drawingHandler:^BOOL(NSRect rect){
         NSGradient *bg=[[NSGradient alloc] initWithStartingColor:colors[0] endingColor:colors[1]];
         [bg drawInRect:rect angle:-55];
@@ -724,7 +724,7 @@ static VIMNewMachineWindow *creationController;
 - (void)libraryCapacityMeasured:(NSNotification *)notification {
     NSArray<NSString *> *guests=CreationGuests();
     NSInteger idx=self.system.indexOfSelectedItem;
-    if(idx>=0&&(NSUInteger)idx<guests.count&&VIMIsWindowsGuest(guests[(NSUInteger)idx]))return;
+    if(idx>=0&&(NSUInteger)idx<guests.count&&VIMIsPCGuest(guests[(NSUInteger)idx]))return;
     if(!self.job&&!self.creating&&!self.diskCustomized&&[notification.object isEqual:VIMLibraryLocation.currentURL.path])
         self.diskField.integerValue=DefaultDiskGiB(VIMLibraryLocation.currentURL);
 }
@@ -810,7 +810,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     if(!controller.creating&&!controller.transfer&&!controller.assembly&&installer) {
         if(!controller.window.visible)[controller showChoices:nil];
         controller.hostCheckRequest=nil;
-        if(VIMIsWindowsImageURL(installer)&&(!guest.length||VIMIsWindowsGuest(guest))) {
+        if(VIMIsWindowsImageURL(installer)&&(!guest.length||VIMIsPCGuest(guest))) {
             inspectWindows=YES;
         } else {
             controller.installer=installer;controller.mediaLabel.stringValue=installer.path;
@@ -831,7 +831,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
     if((self=[super initWithWindow:window])) {
         NSArray<NSString *> *initialGuests=CreationGuests();
-        BOOL windowsDefault=initialGuests.count>0&&VIMIsWindowsGuest(initialGuests.firstObject);
+        BOOL windowsDefault=initialGuests.count>0&&VIMIsPCGuest(initialGuests.firstObject);
         window.title=windowsDefault?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM");window.titleVisibility=NSWindowTitleHidden;window.titlebarAppearsTransparent=YES;
         window.releasedWhenClosed=NO;window.delegate=self;
         window.autorecalculatesKeyViewLoop=YES;
@@ -844,21 +844,21 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         configPage.canAcceptWindowsImageDrop=^BOOL{
             typeof(self) s=weakConfigSelf;
             return s&&!s.creating&&!s.inspectingImage&&!s.transfer&&!s.assembly&&
-                   VIMIsWindowsGuest(CreationGuests()[s.system.indexOfSelectedItem]);
+                   VIMIsPCGuest(CreationGuests()[s.system.indexOfSelectedItem]);
         };
         configPage.onDropWindowsImage=^(NSURL *URL){[weakConfigSelf inspectWindowsImage:URL];};
         window.contentView=configPage;
         self.system=[NSPopUpButton new];for(NSUInteger index=0;index<initialGuests.count;index++)
-            [self.system addItemWithTitle:VIMIsWindowsGuest(initialGuests[index])?VIMSystemTitleForGuest(initialGuests[index]):[NSString stringWithFormat:@"%@ %@",VIMOperatingSystemName(initialGuests[index]),CreationNames()[index]]];
+            [self.system addItemWithTitle:VIMIsPCGuest(initialGuests[index])?VIMSystemTitleForGuest(initialGuests[index]):[NSString stringWithFormat:@"%@ %@",VIMOperatingSystemName(initialGuests[index]),CreationNames()[index]]];
         NSUInteger defaultIndex=[initialGuests indexOfObject:@"win7"];
         if(defaultIndex==NSNotFound)defaultIndex=[initialGuests indexOfObject:@"mavericks"];
         if(defaultIndex==NSNotFound)defaultIndex=0;
         if(initialGuests.count)[self.system selectItemAtIndex:defaultIndex];
         NSString *defaultGuest=initialGuests.count?initialGuests[defaultIndex]:@"win7";
-        self.nameField=[NSTextField textFieldWithString:VIMIsWindowsGuest(defaultGuest)?VIMSystemTitleForGuest(defaultGuest):VIMReleaseNameForGuest(defaultGuest)];
+        self.nameField=[NSTextField textFieldWithString:VIMIsPCGuest(defaultGuest)?VIMSystemTitleForGuest(defaultGuest):VIMReleaseNameForGuest(defaultGuest)];
         self.nameField.delegate=self;
         self.system.target=self;self.system.action=@selector(systemChanged:);
-        self.diskField=[NSTextField textFieldWithString:[@(VIMIsWindowsGuest(defaultGuest)?64:DefaultDiskGiB(VIMLibraryLocation.currentURL)) stringValue]];
+        self.diskField=[NSTextField textFieldWithString:[@(VIMIsPCGuest(defaultGuest)?64:DefaultDiskGiB(VIMLibraryLocation.currentURL)) stringValue]];
         self.diskField.delegate=self;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(libraryCapacityMeasured:)
             name:@"VIMLibraryCapacityMeasured" object:nil];
@@ -993,7 +993,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     if(memory){self.memoryField.integerValue=MAX(1,MIN(memory.integerValue/1024,(NSInteger)self.memorySlider.maxValue));self.memorySlider.doubleValue=self.memoryField.doubleValue;self.memoryCustomized=YES;}
 }
 - (BOOL)windowShouldClose:(NSWindow *)sender {
-    if(self.creating && VIMIsWindowsGuest(CreationGuests()[self.system.indexOfSelectedItem])) {
+    if(self.creating && VIMIsPCGuest(CreationGuests()[self.system.indexOfSelectedItem])) {
         [self presentCreationError:VIMLocalized(@"windows.install.wait", @"Wait for Windows preparation to finish before closing this window.")];
         return NO;
     }
@@ -1286,7 +1286,7 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     VIMAssistantPage *page=[VIMAssistantPage new];self.choices=page;self.window.contentView=page;
     self.status=self.configurationStatus;
     NSArray *guests=CreationGuests();BOOL experimental=ExperimentalModernGuests();
-    BOOL windowsMode=guests.count>0&&VIMIsWindowsGuest(guests.firstObject);
+    BOOL windowsMode=guests.count>0&&VIMIsPCGuest(guests.firstObject);
     self.window.title=windowsMode?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM");
     NSTextField *title=AssistantText(windowsMode?VIMLocalized(@"creation.create-windows", @"Create Windows VM"):VIMLocalized(@"creation.create-virtual-intel-mac", @"Create VM"),27,NSFontWeightSemibold);
     NSImageView *appIcon=[NSImageView imageViewWithImage:NSApp.applicationIconImage];[appIcon.widthAnchor constraintEqualToConstant:48].active=YES;[appIcon.heightAnchor constraintEqualToConstant:48].active=YES;
@@ -1561,8 +1561,9 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     self.downloadSecurityUpdates.state=NSControlStateValueOn;
     for(VIMSystemOption *option in self.systemOptions)option.state=option.tag==sender.tag?NSControlStateValueOn:NSControlStateValueOff;
     NSString *guest=CreationGuests()[self.system.indexOfSelectedItem];
-    if(VIMIsWindowsGuest(guest)) {
-        self.mediaLabel.stringValue=VIMLocalized(@"windows.install.media", @"Select a Windows ISO, WIM or ESD. Windows XP requires an ISO.");
+    if(VIMIsPCGuest(guest)) {
+        self.mediaLabel.stringValue=VIMIsARMGuest(guest)?VIMLocalized(@"arm.install.media", @"Select an ARM64 installation ISO."):
+            VIMLocalized(@"windows.install.media", @"Select a Windows ISO, WIM or ESD. Windows XP requires an ISO.");
     } else {
         self.mediaLabel.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.will-be-downloaded-from-and-prepared-automatically", @"%@ will be downloaded from %@ and prepared automatically."),
             VIMOperatingSystemName(guest),[@[@"tiger",@"leopard",@"snowleopard"] containsObject:guest]?VIMLocalized(@"creation.the-internet-archive", @"the Internet Archive"):@"Apple"];
@@ -1703,7 +1704,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     if(self.creating||self.inspectingImage)return;
     NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=NO;panel.canChooseFiles=YES;panel.allowsMultipleSelection=NO;
     panel.canCreateDirectories=NO;panel.resolvesAliases=YES;
-    panel.title=VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
+    panel.title=[CreationGuests()[self.system.indexOfSelectedItem] isEqual:@"linuxarm"]?VIMLocalized(@"creation.choose-image", @"Choose Image…"):VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
     panel.allowedContentTypes=WindowsInstallTypes(nil);
     panel.prompt=VIMLocalized(@"windows.install.use", @"Use Image");
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){
@@ -1713,6 +1714,13 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 }
 - (void)inspectWindowsImage:(NSURL *)media {
     if(!media||self.creating||self.transfer||self.assembly)return;
+    // ARM-Abbilder werden nicht zerlegt, die VM startet direkt von der ISO.
+    if(VIMIsARMGuest(CreationGuests()[self.system.indexOfSelectedItem])) {
+        self.installer=media;self.detectedImages=nil;self.activeWindowsProfile=nil;
+        if(self.window.contentView==self.choices)[self continueToConfiguration:nil];
+        else [self systemChanged:nil];
+        return;
+    }
     NSUInteger gen=++self.inspectGeneration;
     self.inspectingImage=YES;
     self.installer=media;
@@ -1891,7 +1899,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     NSString *title=self.activeWindowsProfile[@"title"]?:VIMSystemTitleForGuest(guest);
     self.configurationArtwork.wallpaper=VIMGuestWallpaperImageWithLabels(guest,title,subtitle);
     self.configurationArtwork.needsDisplay=YES;
-    self.systemTitle.stringValue=[NSString stringWithFormat:@"Configure %@",title];
+    self.systemTitle.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.configure-named", @"Configure %@"),title];
     [self updateXPMemoryNoteForGuest:guest];
 }
 - (void)windowsEditionChanged:(id)sender {
@@ -1919,7 +1927,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     BOOL resuming=[self.job[@"Guest"] isEqual:guest];
     self.createButton.title=resuming?VIMLocalized(@"creation.resume-setup", @"Resume Setup"):VIMLocalized(@"ui.create", @"Create");
     if(resuming)return;
-    BOOL isWindows=VIMIsWindowsGuest(guest);
+    BOOL isWindows=VIMIsPCGuest(guest);
     BOOL isXP=VIMIsXPWindowsGuest(guest);
 #if defined(__arm64__)
     BOOL appleSilicon=YES;
@@ -1957,7 +1965,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 }
 - (void)systemChanged:(id)sender {
     NSString *guest=CreationGuests()[self.system.indexOfSelectedItem];
-    BOOL isWindows=VIMIsWindowsGuest(guest);
+    BOOL isWindows=VIMIsPCGuest(guest);
     BOOL classic=[VIMAutomaticSetup supportsGuest:guest];
 #if defined(__arm64__)
     BOOL appleSilicon=YES;
@@ -1979,10 +1987,10 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         [self updateXPMemoryNoteForGuest:guest];
         [self setHardwareRowAtIndex:3 visible:self.detectedImages.count>0];
         [self setHardwareRowAtIndex:4 visible:self.installer!=nil];
-        self.advancedButton.title=self.installer?VIMLocalized(@"windows.install.change", @"Change Image…"):VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
+        self.advancedButton.title=self.installer?VIMLocalized(@"windows.install.change", @"Change Image…"):VIMIsWindowsGuest(guest)?VIMLocalized(@"windows.install.choose", @"Choose Windows Image…"):VIMLocalized(@"creation.choose-image", @"Choose Image…");
         self.advancedButton.action=@selector(chooseISOForConfiguration:);
         NSString *displayTitle=self.activeWindowsProfile[@"title"]?:VIMSystemTitleForGuest(guest);
-        self.systemTitle.stringValue=[NSString stringWithFormat:@"Configure %@",displayTitle];
+        self.systemTitle.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.configure-named", @"Configure %@"),displayTitle];
         if(self.installer&&self.activeWindowsProfile) {
             if([self.activeWindowsProfile[@"directSupported"] boolValue])
                 self.configurationIntro.stringValue=[NSString stringWithFormat:VIMLocalized(@"windows.install.auto-detected", @"Auto-adapted from %@ — adjust any setting below before creating."),self.installer.lastPathComponent];
@@ -2039,7 +2047,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 - (void)cpuFieldChanged:(id)sender {self.cpuSlider.doubleValue=self.cpuField.doubleValue;self.cpuCustomized=YES;}
 - (void)choose:(id)sender {
     NSString *selectedGuest=CreationGuests()[self.system.indexOfSelectedItem];
-    if(VIMIsWindowsGuest(selectedGuest)) {
+    if(VIMIsPCGuest(selectedGuest)) {
         [self chooseWindowsImage:sender];
         return;
     }
@@ -2409,7 +2417,10 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     update(index?@"apply":@"disk",0,0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
         NSError *error=nil;
-        VIMMachine *machine=[VIMMachine createWindowsGuest:guest name:name diskGiB:(NSUInteger)size
+        VIMMachine *machine=VIMIsARMGuest(guest)?
+            [VIMMachine createARMGuest:guest name:name diskGiB:(NSUInteger)size cores:cores memoryMiB:memoryMiB
+                installerISO:installerISO library:library qemuImage:image error:&error]:
+            [VIMMachine createWindowsGuest:guest name:name diskGiB:(NSUInteger)size
             cores:cores memoryMiB:memoryMiB diskBus:diskBus installerISO:installerISO firmwareMode:mode imageIndex:index library:library qemuImage:image
             progress:^(NSString *phase,uint64_t done,uint64_t total) {
                 dispatch_async(dispatch_get_main_queue(),^{update(phase,done,total);});
@@ -2437,9 +2448,13 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
 - (void)beginSetup:(id)sender {
     if(self.creating||self.transfer||self.assembly||self.inspectingImage)return;
     NSString *guest=CreationGuests()[self.system.indexOfSelectedItem];
-    if(VIMIsWindowsGuest(guest)) {
+    if(VIMIsPCGuest(guest)) {
         if(!self.installer) {
             [self chooseWindowsImage:nil];
+            return;
+        }
+        if(VIMIsARMGuest(guest)) {
+            [self createWindowsMachineWithGuest:guest installerISO:self.installer mode:@"uefi64" index:0];
             return;
         }
         if(self.activeWindowsProfile) {
