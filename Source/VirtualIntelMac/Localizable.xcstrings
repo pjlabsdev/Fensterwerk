@@ -26067,13 +26067,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die neue VM ist aus. Vor dem ersten Start lassen sich in ihren Einstellungen auf der Seite „Umzug und Sicherung“ die Hardwarekennungen des alten PCs laden."
+            "value": "Die neue VM ist aus. Vor dem ersten Start lassen sich in ihren Einstellungen auf der Seite „Sicherung“ die Hardwarekennungen des alten PCs laden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Transfer & Backup” page of its settings."
+            "value": "The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Backup” page of its settings."
           }
         }
       }
@@ -31971,13 +31971,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Umzug und Sicherung"
+            "value": "Sicherung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transfer & Backup"
+            "value": "Backup"
           }
         }
       }
@@ -33681,13 +33681,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur angekreuzte Einstellungen werden importiert. Die vorherigen Werte bleiben erhalten, „Import rückgängig“ auf der Seite „Umzug und Sicherung“ stellt sie wieder her."
+            "value": "Nur angekreuzte Einstellungen werden importiert. Die vorherigen Werte bleiben erhalten, „Import rückgängig“ auf der Seite „Sicherung“ stellt sie wieder her."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Transfer & Backup” page restores them."
+            "value": "Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Backup” page restores them."
           }
         }
       }

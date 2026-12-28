@@ -222,7 +222,7 @@ static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:
             importing = NO; [NSProcessInfo.processInfo endActivity:activity];
             if (a.window.sheetParent) [window endSheet:a.window returnCode:NSModalResponseStop];
             if (m) [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
-            if (m) [self tell:VIMLocalized(@"fw.disk.done", @"The disk has been imported") detail:VIMLocalized(@"fw.disk.done-detail", @"The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Transfer & Backup” page of its settings.") window:window];
+            if (m) [self tell:VIMLocalized(@"fw.disk.done", @"The disk has been imported") detail:VIMLocalized(@"fw.disk.done-detail", @"The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Backup” page of its settings.") window:window];
             else if (!progress.cancelled) [self tell:VIMLocalized(@"fw.disk.failed", @"The import failed") detail:e.localizedDescription window:window];
         });
     });

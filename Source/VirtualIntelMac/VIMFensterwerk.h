@@ -40,7 +40,7 @@ NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
 + (void)chooseForWindow:(NSWindow *)window;
 @end
 
-/// Befehle der Seiten „Claude“ und „Umzug und Sicherung“, auch fuer die Menueleiste.
+/// Befehle der Seiten „Claude“ und „Sicherung“, auch fuer die Menueleiste.
 @interface VIMFWPane : NSObject
 @property VIMMachine *machine;
 - (instancetype)initWithWindow:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;

@@ -14,6 +14,6 @@ Dieselbe VM nicht auf zwei Macs gleichzeitig im selben Netz „bridged“ betrei
 
 ## Vorhandene VMs umwandeln
 
-Vorhandene `.vintelmac`-VMs laufen weiter, Fensterwerk ändert keine von selbst. „In .fewe umwandeln …“ steht im Menü „Ablage“ und auf der Seite „Umzug und Sicherung“. Dabei ändert sich nur die Dateiendung, kopiert wird nichts. Die VM muss heruntergefahren sein, und ihre Platte muss im Paket liegen. Fensterwerk 0.4.0 und älter sowie die Ursprungsprojekte öffnen sie danach nicht mehr. Der Weg zurück: bei beendeter App die Endung im Finder wieder in `.vintelmac` ändern.
+Vorhandene `.vintelmac`-VMs laufen weiter, Fensterwerk ändert keine von selbst. „In .fewe umwandeln …“ steht im Menü „Ablage“ und auf der Seite „Sicherung“. Dabei ändert sich nur die Dateiendung, kopiert wird nichts. Die VM muss heruntergefahren sein, und ihre Platte muss im Paket liegen. Fensterwerk 0.4.0 und älter sowie die Ursprungsprojekte öffnen sie danach nicht mehr. Der Weg zurück: bei beendeter App die Endung im Finder wieder in `.vintelmac` ändern.
 
 Der Export schreibt immer eine `.fewe` und lässt das Original unverändert.

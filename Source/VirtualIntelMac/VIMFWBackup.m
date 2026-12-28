@@ -116,7 +116,7 @@ static VIMFWBackupImport *current;
         self.scroll = [NSScrollView new]; self.scroll.hasVerticalScroller = YES; self.scroll.borderType = NSBezelBorder; self.scroll.drawsBackground = YES;
         [self.scroll.widthAnchor constraintEqualToConstant:SheetWidth].active = YES; [self.scroll.heightAnchor constraintEqualToConstant:320].active = YES;
         [parts addObject:self.scroll];
-        [parts addObject:Text(VIMLocalized(@"fw.backup.import-hint", @"Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Transfer & Backup” page restores them."), SheetWidth, YES)];
+        [parts addObject:Text(VIMLocalized(@"fw.backup.import-hint", @"Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Backup” page restores them."), SheetWidth, YES)];
     }
     NSStackView *content = [NSStackView stackViewWithViews:parts]; content.orientation = NSUserInterfaceLayoutOrientationVertical; content.alignment = NSLayoutAttributeLeading; content.spacing = 14;
     if (some) [self selectionChanged:nil];
