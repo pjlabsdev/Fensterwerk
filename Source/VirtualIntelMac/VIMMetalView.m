@@ -1,5 +1,7 @@
 #import "VIMMetalView.h"
 #import "VIMDisplayFingerprint.h"
+#import "VIMFWTyping.h"
+#import <Carbon/Carbon.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CATransaction.h>
@@ -327,6 +329,8 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
 #pragma clang diagnostic pop
     NSMutableArray<id<MTLTexture>> *_programFrames; // ring of IOSurface textures
     NSUInteger _programNext;
+    NSMutableArray<NSArray<NSString *> *> *_typing; // key presses still to send
+    BOOL _typingActive;
 }
 @synthesize displaySleeping=_displaySleeping;
 @synthesize guestDisplaySleeping=_guestDisplaySleeping;
@@ -1472,6 +1476,43 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
         }
     }
 }
+// Remote control apps such as RustDesk post text from a phone as characters with
+// key code 0 and no key-up. Turn each into presses on the guest's keyboard. As
+// for real keys, the Mac's layout stands for the one in the guest.
+- (BOOL)typeTextOfEvent:(NSEvent *)event {
+    CGEventRef source=event.CGEvent;
+    BOOL synthetic=source&&CGEventGetIntegerValueField(source,kCGEventSourceUnixProcessID)!=0;
+    BOOL shortcut=(event.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl))!=0;
+    NSString *text=event.characters;
+    if(!VIMFWTypedText(event.keyCode,text,synthetic,shortcut))return NO;
+    TISInputSourceRef layout=TISCopyCurrentKeyboardLayoutInputSource();
+    NSString *name=layout?(__bridge NSString *)TISGetInputSourceProperty(layout,kTISPropertyInputSourceID):nil;
+    BOOL german=[name containsString:@"German"]||[name containsString:@"Austrian"];
+    if(layout)CFRelease(layout);
+    if(!_typing)_typing=[NSMutableArray array];
+    [text enumerateSubstringsInRange:NSMakeRange(0,text.length) options:NSStringEnumerationByComposedCharacterSequences
+        usingBlock:^(NSString *character,NSRange range,NSRange enclosing,BOOL *stop){
+            NSArray *keys=VIMFWTypingKeys(character.precomposedStringWithCanonicalMapping,german);
+            if(keys&&self->_typing.count<2000)[self->_typing addObject:keys];
+        }];
+    if(!_typingActive)[self typeNext];
+    return YES;
+}
+- (void)typeNext {
+    if(!self.inputCaptured)[_typing removeAllObjects]; // The keyboard is back with the Mac.
+    _typingActive=_typing.count>0;
+    if(!_typingActive)return;
+    // The character already includes Shift and Option.
+    for(NSString *key in @[@"shift",@"shift_r",@"alt",@"alt_r"])[self sendKey:key down:NO];
+    NSArray<NSString *> *keys=_typing.firstObject;
+    for(NSString *key in keys)[self sendKey:key down:YES];
+    // Long enough for the guest to see the press, as for keys sent by Claude.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,20*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        for(NSString *key in keys.reverseObjectEnumerator)[self sendKey:key down:NO];
+        if(self->_typing.count)[self->_typing removeObjectAtIndex:0];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self typeNext];});
+    });
+}
 - (void)keyDown:(NSEvent *)event {
     // Typing into a newly focused guest also counts as entering it. After the
     // release shortcut the view no longer owns first responder, so typing is
@@ -1479,6 +1520,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     if(!self.inputCaptured&&self.inputWindow.isKeyWindow&&self.inputWindow.firstResponder==self.inputResponder)[self captureInput];
     if(!self.inputCaptured){[super keyDown:event];return;}
     [self noteGuestInputPulseForced:!event.isARepeat];
+    if([self typeTextOfEvent:event])return;
     if(event.keyCode==9&&!event.isARepeat&&(event.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl))&&self.clipboardPasteRequested) {
         self.clipboardPasteRequested();
     }
