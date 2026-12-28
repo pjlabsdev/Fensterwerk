@@ -554,6 +554,7 @@ TOOLS = {
 
 def handle(m):
     meth, p = m.get('method'), m.get('params') or {}
+    if not isinstance(p, dict): p = {}
     if meth == 'initialize':
         return {'protocolVersion': p.get('protocolVersion', '2025-06-18'), 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'fensterwerk', 'version': VERSION}}
     if meth == 'ping': return {}
@@ -581,6 +582,8 @@ def main():
             try: r['result'] = handle(m)
             except KeyError as e: r['error'] = {'code': -32602, 'message': 'Unbekanntes Werkzeug: %s' % e}
             except LookupError: r['error'] = {'code': -32601, 'message': 'Method not found'}
-        sys.stdout.buffer.write(json.dumps(r, ensure_ascii=False).encode() + b'\n'); sys.stdout.buffer.flush()
+            except Exception as e: r['error'] = {'code': -32603, 'message': 'Interner Fehler: %r' % e}
+        # Windows kennt halbe UTF-16-Zeichen (Fenstertitel, Ausgaben). Die duerfen den Server nicht beenden.
+        sys.stdout.buffer.write(json.dumps(r, ensure_ascii=False).encode('utf-8', 'replace') + b'\n'); sys.stdout.buffer.flush()
 
 if __name__ == '__main__': main()
