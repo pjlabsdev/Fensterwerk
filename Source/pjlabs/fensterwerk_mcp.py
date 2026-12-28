@@ -112,36 +112,38 @@ def rights():
         return {k: [x for x in v if x in KINDS] for k, v in d.items() if isinstance(v, list)} if isinstance(d, dict) else {}
     except (OSError, ValueError): return {}
 
-def grant(vm, kind):
-    d = rights(); d[vm['id']] = sorted(set(d.get(vm['id'], [])) | {kind})
+def grant(vm, kinds):
+    d = rights(); d[vm['id']] = sorted(set(d.get(vm['id'], [])) | set(kinds))
     os.makedirs(os.path.dirname(RIGHTS), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(RIGHTS))
     with os.fdopen(fd, 'w') as f: json.dump(d, f, ensure_ascii=False, indent=1)
     os.replace(tmp, RIGHTS)
-    try: debug({'op': 'note', 'vm': where(vm), 'text': 'Recht für Claude dauerhaft erteilt: ' + KINDS[kind]})
+    try: debug({'op': 'note', 'vm': where(vm), 'text': 'Recht für Claude dauerhaft erteilt: ' + ', '.join(KINDS[k] for k in kinds)})
     except Err: pass
 
+# Ein Dialog von macOS hat höchstens drei Knöpfe.
 SCRIPT = '''on run argv
- set b to {"Ablehnen", "Einmal erlauben"}
- if (item 2 of argv) is "1" then set b to {"Ablehnen", "Immer erlauben", "Einmal erlauben"}
- set r to display dialog (item 1 of argv) with title "Fensterwerk: Claude" buttons b default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
+ set r to display dialog (item 1 of argv) with title "Fensterwerk: Claude" buttons (items 2 thru -1 of argv) default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
  if gave up of r then return "timeout"
  return button returned of r
 end run'''
+
+def ask(msg, *buttons):
+    a = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, msg, 'Ablehnen', *buttons], capture_output=True, text=True).stdout.strip()
+    if a not in buttons:
+        raise Err('Nicht ausgeführt: ' + ('keine Antwort auf die Rückfrage innerhalb von 90 Sekunden.' if a == 'timeout' else 'am Mac abgelehnt.') + ' Nicht auf anderem Weg erneut versuchen.')
+    return a
 
 def confirm(vm, kind, what, detail=''):
     """kind aus KINDS darf dauerhaft erlaubt werden, alles andere fragt jedes Mal."""
     if kind in rights().get(vm['id'], []): return
     if len(detail) > 1200: detail = detail[:800] + '\n\n[... %d Zeichen ausgelassen ...]\n\n' % (len(detail) - 1100) + detail[-300:]
     msg = 'Claude möchte in der VM „%s“:\n\n%s%s' % (vm['name'], what, '\n\n' + detail if detail else '')
-    if kind in KINDS: msg += '\n\n„Immer erlauben“ gilt für: %s. Widerrufen in Fensterwerk unter „Rechte…“.' % KINDS[kind]
-    p = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, msg, '1' if kind in KINDS else '0'], capture_output=True, text=True)
-    a = p.stdout.strip()
-    if a == 'Immer erlauben' and kind in KINDS: grant(vm, kind)
-    elif a != 'Einmal erlauben':
-        raise Err('Nicht ausgeführt: ' + ('keine Antwort auf die Rückfrage innerhalb von 90 Sekunden.' if a == 'timeout' else 'am Mac abgelehnt.') + ' Nicht auf anderem Weg erneut versuchen.')
+    if ask(msg, *(['Immer erlauben …'] if kind in KINDS else []), 'Einmal erlauben') == 'Einmal erlauben': return
+    a = ask('Was darf Claude in der VM „%s“ ab jetzt ohne Rückfrage?\n\n„Nur das“: %s.\n\n„Alles“: %s.\n\nMit „Alles“ kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Nur das Öffnen des Netzwerks fragt weiter.\n\nWiderrufen in den Einstellungen der VM, Seite „Claude“, „Rechte …“.'
+            % (vm['name'], KINDS[kind], ', '.join(KINDS.values())), 'Alles erlauben', 'Nur das erlauben')
+    grant(vm, list(KINDS) if a == 'Alles erlauben' else [kind])
 
-# ---------- Bild ----------
 def grab(vm):
     with tempfile.TemporaryDirectory(prefix='cmcp') as d:
         p = d + '/a.ppm'; qmp(vm, ('screendump', {'filename': p, 'format': 'ppm'}))

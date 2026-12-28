@@ -491,13 +491,14 @@ static const void *RunningReadKey = &RunningReadKey;
     NSSet *current = [NSSet setWithArray:[VIMFWRights kindsForMachine:identifier]];
     NSMutableArray<NSButton *> *boxes = [NSMutableArray array];
     for (NSArray *k in VIMFWRights.all) {
-        NSButton *b = [NSButton checkboxWithTitle:k[1] target:nil action:nil]; b.identifier = k[0];
+        NSButton *b = [NSButton checkboxWithTitle:k[1] target:self action:@selector(oneRight:)]; b.identifier = k[0];
         b.state = [current containsObject:k[0]] ? NSControlStateValueOn : NSControlStateValueOff; [boxes addObject:b];
     }
-    NSStackView *stack = [NSStackView stackViewWithViews:boxes]; stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    NSButton *every = [NSButton checkboxWithTitle:VIMLocalized(@"fw.rights.all", @"Allow everything") target:self action:@selector(everyRight:)]; every.allowsMixedState = YES; every.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
+    NSStackView *stack = [NSStackView stackViewWithViews:[@[every] arrayByAddingObjectsFromArray:boxes]]; [self oneRight:every]; [stack setCustomSpacing:14 afterView:every]; stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     stack.alignment = NSLayoutAttributeLeading; stack.spacing = 8; stack.frame = NSMakeRect(0, 0, 400, stack.fittingSize.height);
     NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.rights.title", @"What may Claude do without asking?");
-    a.informativeText = VIMLocalized(@"fw.rights.detail", @"Applies only to this VM on this Mac. Anything not ticked asks every time. Opening the network always asks.");
+    a.informativeText = VIMLocalized(@"fw.rights.detail", @"Applies only to this VM on this Mac. Anything not ticked asks every time. With everything allowed, Claude can run any command in Windows and change or delete files, including in Mac folders shared with the VM. Opening the network always asks.");
     a.accessoryView = stack; [a addButtonWithTitle:VIMLocalized(@"fw.save", @"Save")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
     [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
         if (r != NSAlertFirstButtonReturn) return;
@@ -509,6 +510,16 @@ static const void *RunningReadKey = &RunningReadKey;
         [VIMFWProtocol machine:self.machine.URL note:names.count ? [VIMLocalized(@"fw.log.rights", @"Claude may do without asking: ") stringByAppendingString:[names componentsJoinedByString:@", "]] : VIMLocalized(@"fw.log.rights-none", @"Claude asks about everything again.")];
         self.refresh();
     }];
+}
+// Oben in der Liste steht „Alles erlauben“, darunter die einzelnen Rechte.
+- (void)everyRight:(NSButton *)sender {
+    if (sender.state == NSControlStateValueMixed) sender.state = NSControlStateValueOn;
+    for (NSButton *b in (NSArray<NSButton *> *)((NSStackView *)sender.superview).arrangedSubviews) b.state = sender.state;
+}
+- (void)oneRight:(NSButton *)sender {
+    NSArray<NSButton *> *list = (NSArray<NSButton *> *)((NSStackView *)sender.superview).arrangedSubviews; NSUInteger on = 0;
+    for (NSButton *b in list) if (b != list.firstObject && b.state == NSControlStateValueOn) on++;
+    list.firstObject.state = !on ? NSControlStateValueOff : on == list.count - 1 ? NSControlStateValueOn : NSControlStateValueMixed;
 }
 - (void)copyMCP:(id)sender {
     NSDictionary *d = @{@"mcpServers": @{@"fensterwerk": @{@"command": @"/usr/bin/python3", @"args": @[[VIMFWExchange resource:@"fensterwerk_mcp.py"]]}}};

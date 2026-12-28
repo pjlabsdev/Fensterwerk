@@ -31,7 +31,8 @@ class Server(unittest.TestCase):
 
     def dialog(self, args, **kw):
         self.assertEqual(args[0], '/usr/bin/osascript'); self.dialogs.append(args[3:])
-        return SimpleNamespace(stdout=self.answer + '\n', returncode=0)
+        a = self.answer if isinstance(self.answer, str) else self.answer.pop(0)
+        return SimpleNamespace(stdout=a + '\n', returncode=0)
 
     def call(self, tool, **args):
         r = m.handle({'method': 'tools/call', 'params': {'name': tool, 'arguments': args}})
@@ -50,18 +51,34 @@ class Server(unittest.TestCase):
         self.assertEqual(self.configured(), []); self.assertFalse(os.path.exists(self.rights))
 
     def test_standing_right_covers_settings_of_this_vm_only(self):
-        self.answer = 'Immer erlauben'; self.assertFalse(self.call('vm_set_config', einstellungen=IDENTITY)[0])
+        self.answer = ['Immer erlauben …', 'Nur das erlauben']; self.assertFalse(self.call('vm_set_config', einstellungen=IDENTITY)[0])
         self.assertEqual(json.loads(Path(self.rights).read_text()), {'VM-1': ['einstellen']})
-        self.answer = ''; self.assertFalse(self.call('vm_set_config', einstellungen={'SystemSerial': 'X'})[0]); self.assertEqual(len(self.dialogs), 1)
+        self.answer = ''; self.assertFalse(self.call('vm_set_config', einstellungen={'SystemSerial': 'X'})[0]); self.assertEqual(len(self.dialogs), 2)
         self.vm['id'] = 'VM-2'; self.assertTrue(self.call('vm_set_config', einstellungen={'SystemSerial': 'X'})[0])
 
+    def test_everything_can_be_allowed_at_once(self):
+        self.answer = ['Immer erlauben …', 'Alles erlauben']; self.assertFalse(self.call('vm_set_config', einstellungen=IDENTITY)[0])
+        self.assertEqual(json.loads(Path(self.rights).read_text()), {'VM-1': sorted(m.KINDS)}); self.assertEqual(len(self.dialogs), 2)
+        self.assertEqual(self.dialogs[1][1:], ['Ablehnen', 'Alles erlauben', 'Nur das erlauben'])
+        for text in m.KINDS.values(): self.assertIn(text, self.dialogs[1][0])
+        self.answer = ''
+        for kind in m.KINDS: m.confirm(self.vm, kind, 'x')
+        with self.assertRaises(m.Err): m.confirm(self.vm, 'netz', 'x')
+        self.assertTrue(self.call('vm_set_config', einstellungen={'NetworkIsolated': False})[0])
+        self.vm['id'] = 'VM-2'; self.assertTrue(self.call('vm_set_config', einstellungen={'SystemSerial': 'X'})[0])
+
+    def test_backing_out_of_the_second_question_grants_nothing(self):
+        for second in ('', 'timeout'):
+            self.answer = ['Immer erlauben …', second]; self.assertTrue(self.call('vm_set_config', einstellungen=IDENTITY)[0])
+        self.assertEqual(self.configured(), []); self.assertFalse(os.path.exists(self.rights))
+
     def test_opening_the_network_always_asks(self):
-        m.grant(self.vm, 'einstellen'); self.answer = ''
+        m.grant(self.vm, ['einstellen']); self.answer = ''
         self.assertTrue(self.call('vm_set_config', einstellungen={'SystemSerial': 'X', 'NetworkIsolated': False})[0])
-        self.assertEqual(self.dialogs[0][1], '0'); self.assertEqual(self.configured(), [])
+        self.assertEqual(self.dialogs[0][1:], ['Ablehnen', 'Einmal erlauben']); self.assertEqual(self.configured(), [])
 
     def test_rights_file_others_can_write_is_ignored(self):
-        m.grant(self.vm, 'einstellen'); os.chmod(self.rights, stat.S_IRUSR | stat.S_IWUSR | stat.S_IWOTH); self.assertEqual(m.rights(), {})
+        m.grant(self.vm, ['einstellen']); os.chmod(self.rights, stat.S_IRUSR | stat.S_IWUSR | stat.S_IWOTH); self.assertEqual(m.rights(), {})
 
     def test_access_levels(self):
         for level, may_read in (('off', False), ('read', True)):

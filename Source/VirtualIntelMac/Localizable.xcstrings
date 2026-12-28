@@ -27633,13 +27633,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt nur für diese VM auf diesem Mac. Was nicht angehakt ist, fragt jedes Mal. Das Netz zu öffnen fragt immer."
+            "value": "Gilt nur für diese VM auf diesem Mac. Was nicht angekreuzt ist, fragt jedes Mal. Ist alles erlaubt, kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Das Öffnen des Netzwerks fragt immer."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies only to this VM on this Mac. Anything not ticked asks every time. Opening the network always asks."
+            "value": "Applies only to this VM on this Mac. Anything not ticked asks every time. With everything allowed, Claude can run any command in Windows and change or delete files, including in Mac folders shared with the VM. Opening the network always asks."
           }
         }
       }
@@ -35542,6 +35542,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "The VM’s disk is outside its package. Only a VM with its own disk can be backed up as a .fewx file."
+          }
+        }
+      }
+    },
+    "fw.rights.all": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow everything"
           }
         }
       }
