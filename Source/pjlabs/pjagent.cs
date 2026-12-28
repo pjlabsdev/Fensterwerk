@@ -7,6 +7,8 @@ using System.Web.Script.Serialization; using System.Windows.Automation;
 using Map = System.Collections.Generic.Dictionary<string, object>;
 
 class Fehler : Exception { public Fehler(string s) : base(s) { } }
+// Bewusst kein Fehler: Darauf wird nicht erneut gewartet, der Ablauf haelt sofort an.
+class Moved : Exception { public Moved() : base("Angehalten, weil jemand die Maus bewegt hat.") { } }
 
 static class PjAgent {
     public const int Version = 1; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.agent";
@@ -133,7 +135,14 @@ static class Ui {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+
+    // Hier hat der Helfer die Maus zuletzt gelassen. Steht sie woanders, hat sie jemand bewegt.
+    static POINT Rest;
+    public static void Watch() { GetCursorPos(out Rest); }
+    public static void Undisturbed() { POINT p; GetCursorPos(out p); if (Math.Abs(p.X - Rest.X) > 6 || Math.Abs(p.Y - Rest.Y) > 6) throw new Moved(); }
+    public static uint Process(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
 
     // ---------- Fenster ----------
     public static string Title(IntPtr h) { var b = new StringBuilder(512); InternalGetWindowText(h, b, 512); return b.ToString(); }
@@ -181,7 +190,7 @@ static class Ui {
         Send(l.Select(v => Vk(v, false)).ToArray()); Thread.Sleep(15); l.Reverse(); Send(l.Select(v => Vk(v, true)).ToArray());
     }
     public static void Click(int x, int y, string button, int count) {
-        uint d = button == "right" ? 8u : button == "middle" ? 0x20u : 2u; SetCursorPos(x, y); Thread.Sleep(15);
+        uint d = button == "right" ? 8u : button == "middle" ? 0x20u : 2u; SetCursorPos(x, y); GetCursorPos(out Rest); Thread.Sleep(15);
         for (int i = 0; i < count; i++) foreach (uint f in new[] { d, d * 2 }) { var e = new INPUT { Type = 0 }; e.U.M = new MOUSE { Flags = f }; Send(new[] { e }); Thread.Sleep(10); }
     }
 
@@ -327,19 +336,19 @@ static class Flow {
     static readonly string[] Kinds = { "fenster", "druecke", "setze", "pruefe", "text", "tasten", "klick", "warte_fenster", "warte_weg", "warte_element", "pause_ms", "powershell", "eplan" };
     static T Until<T>(int seconds, Func<T> f, string fault) where T : class {
         var w = Stopwatch.StartNew(); string last = "";
-        while (true) { try { T x = f(); if (x != null) return x; } catch (Fehler e) { last = " " + e.Message; } if (w.ElapsedMilliseconds > seconds * 1000L) throw new Fehler(fault + last); Thread.Sleep(40); }
+        while (true) { Ui.Undisturbed(); try { T x = f(); if (x != null) return x; } catch (Fehler e) { last = " " + e.Message; } if (w.ElapsedMilliseconds > seconds * 1000L) throw new Fehler(fault + last); Thread.Sleep(40); }
     }
     public static void Run(Map m, Map r) {
-        var steps = PjAgent.A(m, "schritte"); var log = new List<object>(); r["schritte"] = log; Ui.POINT mouse; Ui.GetCursorPos(out mouse); int at = 0;
-        IntPtr bound = IntPtr.Zero; // das Fenster aus „fenster“, dorthin zurueck gehen Eingaben nie von selbst
+        var steps = PjAgent.A(m, "schritte"); var log = new List<object>(); r["schritte"] = log; int at = 0; Ui.Watch();
+        uint bound = 0; // Programm des Fensters aus „fenster“: Text und Tasten gehen nur dorthin
         try {
             foreach (object o in steps) {
-                at++; var s = (Map)o; var w = Stopwatch.StartNew(); Ui.POINT now; Ui.GetCursorPos(out now);
-                if (Math.Abs(now.X - mouse.X) > 6 || Math.Abs(now.Y - mouse.Y) > 6) throw new Fehler("Angehalten, weil jemand die Maus bewegt hat.");
+                at++; var s = (Map)o; var w = Stopwatch.StartNew(); Ui.Undisturbed();
                 string kind = Kinds.FirstOrDefault(s.ContainsKey); if (kind == null) throw new Fehler("Unbekannter Schritt."); int seconds = Math.Min(300, PjAgent.I(s, "sekunden", 10)); string what = PjAgent.S(s, kind), note = "";
                 IntPtr h = Ui.GetForegroundWindow();
+                if ((kind == "text" || kind == "tasten") && bound != 0 && Ui.Process(h) != bound) throw new Fehler("Vorn ist jetzt „" + Ui.Title(h) + "“, dorthin wird nicht getippt.");
                 switch (kind) {
-                    case "fenster": h = (IntPtr)Until<object>(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : (object)x; }, "Kein Fenster „" + what + "“ offen."); Ui.Front(h); note = Ui.Title(h); break;
+                    case "fenster": h = (IntPtr)Until<object>(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : (object)x; }, "Kein Fenster „" + what + "“ offen."); Ui.Front(h); bound = Ui.Process(h); note = Ui.Title(h); break;
                     case "druecke": Ui.Press(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "")); break;
                     case "setze": note = Ui.Set(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], true), ""), PjAgent.S(s, "wert", "")); break;
                     case "pruefe": {
@@ -351,11 +360,11 @@ static class Flow {
                     case "warte_fenster": note = Until(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : Ui.Title(x); }, "Das Fenster „" + what + "“ kam nicht."); break;
                     case "warte_weg": Until(seconds, () => Ui.Window(what) == IntPtr.Zero ? "" : null, "Das Fenster „" + what + "“ ist noch offen."); break;
                     case "warte_element": Until(seconds, () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "Nicht erschienen."); break;
-                    case "pause_ms": Thread.Sleep(Math.Min(10000, PjAgent.I(s, kind, 0))); break;
+                    case "pause_ms": { int left = Math.Min(10000, PjAgent.I(s, kind, 0)); while (left > 0) { Ui.Undisturbed(); Thread.Sleep(Math.Min(50, left)); left -= 50; } break; }
                     case "powershell": { var x = new Map(); Shell.Run(what, seconds, x); note = PjAgent.S(x, "ausgabe", ""); if (x.ContainsKey("fehlerausgabe")) throw new Fehler(PjAgent.S(x, "fehlerausgabe")); break; }
                     case "eplan": { var x = new Map(); Eplan.Run((Map)s[kind], x); note = new JavaScriptSerializer { MaxJsonLength = 32 << 20 }.Serialize(x); if (PjAgent.I(x, "fehler_anzahl", 0) > 0) throw new Fehler("EPLAN: " + note); break; }
                 }
-                Ui.GetCursorPos(out mouse); log.Add(new Map { { "nr", at }, { "schritt", kind }, { "ms", w.ElapsedMilliseconds }, { "ergebnis", note } });
+                log.Add(new Map { { "nr", at }, { "schritt", kind }, { "ms", w.ElapsedMilliseconds }, { "ergebnis", note } });
             }
             r["fertig"] = true;
         } catch (Exception e) { r["fertig"] = false; r["angehalten_bei"] = at; r["grund"] = PjAgent.Reason(e).Trim(); }
