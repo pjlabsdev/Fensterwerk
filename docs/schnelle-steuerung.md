@@ -29,7 +29,7 @@ Claude steuert Windows über den MCP-Server von Fensterwerk. Ein Helfer in Windo
 - EPLAN muss laufen. Der Helfer startet und beendet es nicht und nutzt nur die Schnittstelle, die EPLAN mitbringt.
 - Mit `projekt` läuft ein Befehl nur für dieses Projekt. Nennt der Befehl es nicht selbst (`PROJECTNAME`), muss es in EPLAN gewählt sein.
 - Sind mehrere Projekte offen, fragt EPLAN bei Befehlen ohne `PROJECTNAME` in einem Dialog nach.
-- Ab 21 ändernden Befehlen in einem Aufruf entsteht vorher eine Projektsicherung (`…_vor-Claude_….zw1`) neben dem Projekt. Ein einzelner Befehl wie `renumber` kann ebenfalls viele Geräte ändern und braucht dafür ein eigenes `backup` davor.
+- Ab 21 ändernden Befehlen in einem Aufruf und vor Befehlen, die allein viele Geräte ändern (zum Beispiel `renumber`), entsteht eine Projektsicherung (`…_vor-Claude_….zw1`) neben dem Projekt.
 - Nach Ablauf der Zeitgrenze rechnet EPLAN weiter. Neue Befehle nimmt der Helfer erst wieder an, wenn der alte fertig ist.
 
 ## Grenzen

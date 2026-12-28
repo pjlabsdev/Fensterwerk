@@ -159,6 +159,11 @@ class Agent(Base):
         self.assertEqual(len(sent), 22); self.assertEqual(sent[0]['aktion'], 'backup'); self.assertEqual(sent[0]['parameter']['DESTINATIONPATH'], 'C:\\P'); self.assertEqual(sent[21]['parameter']['PropertyId'], '20')
         self.assertFalse(self.call('eplan_befehle', befehle=change, zeilen=rows[:3], projekt='C:\\P\\A.elk')[0]); self.assertEqual(len(self.asked[1]['befehle']), 3)
 
+    def test_single_command_that_changes_many_devices_backs_up_too(self):
+        number = [{'aktion': 'renumber', 'parameter': {'TYPE': 'DEVICES', 'PROJECTNAME': 'C:\\P\\A.elk'}}]
+        self.assertFalse(self.call('eplan_befehle', befehle=number, projekt='C:\\P\\A.elk')[0]); self.assertEqual([c['aktion'] for c in self.asked[0]['befehle']], ['backup', 'renumber'])
+        self.call('eplan_befehle', befehle=number, projekt='C:\\P\\A.elk', sicherung=False); self.assertEqual(len(self.asked[1]['befehle']), 1)
+
     def test_reading_a_window_asks_nothing(self):
         self.reply = {'fenster': 'EPLAN', 'offen': ['EPLAN'], 'elemente': ['1 Button „OK“ @1,2']}
         error, text = self.call('vm_fenster_lesen'); self.assertFalse(error); self.assertIn('OK', text); self.assertEqual(self.dialogs, [])
