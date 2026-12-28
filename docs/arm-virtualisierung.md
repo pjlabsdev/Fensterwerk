@@ -38,4 +38,7 @@ Geprüft mit einer Kopie einer Windows-11-ARM-Platte aus Parallels Desktop (4 Ke
 - `ich9-ahci` taugt nicht als Systemplatte (die Firmware hat keinen Treiber). `kernel-irqchip=on` bleibt auch beim Start von NVMe stehen.
 - Neustart bis zum Desktop mit automatischer Anmeldung: rund 27 s (Ziel 10 s).
 - Leerlauf wenige Minuten nach dem Start: rund 7 % eines Kerns (Ziel 3 %).
-- Offen: Treiber für Netz, virtuelles TPM, gemeinsame Ordner, Zwischenablage, Programmfenster.
+- TPM: `swtpm` liegt beim Motor, Gerät `tpm-tis-device,ppi=off` (mit PPI lehnt der Hypervisor den Speicherbereich ab). `tpmtool` meldet TPM 2.0, bereit zum Speichern.
+- Netz: VirtIO-Treiber (NetKVM) aus virtio-win 0.1.302 per `pnputil` installiert, Adapter verbunden (Test ohne Internet). Dazu vioserial, viogpudo, viorng und Balloon.
+- Die TPM-Anbindung in der App (`VIMSession.m`) ist übersetzt, aber noch nicht in der App selbst gestartet.
+- Offen: gemeinsame Ordner, Zwischenablage, Programmfenster, Startzeit und Leerlauf.
