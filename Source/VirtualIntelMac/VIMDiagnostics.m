@@ -51,7 +51,7 @@ static BOOL WriteRecord(NSDictionary *record,NSURL *URL,NSError **error) {
 + (void)exportFromWindow:(NSWindow *)window {
     NSSavePanel *panel=[NSSavePanel savePanel];panel.title=VIMLocalized(@"diagnostics.export-diagnostics", @"Export Diagnostics");
     panel.nameFieldStringValue=@"Fensterwerk Diagnostics.zip";
-    panel.message=VIMLocalized(@"diagnostics.includes-app-and-virtual-mac-configuration-summaries-and-recent-logs", @"Includes app and virtual Mac configuration summaries and recent logs. Review the archive before sharing it.");
+    panel.message=VIMLocalized(@"diagnostics.includes-app-and-virtual-mac-configuration-summaries-and-recent-logs", @"Includes app and VM configuration summaries and recent logs. Review the archive before sharing it.");
     panel.allowedFileTypes=@[@"zip"];panel.canCreateDirectories=YES;
     NSURL *library=VIMLibraryLocation.machinesURL;
     void (^complete)(NSModalResponse)=^(NSModalResponse response){

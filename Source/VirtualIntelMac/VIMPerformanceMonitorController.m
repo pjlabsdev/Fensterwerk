@@ -112,15 +112,6 @@ static NSString *VIMGuestFriendlyName(NSString *guest) {
     return map[guest ?: @""] ?: VIMOperatingSystemName(guest) ?: (guest ?: @"");
 }
 
-static BOOL VIMIsChineseLocale(void) {
-    NSString *lang = NSLocale.preferredLanguages.firstObject ?: @"en";
-    return [lang hasPrefix:@"zh"];
-}
-
-static NSString *VIMPerfText(NSString *en, NSString *zh) {
-    return VIMIsChineseLocale() ? zh : en;
-}
-
 static NSTextField *VIMMakeLabel(NSString *text, CGFloat size, NSFontWeight weight, NSColor *color, BOOL monospacedDigits) {
     NSTextField *f = [NSTextField labelWithString:text ?: @""];
     f.translatesAutoresizingMaskIntoConstraints = NO;
@@ -576,7 +567,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     icon.contentTintColor = NSColor.systemBlueColor;
     icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:18 weight:NSFontWeightSemibold];
 
-    NSTextField *title = VIMMakeLabel(VIMPerfText(@"Browse Virtual Hard Disk (.exe)", @"浏览虚拟机硬盘 (.exe)"),
+    NSTextField *title = VIMMakeLabel(VIMLocalized(@"perf.browse-virtual-hard-disk-exe", @"Browse Virtual Hard Disk (.exe)"),
                                       14.5, NSFontWeightBold, NSColor.labelColor, NO);
     self.subtitleLabel = VIMMakeLabel(self.diskPath.lastPathComponent ?: @"",
                                       11.0, NSFontWeightRegular, NSColor.secondaryLabelColor, YES);
@@ -584,12 +575,12 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     self.searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
     self.searchField.controlSize = NSControlSizeSmall;
-    self.searchField.placeholderString = VIMPerfText(@"Search filename or C:\\ path…", @"搜索程序名或 C:\\ 路径…");
+    self.searchField.placeholderString = VIMLocalized(@"perf.search-filename-or-c-path", @"Search filename or C:\\ path…");
     self.searchField.delegate = self;
 
     self.scopeControl = [NSSegmentedControl segmentedControlWithLabels:@[
-        VIMPerfText(@"Apps & Users", @"应用与用户"),
-        VIMPerfText(@"All C:\\", @"全部 C:\\"),
+        VIMLocalized(@"perf.apps-users", @"Apps & Users"),
+        VIMLocalized(@"perf.all-c", @"All C:\\"),
     ]
                                                           trackingMode:NSSegmentSwitchTrackingSelectOne
                                                                 target:self
@@ -604,7 +595,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     self.rescanButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.rescanButton.bezelStyle = NSBezelStyleRounded;
     self.rescanButton.controlSize = NSControlSizeSmall;
-    self.rescanButton.toolTip = VIMPerfText(@"Rescan virtual disk NTFS $MFT", @"重新扫描虚拟机 NTFS 磁盘索引");
+    self.rescanButton.toolTip = VIMLocalized(@"perf.rescan-virtual-disk-ntfs-mft", @"Rescan virtual disk NTFS $MFT");
 
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -626,22 +617,22 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     }
 
     NSTableColumn *colName = [[NSTableColumn alloc] initWithIdentifier:@"name"];
-    colName.title = VIMPerfText(@"Executable", @"可执行文件");
+    colName.title = VIMLocalized(@"perf.executable", @"Executable");
     colName.width = 185; colName.minWidth = 120;
     [self.tableView addTableColumn:colName];
 
     NSTableColumn *colDir = [[NSTableColumn alloc] initWithIdentifier:@"dir"];
-    colDir.title = VIMPerfText(@"VM Disk Path", @"虚拟机内路径");
+    colDir.title = VIMLocalized(@"perf.vm-disk-path", @"VM Disk Path");
     colDir.width = 300; colDir.minWidth = 160;
     [self.tableView addTableColumn:colDir];
 
     NSTableColumn *colSize = [[NSTableColumn alloc] initWithIdentifier:@"size"];
-    colSize.title = VIMPerfText(@"Size", @"大小");
+    colSize.title = VIMLocalized(@"perf.size", @"Size");
     colSize.width = 72; colSize.minWidth = 60; colSize.maxWidth = 90;
     [self.tableView addTableColumn:colSize];
 
     NSTableColumn *colState = [[NSTableColumn alloc] initWithIdentifier:@"state"];
-    colState.title = VIMPerfText(@"Status", @"状态");
+    colState.title = VIMLocalized(@"perf.status", @"Status");
     colState.width = 78; colState.minWidth = 66; colState.maxWidth = 95;
     [self.tableView addTableColumn:colState];
 
@@ -657,21 +648,21 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     self.overlayLabel.alignment = NSTextAlignmentCenter;
     self.overlayLabel.maximumNumberOfLines = 3;
 
-    NSButton *hostFallbackBtn = [NSButton buttonWithTitle:VIMPerfText(@"Browse Mac…", @"从 Mac 选取…")
+    NSButton *hostFallbackBtn = [NSButton buttonWithTitle:VIMLocalized(@"perf.browse-mac", @"Browse Mac…")
                                                    target:self
                                                    action:@selector(fallbackHostBrowse:)];
     hostFallbackBtn.translatesAutoresizingMaskIntoConstraints = NO;
     hostFallbackBtn.bezelStyle = NSBezelStyleRounded;
     hostFallbackBtn.controlSize = NSControlSizeSmall;
 
-    NSButton *cancelBtn = [NSButton buttonWithTitle:VIMPerfText(@"Cancel", @"取消")
+    NSButton *cancelBtn = [NSButton buttonWithTitle:VIMLocalized(@"perf.cancel", @"Cancel")
                                              target:self
                                              action:@selector(cancelSheet:)];
     cancelBtn.translatesAutoresizingMaskIntoConstraints = NO;
     cancelBtn.bezelStyle = NSBezelStyleRounded;
     cancelBtn.keyEquivalent = @"\033";
 
-    self.addButton = [NSButton buttonWithTitle:VIMPerfText(@"Add Selected", @"添加所选")
+    self.addButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.add-selected", @"Add Selected")
                                         target:self
                                         action:@selector(confirmSelection:)];
     self.addButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -743,7 +734,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
 - (void)startScanForceReload:(BOOL)forceReload {
     if (!self.diskPath.length) {
         self.allItems = @[];
-        self.scanError = VIMPerfText(@"No virtual disk configured for this VM.", @"该虚拟机未配置虚拟硬盘。");
+        self.scanError = VIMLocalized(@"perf.no-virtual-disk-configured-for-this-vm", @"No virtual disk configured for this VM.");
         [self applyFilter];
         return;
     }
@@ -764,7 +755,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     self.scanError = @"";
     self.rescanButton.enabled = NO;
     [self.spinner startAnimation:nil];
-    self.overlayLabel.stringValue = VIMPerfText(@"Scanning virtual disk NTFS $MFT…", @"正在只读扫描虚拟机硬盘 NTFS 索引…");
+    self.overlayLabel.stringValue = VIMLocalized(@"perf.scanning-virtual-disk-ntfs-mft", @"Scanning virtual disk NTFS $MFT…");
     self.overlayLabel.hidden = NO;
 
     NSString *path = [self.diskPath copy];
@@ -806,11 +797,10 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
                 return [a[@"dirLower"] compare:b[@"dirLower"]];
             }];
             if (parts == 0 && items.count == 0) {
-                errStr = VIMPerfText(@"No NTFS partitions found in this virtual disk (Linux/macOS guests can type names directly or use Browse Mac…).",
-                                     @"未在该虚拟硬盘中检测到 NTFS 分区（非 Windows 磁盘可直接输入文件名或点击“从 Mac 选取…”）。");
+                errStr = VIMLocalized(@"perf.no-ntfs-partitions-found-in-this-virtual-disk-li", @"No NTFS partitions found in this virtual disk (Linux/macOS guests can type names directly or use Browse Mac…).");
             }
         } else {
-            errStr = list.error[0] ? @(list.error) : VIMPerfText(@"Unable to read virtual disk image.", @"无法读取虚拟硬盘镜像。");
+            errStr = list.error[0] ? @(list.error) : VIMLocalized(@"perf.unable-to-read-virtual-disk-image", @"Unable to read virtual disk image.");
         }
         vim_free_guest_exe_list(&list);
 
@@ -863,8 +853,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     NSString *diskName = self.diskPath.lastPathComponent ?: @"";
     if (self.allItems.count > 0) {
         self.subtitleLabel.stringValue = [NSString stringWithFormat:
-            VIMPerfText(@"%@ · %lu apps / %lu total .exe (%.0f ms, read-only NTFS)",
-                        @"%@ · %lu 个应用 / 共 %lu 个 .exe（%.0f ms，只读扫描 NTFS）"),
+            VIMLocalized(@"perf.apps-total-exe-ms-read-only-ntfs", @"%@ · %lu apps / %lu total .exe (%.0f ms, read-only NTFS)"),
             diskName, (unsigned long)nonSysCount, (unsigned long)self.allItems.count, self.lastScanMs];
     } else {
         self.subtitleLabel.stringValue = diskName;
@@ -877,9 +866,8 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
         self.overlayLabel.hidden = NO;
     } else if (self.filteredItems.count == 0) {
         self.overlayLabel.stringValue = appsOnly
-            ? VIMPerfText(@"No matching apps found — try switching to “All C:\\”.",
-                          @"未找到匹配的应用 —— 可切换至“全部 C:\\”查看系统目录。")
-            : VIMPerfText(@"No matching .exe files found.", @"未找到匹配的 .exe 文件。");
+            ? VIMLocalized(@"perf.no-matching-apps-found-try-switching-to-all-c", @"No matching apps found — try switching to “All C:\\”.")
+            : VIMLocalized(@"perf.no-matching-exe-files-found", @"No matching .exe files found.");
         self.overlayLabel.hidden = NO;
     } else {
         self.overlayLabel.hidden = YES;
@@ -890,8 +878,8 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     NSUInteger cnt = self.tableView.selectedRowIndexes.count;
     self.addButton.enabled = (cnt > 0);
     self.addButton.title = cnt > 0
-        ? [NSString stringWithFormat:VIMPerfText(@"Add Selected (%lu)", @"添加所选 (%lu)"), (unsigned long)cnt]
-        : VIMPerfText(@"Add Selected", @"添加所选");
+        ? [NSString stringWithFormat:VIMLocalized(@"perf.add-selected-2", @"Add Selected (%lu)"), (unsigned long)cnt]
+        : VIMLocalized(@"perf.add-selected", @"Add Selected");
 }
 
 - (void)scopeChanged:(id)sender {
@@ -1030,7 +1018,7 @@ static NSMutableDictionary<NSString *, NSDictionary *> *VIMDiskScanCache(void) {
     }
 
     if ([cid isEqualToString:@"state"]) {
-        NSTextField *lbl = VIMMakeLabel(alreadyAdded ? VIMPerfText(@"Added ✓", @"已添加 ✓") : @"",
+        NSTextField *lbl = VIMMakeLabel(alreadyAdded ? VIMLocalized(@"perf.added", @"Added ✓") : @"",
                                         10.5, NSFontWeightSemibold, NSColor.systemGreenColor, NO);
         NSView *wrap = [[NSView alloc] initWithFrame:NSZeroRect];
         [wrap addSubview:lbl];
@@ -1387,7 +1375,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
                                                            NSWindowStyleMaskResizable)
                                                   backing:NSBackingStoreBuffered
                                                     defer:NO];
-    panel.title = [NSString stringWithFormat:VIMPerfText(@"%@ — Performance Monitor", @"“%@” 性能监控器"),
+    panel.title = [NSString stringWithFormat:VIMLocalized(@"perf.performance-monitor", @"%@ — Performance Monitor"),
                    machine.name ?: @"Fensterwerk"];
     panel.minSize = NSMakeSize(700, 650);
     panel.releasedWhenClosed = NO;
@@ -1440,7 +1428,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
 
     if (machine) {
         self.machine = machine;
-        self.window.title = [NSString stringWithFormat:VIMPerfText(@"%@ — Performance Monitor", @"“%@” 性能监控器"),
+        self.window.title = [NSString stringWithFormat:VIMLocalized(@"perf.performance-monitor", @"%@ — Performance Monitor"),
                              machine.name ?: @"Fensterwerk"];
         [self.window setFrameAutosaveName:[NSString stringWithFormat:@"PerfMonitor-%@",
                                            machine.configuration[@"Identifier"] ?: (machine.name ?: @"VM")]];
@@ -1549,7 +1537,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.pauseButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.pauseButton.bezelStyle = NSBezelStyleRounded;
     self.pauseButton.controlSize = NSControlSizeSmall;
-    self.pauseButton.toolTip = VIMPerfText(@"Pause / Resume Sampling", @"暂停 / 恢复实时采样");
+    self.pauseButton.toolTip = VIMLocalized(@"perf.pause-resume-sampling", @"Pause / Resume Sampling");
 
     self.pinButton = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"pin" accessibilityDescription:@"Float on Top"]
                                         target:self
@@ -1557,7 +1545,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.pinButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.pinButton.bezelStyle = NSBezelStyleRounded;
     self.pinButton.controlSize = NSControlSizeSmall;
-    self.pinButton.toolTip = VIMPerfText(@"Keep Window on Top", @"窗口置顶");
+    self.pinButton.toolTip = VIMLocalized(@"perf.keep-window-on-top", @"Keep Window on Top");
 
     [header addSubview:self.statusDot];
     [header addSubview:self.vmTitleLabel];
@@ -1572,38 +1560,38 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     [root addSubview:headerDivider];
 
     // ---- 2. 2x2 Real-Time Sparkline Grid ----
-    self.cpuCard = [[VIMPerfChartCard alloc] initWithTitle:VIMPerfText(@"CPU & Execution", @"CPU 与执行负载")
+    self.cpuCard = [[VIMPerfChartCard alloc] initWithTitle:VIMLocalized(@"perf.cpu-execution", @"CPU & Execution")
                                                     symbol:@"cpu"
                                               primaryColor:NSColor.systemBlueColor
                                             secondaryColor:NSColor.systemPurpleColor
-                                                legendText:VIMPerfText(@"● Total  ● Sys", @"● 总计  ● 系统")];
+                                                legendText:VIMLocalized(@"perf.total-sys", @"● Total  ● Sys")];
     self.cpuCard.graphView.fixedMaxValue = 100.0;
     self.cpuCard.graphView.maxLabelFormat = @"%.0f%%";
 
-    self.memCard = [[VIMPerfChartCard alloc] initWithTitle:VIMPerfText(@"Memory Footprint", @"物理内存占用")
+    self.memCard = [[VIMPerfChartCard alloc] initWithTitle:VIMLocalized(@"perf.memory-footprint", @"Memory Footprint")
                                                     symbol:@"memorychip"
                                               primaryColor:NSColor.systemGreenColor
                                             secondaryColor:nil
-                                                legendText:VIMPerfText(@"Physical", @"物理占用")];
+                                                legendText:VIMLocalized(@"perf.physical", @"Physical")];
     double memMaxGB = MAX(1.0, [self.machine.configuration[@"MemoryMiB"] doubleValue] / 1024.0);
     self.memCard.graphView.fixedMaxValue = 0.0;
     self.memCard.graphView.minAutoMaxValue = memMaxGB * 1.25;
     self.memCard.graphView.maxLabelFormat = @"%.1f GB";
 
-    self.gpuCard = [[VIMPerfChartCard alloc] initWithTitle:VIMPerfText(@"Metal GPU & Display", @"Metal 图形与帧率")
+    self.gpuCard = [[VIMPerfChartCard alloc] initWithTitle:VIMLocalized(@"perf.metal-gpu-display", @"Metal GPU & Display")
                                                     symbol:@"display"
                                               primaryColor:NSColor.systemOrangeColor
                                             secondaryColor:nil
-                                                legendText:VIMPerfText(@"FPS", @"帧率")];
+                                                legendText:VIMLocalized(@"perf.fps", @"FPS")];
     self.gpuCard.graphView.fixedMaxValue = 0.0;
     self.gpuCard.graphView.minAutoMaxValue = 60.0;
     self.gpuCard.graphView.maxLabelFormat = @"%.0f FPS";
 
-    self.ioCard = [[VIMPerfChartCard alloc] initWithTitle:VIMPerfText(@"Storage I/O & Power", @"磁盘吞吐与功耗")
+    self.ioCard = [[VIMPerfChartCard alloc] initWithTitle:VIMLocalized(@"perf.storage-i-o-power", @"Storage I/O & Power")
                                                    symbol:@"internaldrive"
                                              primaryColor:NSColor.systemTealColor
                                            secondaryColor:NSColor.systemIndigoColor
-                                               legendText:VIMPerfText(@"● Read  ● Write", @"● 读  ● 写")];
+                                               legendText:VIMLocalized(@"perf.read-write", @"● Read  ● Write")];
     self.ioCard.graphView.fixedMaxValue = 0.0;
     self.ioCard.graphView.minAutoMaxValue = 10.0;
     self.ioCard.graphView.maxLabelFormat = @"%.0f MB/s";
@@ -1633,12 +1621,12 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     optIcon.contentTintColor = NSColor.systemYellowColor;
     optIcon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightSemibold];
 
-    NSTextField *optTitle = VIMMakeLabel(VIMPerfText(@"HVDBT & AOT Optimization Engine", @"HVDBT & AOT 优化引擎遥测"),
+    NSTextField *optTitle = VIMMakeLabel(VIMLocalized(@"perf.hvdbt-aot-optimization-engine", @"HVDBT & AOT Optimization Engine"),
                                          12.0, NSFontWeightSemibold, NSColor.labelColor, NO);
     self.optBadgeLabel = VIMMakeLabel(@"", 10.5, NSFontWeightMedium, NSColor.systemBlueColor, NO);
     self.optBadgeLabel.alignment = NSTextAlignmentRight;
 
-    self.clearAOTButton = [NSButton buttonWithTitle:VIMPerfText(@"Clear AOT Cache", @"清空 AOT 缓存")
+    self.clearAOTButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.clear-aot-cache", @"Clear AOT Cache")
                                              target:self
                                              action:@selector(clearAOTCache:)];
     self.clearAOTButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1650,11 +1638,11 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     [optCard addSubview:self.optBadgeLabel];
     [optCard addSubview:self.clearAOTButton];
 
-    NSView *kpi1 = [self makeKPITileWithTitle:VIMPerfText(@"Engine & vCPUs", @"执行引擎") valueOut:&_kpiEngineValue subOut:&_kpiEngineSub meterOut:NULL tint:NSColor.systemBlueColor];
-    NSView *kpi2 = [self makeKPITileWithTitle:VIMPerfText(@"AOT Disk Cache", @"AOT 磁盘缓存") valueOut:&_kpiAOTValue subOut:&_kpiAOTSub meterOut:&_kpiAOTMeter tint:NSColor.systemGreenColor];
-    NSView *kpi3 = [self makeKPITileWithTitle:VIMPerfText(@"Tier-2 Hot Loops", @"Tier-2 热循环") valueOut:&_kpiTier2Value subOut:&_kpiTier2Sub meterOut:NULL tint:NSColor.systemOrangeColor];
-    NSView *kpi4 = [self makeKPITileWithTitle:VIMPerfText(@"Code Cache Ring", @"Code Cache 槽") valueOut:&_kpiCacheValue subOut:&_kpiCacheSub meterOut:NULL tint:NSColor.systemPurpleColor];
-    NSView *kpi5 = [self makeKPITileWithTitle:VIMPerfText(@"Power & Graphics", @"功耗与图形") valueOut:&_kpiPowerValue subOut:&_kpiPowerSub meterOut:NULL tint:NSColor.systemTealColor];
+    NSView *kpi1 = [self makeKPITileWithTitle:VIMLocalized(@"perf.engine-vcpus", @"Engine & vCPUs") valueOut:&_kpiEngineValue subOut:&_kpiEngineSub meterOut:NULL tint:NSColor.systemBlueColor];
+    NSView *kpi2 = [self makeKPITileWithTitle:VIMLocalized(@"perf.aot-disk-cache", @"AOT Disk Cache") valueOut:&_kpiAOTValue subOut:&_kpiAOTSub meterOut:&_kpiAOTMeter tint:NSColor.systemGreenColor];
+    NSView *kpi3 = [self makeKPITileWithTitle:VIMLocalized(@"perf.tier-2-hot-loops", @"Tier-2 Hot Loops") valueOut:&_kpiTier2Value subOut:&_kpiTier2Sub meterOut:NULL tint:NSColor.systemOrangeColor];
+    NSView *kpi4 = [self makeKPITileWithTitle:VIMLocalized(@"perf.code-cache-ring", @"Code Cache Ring") valueOut:&_kpiCacheValue subOut:&_kpiCacheSub meterOut:NULL tint:NSColor.systemPurpleColor];
+    NSView *kpi5 = [self makeKPITileWithTitle:VIMLocalized(@"perf.power-graphics", @"Power & Graphics") valueOut:&_kpiPowerValue subOut:&_kpiPowerSub meterOut:NULL tint:NSColor.systemTealColor];
 
     NSStackView *kpiRow = [NSStackView stackViewWithViews:@[
         kpi1, [self makeVerticalHairline],
@@ -1688,8 +1676,8 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.bottomIcon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightSemibold];
 
     self.bottomTabControl = [NSSegmentedControl segmentedControlWithLabels:@[
-        VIMPerfText(@"Live Processes", @"实时进程"),
-        VIMPerfText(@"Priority List", @"加速名单"),
+        VIMLocalized(@"perf.live-processes", @"Live Processes"),
+        VIMLocalized(@"perf.priority-list", @"Priority List"),
     ]
                                                               trackingMode:NSSegmentSwitchTrackingSelectOne
                                                                     target:self
@@ -1713,14 +1701,14 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.procSearchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     self.procSearchField.translatesAutoresizingMaskIntoConstraints = NO;
     self.procSearchField.controlSize = NSControlSizeSmall;
-    self.procSearchField.placeholderString = VIMPerfText(@"Filter running processes…", @"筛选运行中进程…");
+    self.procSearchField.placeholderString = VIMLocalized(@"perf.filter-running-processes", @"Filter running processes…");
     self.procSearchField.delegate = self;
 
-    self.procSourceLabel = VIMMakeLabel(VIMPerfText(@"VMware Tools appInfo", @"VMware Tools 进程监控"),
+    self.procSourceLabel = VIMMakeLabel(VIMLocalized(@"perf.vmware-tools-appinfo", @"VMware Tools appInfo"),
                                         10.5, NSFontWeightRegular, NSColor.secondaryLabelColor, YES);
     self.procSourceLabel.alignment = NSTextAlignmentRight;
 
-    self.procRefreshButton = [NSButton buttonWithTitle:VIMPerfText(@"Refresh", @"刷新")
+    self.procRefreshButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.refresh", @"Refresh")
                                                 target:self
                                                 action:@selector(refreshGuestProcessesClicked:)];
     self.procRefreshButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1747,22 +1735,22 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     }
 
     NSTableColumn *pColName = [[NSTableColumn alloc] initWithIdentifier:@"proc_name"];
-    pColName.title = VIMPerfText(@"Process", @"进程名");
+    pColName.title = VIMLocalized(@"perf.process", @"Process");
     pColName.width = 200; pColName.minWidth = 130;
     [self.procTableView addTableColumn:pColName];
 
     NSTableColumn *pColVer = [[NSTableColumn alloc] initWithIdentifier:@"proc_ver"];
-    pColVer.title = VIMPerfText(@"PID / User", @"PID / 用户");
+    pColVer.title = VIMLocalized(@"perf.pid-user", @"PID / User");
     pColVer.width = 135; pColVer.minWidth = 90; pColVer.maxWidth = 175;
     [self.procTableView addTableColumn:pColVer];
 
     NSTableColumn *pColTier = [[NSTableColumn alloc] initWithIdentifier:@"proc_tier"];
-    pColTier.title = VIMPerfText(@"Optimization Tier", @"当前优化等级");
+    pColTier.title = VIMLocalized(@"perf.optimization-tier", @"Optimization Tier");
     pColTier.width = 240; pColTier.minWidth = 170;
     [self.procTableView addTableColumn:pColTier];
 
     NSTableColumn *pColAct = [[NSTableColumn alloc] initWithIdentifier:@"proc_action"];
-    pColAct.title = VIMPerfText(@"Priority", @"加速");
+    pColAct.title = VIMLocalized(@"perf.priority", @"Priority");
     pColAct.width = 105; pColAct.minWidth = 90; pColAct.maxWidth = 125;
     [self.procTableView addTableColumn:pColAct];
 
@@ -1783,41 +1771,39 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.priorityListContainer.translatesAutoresizingMaskIntoConstraints = NO;
     [exeCard addSubview:self.priorityListContainer];
 
-    NSTextField *exeSub = VIMMakeLabel(VIMPerfText(@"Matched by process name (.exe) — listed apps receive priority Tier-2 promotion and pinned AOT cache.",
-                                                   @"按进程名匹配（无需路径）—— 列表中的 .exe 享受 Tier-2 优先晋升与 AOT 缓存锁定。"),
+    NSTextField *exeSub = VIMMakeLabel(VIMLocalized(@"perf.matched-by-process-name-exe-listed-apps-receive", @"Matched by process name (.exe) — listed apps receive priority Tier-2 promotion and pinned AOT cache."),
                                        10.5, NSFontWeightRegular, NSColor.secondaryLabelColor, NO);
 
     self.addExeField = [[NSTextField alloc] initWithFrame:NSZeroRect];
     self.addExeField.translatesAutoresizingMaskIntoConstraints = NO;
     self.addExeField.controlSize = NSControlSizeSmall;
     self.addExeField.font = [NSFont monospacedSystemFontOfSize:11.5 weight:NSFontWeightRegular];
-    self.addExeField.placeholderString = VIMPerfText(@"Executable name (e.g. 7z.exe, geekbench7.exe, game.exe)",
-                                                     @"输入程序名（如 7z.exe、geekbench7.exe、game.exe）");
+    self.addExeField.placeholderString = VIMLocalized(@"perf.executable-name-e-g-7z-exe-geekbench7-exe-game-e", @"Executable name (e.g. 7z.exe, geekbench7.exe, game.exe)");
     self.addExeField.delegate = self;
     self.addExeField.target = self;
     self.addExeField.action = @selector(addExecutableFromField:);
 
-    self.addExeButton = [NSButton buttonWithTitle:VIMPerfText(@"Add", @"添加")
+    self.addExeButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.add", @"Add")
                                            target:self
                                            action:@selector(addExecutableFromField:)];
     self.addExeButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.addExeButton.bezelStyle = NSBezelStyleRounded;
     self.addExeButton.controlSize = NSControlSizeSmall;
 
-    self.browseExeButton = [NSButton buttonWithTitle:VIMPerfText(@"Browse VM Disk…", @"浏览虚拟机硬盘…")
+    self.browseExeButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.browse-vm-disk", @"Browse VM Disk…")
                                               target:self
                                               action:@selector(chooseExecutableFile:)];
     self.browseExeButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.browseExeButton.bezelStyle = NSBezelStyleRounded;
     self.browseExeButton.controlSize = NSControlSizeSmall;
 
-    self.restoreDefaultsButton = [NSButton buttonWithTitle:VIMPerfText(@"Restore Defaults", @"恢复默认")
+    self.restoreDefaultsButton = [NSButton buttonWithTitle:VIMLocalized(@"perf.restore-defaults", @"Restore Defaults")
                                                     target:self
                                                     action:@selector(restoreDefaultPriorityExecutables:)];
     self.restoreDefaultsButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.restoreDefaultsButton.bezelStyle = NSBezelStyleRounded;
     self.restoreDefaultsButton.controlSize = NSControlSizeSmall;
-    self.restoreDefaultsButton.toolTip = VIMPerfText(@"Reset the priority list to the built-in presets", @"重置为内置默认加速程序列表");
+    self.restoreDefaultsButton.toolTip = VIMLocalized(@"perf.reset-the-priority-list-to-the-built-in-presets", @"Reset the priority list to the built-in presets");
 
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1839,22 +1825,22 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     }
 
     NSTableColumn *colEnable = [[NSTableColumn alloc] initWithIdentifier:@"enable"];
-    colEnable.title = VIMPerfText(@"On", @"启用");
+    colEnable.title = VIMLocalized(@"perf.on", @"On");
     colEnable.width = 40; colEnable.minWidth = 36; colEnable.maxWidth = 46;
     [self.exeTableView addTableColumn:colEnable];
 
     NSTableColumn *colName = [[NSTableColumn alloc] initWithIdentifier:@"name"];
-    colName.title = VIMPerfText(@"Executable", @"可执行文件");
+    colName.title = VIMLocalized(@"perf.executable", @"Executable");
     colName.width = 240; colName.minWidth = 140;
     [self.exeTableView addTableColumn:colName];
 
     NSTableColumn *colLevel = [[NSTableColumn alloc] initWithIdentifier:@"level"];
-    colLevel.title = VIMPerfText(@"Optimization Tier", @"优化等级");
+    colLevel.title = VIMLocalized(@"perf.optimization-tier", @"Optimization Tier");
     colLevel.width = 215; colLevel.minWidth = 160; colLevel.maxWidth = 245;
     [self.exeTableView addTableColumn:colLevel];
 
     NSTableColumn *colStatus = [[NSTableColumn alloc] initWithIdentifier:@"status"];
-    colStatus.title = VIMPerfText(@"Status", @"状态");
+    colStatus.title = VIMLocalized(@"perf.status", @"Status");
     colStatus.width = 110; colStatus.minWidth = 85; colStatus.maxWidth = 140;
     [self.exeTableView addTableColumn:colStatus];
 
@@ -1865,8 +1851,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
 
     scroll.documentView = self.exeTableView;
 
-    self.emptyTableLabel = VIMMakeLabel(VIMPerfText(@"No priority executables added yet — type a name above or browse the VM disk.",
-                                                    @"尚未添加特别优化程序 —— 在上方输入文件名或点击“浏览虚拟机硬盘…”添加。"),
+    self.emptyTableLabel = VIMMakeLabel(VIMLocalized(@"perf.no-priority-executables-added-yet-type-a-name-ab", @"No priority executables added yet — type a name above or browse the VM disk."),
                                         11.5, NSFontWeightRegular, NSColor.tertiaryLabelColor, NO);
     self.emptyTableLabel.alignment = NSTextAlignmentCenter;
 
@@ -2158,12 +2143,12 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         }
         if (total > 0) {
             self.bottomSummaryBadge.stringValue = [NSString stringWithFormat:
-                VIMPerfText(@"%lu running · %lu boosted", @"%lu 个进程 · %lu 个已加速"),
+                VIMLocalized(@"perf.running-boosted", @"%lu running · %lu boosted"),
                 (unsigned long)total, (unsigned long)boosted];
         } else {
             self.bottomSummaryBadge.stringValue = self.lastRunningState
-                ? VIMPerfText(@"VMware Tools appInfo", @"VMware Tools 监控")
-                : VIMPerfText(@"VM stopped", @"未开机");
+                ? VIMLocalized(@"perf.vmware-tools-appinfo", @"VMware Tools appInfo")
+                : VIMLocalized(@"perf.vm-stopped", @"VM stopped");
         }
     } else {
         NSUInteger enabledCount = 0;
@@ -2174,19 +2159,19 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         uint64_t prioPinned = MAX(self.hvdbtPrioPinned, (uint64_t)self.aotPinnedEntryCount);
         if (self.hvdbtPrioPromoted > 0 || prioPinned > 0) {
             self.bottomSummaryBadge.stringValue = [NSString stringWithFormat:
-                VIMPerfText(@"%lu/%lu on · %@ pg · %@ T2 · %@ pin", @"启用 %lu/%lu · %@ 页 · %@ 晋升 · %@ 锁定"),
+                VIMLocalized(@"perf.on-pg-t2-pin", @"%lu/%lu on · %@ pg · %@ T2 · %@ pin"),
                 (unsigned long)enabledCount, (unsigned long)self.priorityEntries.count,
                 VIMFormatCountWithCommas(prioPages),
                 VIMFormatCountWithCommas(self.hvdbtPrioPromoted),
                 VIMFormatCountWithCommas(prioPinned)];
         } else if (prioPages > 0) {
             self.bottomSummaryBadge.stringValue = [NSString stringWithFormat:
-                VIMPerfText(@"%lu enabled / %lu total · %@ PE pages", @"已启用 %lu / 共 %lu 项 · %@ PE 代码页"),
+                VIMLocalized(@"perf.enabled-total-pe-pages", @"%lu enabled / %lu total · %@ PE pages"),
                 (unsigned long)enabledCount, (unsigned long)self.priorityEntries.count,
                 VIMFormatCountWithCommas(prioPages)];
         } else {
             self.bottomSummaryBadge.stringValue = [NSString stringWithFormat:
-                VIMPerfText(@"%lu enabled / %lu total", @"已启用 %lu / 共 %lu 项"),
+                VIMLocalized(@"perf.enabled-total", @"%lu enabled / %lu total"),
                 (unsigned long)enabledCount, (unsigned long)self.priorityEntries.count];
         }
     }
@@ -2653,9 +2638,9 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     // Header meta strip
     NSString *osTitle = VIMGuestFriendlyName(guest);
     NSString *stateStr = !running
-        ? VIMPerfText(@"Stopped", @"已停止")
+        ? VIMLocalized(@"perf.stopped", @"Stopped")
         : (vmPaused
-           ? [NSString stringWithFormat:@"PID %d · %@", (int)pid, VIMPerfText(@"Paused", @"已暂停")]
+           ? [NSString stringWithFormat:@"PID %d · %@", (int)pid, VIMLocalized(@"perf.paused", @"Paused")]
            : [NSString stringWithFormat:@"PID %d · %@", (int)pid, VIMFormatUptime(uptimeSec)]);
     self.vmMetaLabel.stringValue = [NSString stringWithFormat:@"%@ · %@ · %lu vCPU · %.1f GB · %@",
                                     osTitle, isHVDBT ? @"HVDBT" : @"TCG",
@@ -2664,17 +2649,16 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     // ---- Update Card 1: CPU ----
     if (vmPaused) {
         self.cpuCard.valueLabel.stringValue = @"0.0%";
-        self.cpuCard.detailLabel.stringValue = VIMPerfText(@"VM paused (vCPUs frozen)", @"虚拟机已暂停（vCPU 已冻结）");
+        self.cpuCard.detailLabel.stringValue = VIMLocalized(@"perf.vm-paused-vcpus-frozen", @"VM paused (vCPUs frozen)");
         [self.cpuCard.graphView pushPrimary:0.0 secondary:0.0];
     } else if (running) {
         self.cpuCard.valueLabel.stringValue = [NSString stringWithFormat:@"%.1f%%", normCPUPct];
-        self.cpuCard.detailLabel.stringValue = [NSString stringWithFormat:VIMPerfText(@"Host %.0f%% / %lu00%% · Sys %.0f%% · %d threads",
-                                                                                      @"宿主机 %.0f%% / %lu00%% · 系统 %.0f%% · %d 线程"),
+        self.cpuCard.detailLabel.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.host-00-sys-threads", @"Host %.0f%% / %lu00%% · Sys %.0f%% · %d threads"),
                                                 totalCPUPct, (unsigned long)vcpus, sysRawPct, threadCount];
         [self.cpuCard.graphView pushPrimary:normCPUPct secondary:sysNormPct];
     } else {
         self.cpuCard.valueLabel.stringValue = @"0.0%";
-        self.cpuCard.detailLabel.stringValue = VIMPerfText(@"VM stopped", @"虚拟机未运行");
+        self.cpuCard.detailLabel.stringValue = VIMLocalized(@"perf.vm-stopped", @"VM stopped");
     }
 
     // ---- Update Card 2: Memory ----
@@ -2684,13 +2668,12 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     if (running && physFootprint > 0) {
         double footGB = (double)physFootprint / (1024.0 * 1024.0 * 1024.0);
         self.memCard.valueLabel.stringValue = VIMFormatBytesCompact(physFootprint);
-        self.memCard.detailLabel.stringValue = [NSString stringWithFormat:VIMPerfText(@"Guest %.1f GB · RSS %@ · Peak %@",
-                                                                                      @"客户机 %.1f GB · RSS %@ · 峰值 %@"),
+        self.memCard.detailLabel.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.guest-gb-rss-peak", @"Guest %.1f GB · RSS %@ · Peak %@"),
                                                 memLimitGB, VIMFormatBytesCompact(rssBytes), VIMFormatBytesCompact(peakFootprint)];
         [self.memCard.graphView pushPrimary:footGB secondary:0.0];
     } else {
         self.memCard.valueLabel.stringValue = @"0.0 MB";
-        self.memCard.detailLabel.stringValue = [NSString stringWithFormat:VIMPerfText(@"Allocated %.1f GB", @"已分配 %.1f GB"), memLimitGB];
+        self.memCard.detailLabel.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.allocated-gb", @"Allocated %.1f GB"), memLimitGB];
     }
 
     // ---- Update Card 3: Metal GPU & Display ----
@@ -2709,16 +2692,15 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     if (running) {
         self.gpuCard.valueLabel.stringValue = [NSString stringWithFormat:@"%lu FPS", (unsigned long)fps];
         if (pxW > 0 && pxH > 0) {
-            self.gpuCard.detailLabel.stringValue = [NSString stringWithFormat:VIMPerfText(@"%lux%lu @ %u%% · P50 %.1fms · P90 %.1fms · Drop %lu",
-                                                                                          @"%lux%lu @ %u%% · P50 %.1fms · P90 %.1fms · 合并 %lu"),
+            self.gpuCard.detailLabel.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.p50-p90-drop", @"%lux%lu @ %u%% · P50 %.1fms · P90 %.1fms · Drop %lu"),
                                                     (unsigned long)pxW, (unsigned long)pxH, scalePct, p50, p90, (unsigned long)coalesced];
         } else {
-            self.gpuCard.detailLabel.stringValue = VIMPerfText(@"Waiting for guest framebuffer…", @"等待客户机帧缓冲…");
+            self.gpuCard.detailLabel.stringValue = VIMLocalized(@"perf.waiting-for-guest-framebuffer", @"Waiting for guest framebuffer…");
         }
         [self.gpuCard.graphView pushPrimary:(double)fps secondary:0.0];
     } else {
         self.gpuCard.valueLabel.stringValue = @"0 FPS";
-        self.gpuCard.detailLabel.stringValue = VIMPerfText(@"Display inactive", @"显示未激活");
+        self.gpuCard.detailLabel.stringValue = VIMLocalized(@"perf.display-inactive", @"Display inactive");
     }
 
     // ---- Update Card 4: Storage I/O & Power ----
@@ -2729,17 +2711,16 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         self.ioCard.valueLabel.stringValue = VIMFormatRateMBs(totalBps);
         NSString *iopsPart = self.qmpBlockStatsFresh
             ? [NSString stringWithFormat:@"%.0f IOPS", self.qmpIOPS]
-            : VIMPerfText(@"Host I/O", @"宿主 I/O");
+            : VIMLocalized(@"perf.host-i-o", @"Host I/O");
         NSString *pwrPart = (powerWatts > 0.01)
             ? [NSString stringWithFormat:@"%.1f W", powerWatts]
             : @"—";
-        self.ioCard.detailLabel.stringValue = [NSString stringWithFormat:VIMPerfText(@"R %@ · W %@ · %@ · %@",
-                                                                                     @"读 %@ · 写 %@ · %@ · %@"),
+        self.ioCard.detailLabel.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.r-w", @"R %@ · W %@ · %@ · %@"),
                                                VIMFormatRateMBs(rdBps), VIMFormatRateMBs(wrBps), iopsPart, pwrPart];
         [self.ioCard.graphView pushPrimary:(rdBps / (1024.0 * 1024.0)) secondary:(wrBps / (1024.0 * 1024.0))];
     } else {
         self.ioCard.valueLabel.stringValue = @"0.0 MB/s";
-        self.ioCard.detailLabel.stringValue = VIMPerfText(@"No active I/O", @"无活动磁盘 I/O");
+        self.ioCard.detailLabel.stringValue = VIMLocalized(@"perf.no-active-i-o", @"No active I/O");
     }
 
     // ---- Update Section 3: HVDBT & AOT Optimization Engine Strip ----
@@ -2751,7 +2732,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     uint64_t prioPinned = MAX(self.hvdbtPrioPinned, (uint64_t)self.aotPinnedEntryCount);
 
     if (vmPaused) {
-        self.optBadgeLabel.stringValue = VIMPerfText(@"VM Paused (vCPUs Frozen)", @"虚拟机已暂停（vCPU 已冻结）");
+        self.optBadgeLabel.stringValue = VIMLocalized(@"perf.vm-paused-vcpus-frozen-2", @"VM Paused (vCPUs Frozen)");
         self.optBadgeLabel.textColor = NSColor.systemOrangeColor;
         self.kpiEngineValue.stringValue = isHVDBT ? @"HVDBT (Paused)" : @"QEMU TCG (Paused)";
         self.kpiEngineSub.stringValue = isHVDBT
@@ -2761,34 +2742,30 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         if (running && self.hvdbtTakenOver) {
             if (self.hvdbtPrioPromoted > 0) {
                 self.optBadgeLabel.stringValue = [NSString stringWithFormat:
-                    VIMPerfText(@"HVDBT Active · Tier-2 · AOT · Prio %@ T2 (%@ pin)",
-                                @"HVDBT 运行中 · Tier-2 · AOT · 优先 %@ 晋升 (%@ 锁定)"),
+                    VIMLocalized(@"perf.hvdbt-active-tier-2-aot-prio-t2-pin", @"HVDBT Active · Tier-2 · AOT · Prio %@ T2 (%@ pin)"),
                     VIMFormatCountWithCommas(self.hvdbtPrioPromoted),
                     VIMFormatCountWithCommas(prioPinned)];
             } else if (prioLoaded > 0) {
                 self.optBadgeLabel.stringValue = [NSString stringWithFormat:
-                    VIMPerfText(@"HVDBT Active · Tier-2 · AOT · %@ Prio pg",
-                                @"HVDBT 运行中 · Tier-2 · AOT · %@ 优先页"),
+                    VIMLocalized(@"perf.hvdbt-active-tier-2-aot-prio-pg", @"HVDBT Active · Tier-2 · AOT · %@ Prio pg"),
                     VIMFormatCountWithCommas(prioLoaded)];
             } else {
-                self.optBadgeLabel.stringValue = VIMPerfText(@"HVDBT Active · Fast-Flags · Tier-2 · AOT",
-                                                             @"HVDBT 运行中 · Fast-Flags · Tier-2 · AOT");
+                self.optBadgeLabel.stringValue = VIMLocalized(@"perf.hvdbt-active-fast-flags-tier-2-aot", @"HVDBT Active · Fast-Flags · Tier-2 · AOT");
             }
             self.optBadgeLabel.textColor = NSColor.systemGreenColor;
         } else if (running) {
-            self.optBadgeLabel.stringValue = VIMPerfText(@"Booting (TCG -> HVDBT handoff pending)",
-                                                         @"引导阶段（等待移交 HVDBT）");
+            self.optBadgeLabel.stringValue = VIMLocalized(@"perf.booting-tcg-hvdbt-handoff-pending", @"Booting (TCG -> HVDBT handoff pending)");
             self.optBadgeLabel.textColor = NSColor.systemOrangeColor;
         } else {
-            self.optBadgeLabel.stringValue = VIMPerfText(@"HVDBT Ready (VM Stopped)", @"HVDBT 就绪（未开机）");
+            self.optBadgeLabel.stringValue = VIMLocalized(@"perf.hvdbt-ready-vm-stopped", @"HVDBT Ready (VM Stopped)");
             self.optBadgeLabel.textColor = NSColor.secondaryLabelColor;
         }
         self.kpiEngineValue.stringValue = (running && self.hvdbtTakenOver)
-            ? [NSString stringWithFormat:VIMPerfText(@"HVDBT %lu/%lu", @"HVDBT %lu/%lu 核"), (unsigned long)MIN(joinedCount, vcpus), (unsigned long)vcpus]
+            ? [NSString stringWithFormat:VIMLocalized(@"perf.hvdbt", @"HVDBT %lu/%lu"), (unsigned long)MIN(joinedCount, vcpus), (unsigned long)vcpus]
             : @"HVDBT";
         self.kpiEngineSub.stringValue = [NSString stringWithFormat:@"x87: %@ · TSO", x87Mode];
     } else {
-        self.optBadgeLabel.stringValue = VIMPerfText(@"Pure TCG Emulation", @"纯 TCG 模拟模式");
+        self.optBadgeLabel.stringValue = VIMLocalized(@"perf.pure-tcg-emulation", @"Pure TCG Emulation");
         self.optBadgeLabel.textColor = NSColor.systemOrangeColor;
         self.kpiEngineValue.stringValue = @"QEMU TCG";
         self.kpiEngineSub.stringValue = [NSString stringWithFormat:@"%lu vCPU", (unsigned long)vcpus];
@@ -2799,21 +2776,21 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         double aotFrac = (double)self.aotFileBytes / (double)kVIMAOTDefaultBudgetBytes;
         self.kpiAOTValue.stringValue = [NSString stringWithFormat:@"%@ / 512M", VIMFormatBytesCompact(self.aotFileBytes)];
         if (prioPinned > 0) {
-            self.kpiAOTSub.stringValue = [NSString stringWithFormat:VIMPerfText(@"%@ blk · %@ pinned", @"共 %@ 块 · %@ 锁定"),
+            self.kpiAOTSub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.blk-pinned", @"%@ blk · %@ pinned"),
                                           VIMFormatCountWithCommas(self.aotEntryCount),
                                           VIMFormatCountWithCommas(prioPinned)];
         } else {
-            self.kpiAOTSub.stringValue = [NSString stringWithFormat:VIMPerfText(@"%@ blocks (v2)", @"共 %@ 个块"),
+            self.kpiAOTSub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.blocks-v2", @"%@ blocks (v2)"),
                                           VIMFormatCountWithCommas(self.aotEntryCount)];
         }
         self.kpiAOTMeter.fraction = aotFrac;
         self.clearAOTButton.enabled = !running;
     } else {
-        self.kpiAOTValue.stringValue = VIMPerfText(@"Empty", @"未生成");
+        self.kpiAOTValue.stringValue = VIMLocalized(@"perf.empty", @"Empty");
         self.kpiAOTSub.stringValue = prioPinned > 0
-            ? [NSString stringWithFormat:VIMPerfText(@"%@ pinned (pending save)", @"%@ 锁定（待落盘）"),
+            ? [NSString stringWithFormat:VIMLocalized(@"perf.pinned-pending-save", @"%@ pinned (pending save)"),
                VIMFormatCountWithCommas(prioPinned)]
-            : VIMPerfText(@"0 blocks on disk", @"磁盘 0 块（关机落盘）");
+            : VIMLocalized(@"perf.0-blocks-on-disk", @"0 blocks on disk");
         self.kpiAOTMeter.fraction = 0.0;
         self.clearAOTButton.enabled = NO;
     }
@@ -2822,14 +2799,14 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     if (self.aotValid) {
         uint64_t t1Count = (self.aotEntryCount >= self.aotT2EntryCount) ? (self.aotEntryCount - self.aotT2EntryCount) : 0;
         double t2Share = self.aotEntryCount > 0 ? ((double)self.aotT2EntryCount * 100.0 / (double)self.aotEntryCount) : 0.0;
-        self.kpiTier2Value.stringValue = [NSString stringWithFormat:VIMPerfText(@"%@ loops", @"%@ 热循环"),
+        self.kpiTier2Value.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.loops", @"%@ loops"),
                                           VIMFormatCountWithCommas(self.aotT2EntryCount)];
         if (running && (self.hvdbtPrioPromoted > 0 || self.hvdbtPrioMatched > 0)) {
-            self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMPerfText(@"Prio %@ T2 · %@ match", @"优先 %@ 晋升 · %@ 命中"),
+            self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.prio-t2-match", @"Prio %@ T2 · %@ match"),
                                             VIMFormatCountWithCommas(self.hvdbtPrioPromoted),
                                             VIMFormatCountWithCommas(self.hvdbtPrioMatched)];
         } else if (prioPinned > 0) {
-            self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMPerfText(@"T1 %@ · %@ pinned", @"T1 %@ · %@ 锁定"),
+            self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.t1-pinned", @"T1 %@ · %@ pinned"),
                                             VIMFormatCountWithCommas(t1Count),
                                             VIMFormatCountWithCommas(prioPinned)];
         } else {
@@ -2838,16 +2815,16 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         }
     } else if (running && (self.hvdbtPrioPromoted > 0 || self.hvdbtPrioMatched > 0 || prioLoaded > 0)) {
         self.kpiTier2Value.stringValue = self.hvdbtPrioPromoted > 0
-            ? [NSString stringWithFormat:VIMPerfText(@"%@ prio T2", @"%@ 优先循环"),
+            ? [NSString stringWithFormat:VIMLocalized(@"perf.prio-t2", @"%@ prio T2"),
                VIMFormatCountWithCommas(self.hvdbtPrioPromoted)]
-            : [NSString stringWithFormat:VIMPerfText(@"%@ prio pg", @"%@ 优先页"),
+            : [NSString stringWithFormat:VIMLocalized(@"perf.prio-pg", @"%@ prio pg"),
                VIMFormatCountWithCommas(prioLoaded)];
-        self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMPerfText(@"%@ match · %@ pin", @"%@ 命中 · %@ 锁定"),
+        self.kpiTier2Sub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.match-pin", @"%@ match · %@ pin"),
                                         VIMFormatCountWithCommas(self.hvdbtPrioMatched),
                                         VIMFormatCountWithCommas(prioPinned)];
     } else {
         self.kpiTier2Value.stringValue = @"—";
-        self.kpiTier2Sub.stringValue = VIMPerfText(@"Awaiting AOT save", @"等待首次 AOT 落盘");
+        self.kpiTier2Sub.stringValue = VIMLocalized(@"perf.awaiting-aot-save", @"Awaiting AOT save");
     }
 
     uint64_t prioSig = prioLoaded ^ (self.hvdbtPrioMatched << 13) ^ (self.hvdbtPrioPromoted << 26) ^ (prioPinned << 39);
@@ -2862,16 +2839,16 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     // KPI 4: Code Cache Ring & Evictions
     if (running && self.hvdbtRingEvictions > 0 && self.hvdbtLastSlotCCCap > 0) {
         double ccPct = ((double)self.hvdbtLastSlotCCUsed * 100.0) / (double)self.hvdbtLastSlotCCCap;
-        self.kpiCacheValue.stringValue = [NSString stringWithFormat:VIMPerfText(@"%llu evicts", @"%llu 次驱逐"),
+        self.kpiCacheValue.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.evicts", @"%llu evicts"),
                                           self.hvdbtRingEvictions];
-        self.kpiCacheSub.stringValue = [NSString stringWithFormat:VIMPerfText(@"Slot %.0f%% · %@ blk", @"槽满 %.0f%% · %@ 块"),
+        self.kpiCacheSub.stringValue = [NSString stringWithFormat:VIMLocalized(@"perf.slot-blk", @"Slot %.0f%% · %@ blk"),
                                         ccPct, VIMFormatCountWithCommas(self.hvdbtLastSlotBlkUsed)];
     } else if (running && self.hvdbtTakenOver) {
-        self.kpiCacheValue.stringValue = VIMPerfText(@"0 evicts", @"0 次驱逐");
-        self.kpiCacheSub.stringValue = VIMPerfText(@"Ring healthy (no thrash)", @"Code Cache 无抖动");
+        self.kpiCacheValue.stringValue = VIMLocalized(@"perf.0-evicts", @"0 evicts");
+        self.kpiCacheSub.stringValue = VIMLocalized(@"perf.ring-healthy-no-thrash", @"Ring healthy (no thrash)");
     } else {
         self.kpiCacheValue.stringValue = @"—";
-        self.kpiCacheSub.stringValue = VIMPerfText(@"256 MB 4-slot ring", @"4 槽环形代码缓存");
+        self.kpiCacheSub.stringValue = VIMLocalized(@"perf.256-mb-4-slot-ring", @"256 MB 4-slot ring");
     }
 
     // KPI 5: Power, Wakeups & GPU Pipeline / Tools
@@ -2882,15 +2859,15 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         } else if (ipcVal > 0.01) {
             pwrHead = [NSString stringWithFormat:@"%.2f IPC · %.0f/s", ipcVal, wakeupsPerSec];
         } else {
-            pwrHead = [NSString stringWithFormat:VIMPerfText(@"%.0f wkup/s", @"%.0f 唤醒/秒"), wakeupsPerSec];
+            pwrHead = [NSString stringWithFormat:VIMLocalized(@"perf.wkup-s", @"%.0f wkup/s"), wakeupsPerSec];
         }
         self.kpiPowerValue.stringValue = pwrHead;
         NSString *gpuPart = self.gpuSVGA3DReady
             ? (self.gpuPipelineCompiles > 0 ? [NSString stringWithFormat:@"SVGA3D(%llu)", self.gpuPipelineCompiles] : @"SVGA3D")
             : (self.machine.windowsGuest ? @"SVGA" : @"Metal");
         NSString *toolsPart = vmtoolsOK
-            ? VIMPerfText(@"Tools OK", @"Tools 已连")
-            : VIMPerfText(@"Tools off", @"Tools 未连");
+            ? VIMLocalized(@"perf.tools-ok", @"Tools OK")
+            : VIMLocalized(@"perf.tools-off", @"Tools off");
         self.kpiPowerSub.stringValue = [NSString stringWithFormat:@"%@ · %@", gpuPart, toolsPart];
     } else {
         self.kpiPowerValue.stringValue = @"0.0 W";
@@ -2937,12 +2914,11 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     if (!aotPath.length || ![NSFileManager.defaultManager fileExistsAtPath:aotPath]) return;
 
     NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = VIMPerfText(@"Move AOT Cache to Trash?", @"将 AOT 缓存移至废纸篓？");
-    alert.informativeText = [NSString stringWithFormat:VIMPerfText(@"This moves %@ (%@) to the Trash. HVDBT will rebuild it automatically on the next boot.",
-                                                                   @"将把 %@（%@）移入废纸篓（安全可恢复），下次开机 HVDBT 会自动重新生成缓存。"),
+    alert.messageText = VIMLocalized(@"perf.move-aot-cache-to-trash", @"Move AOT Cache to Trash?");
+    alert.informativeText = [NSString stringWithFormat:VIMLocalized(@"perf.this-moves-to-the-trash-hvdbt-will-rebuild-it-au", @"This moves %@ (%@) to the Trash. HVDBT will rebuild it automatically on the next boot."),
                              aotPath.lastPathComponent, VIMFormatBytesCompact(self.aotFileBytes)];
-    [alert addButtonWithTitle:VIMPerfText(@"Move to Trash", @"移至废纸篓")];
-    [alert addButtonWithTitle:VIMPerfText(@"Cancel", @"取消")];
+    [alert addButtonWithTitle:VIMLocalized(@"perf.move-to-trash", @"Move to Trash")];
+    [alert addButtonWithTitle:VIMLocalized(@"perf.cancel", @"Cancel")];
     [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse resp) {
         if (resp != NSAlertFirstButtonReturn) return;
         NSError *err = nil;
@@ -2996,20 +2972,16 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     self.procRefreshButton.enabled = self.lastRunningState && self.lastToolsConnected;
 
     if (!self.lastRunningState) {
-        self.procSourceLabel.stringValue = VIMPerfText(@"VM stopped", @"虚拟机未运行");
-        self.emptyProcLabel.stringValue = VIMPerfText(@"Start the virtual machine to view live Windows processes and their optimization tiers.",
-                                                      @"启动虚拟机后可实时查看客户机进程列表及每个进程的优化等级。");
+        self.procSourceLabel.stringValue = VIMLocalized(@"perf.vm-stopped", @"VM stopped");
+        self.emptyProcLabel.stringValue = VIMLocalized(@"perf.start-the-virtual-machine-to-view-live-windows-p", @"Start the VM to view live Windows processes and their optimization tiers.");
         self.emptyProcLabel.hidden = NO;
     } else if (!self.lastToolsConnected) {
-        self.procSourceLabel.stringValue = VIMPerfText(@"VMware Tools disconnected", @"VMware Tools 未连接");
-        self.emptyProcLabel.stringValue = VIMPerfText(@"Waiting for VMware Tools (appInfo) to connect…",
-                                                      @"正在等待 VMware Tools (appInfo) 建立连接…");
+        self.procSourceLabel.stringValue = VIMLocalized(@"perf.vmware-tools-disconnected", @"VMware Tools disconnected");
+        self.emptyProcLabel.stringValue = VIMLocalized(@"perf.waiting-for-vmware-tools-appinfo-to-connect", @"Waiting for VMware Tools (appInfo) to connect…");
         self.emptyProcLabel.hidden = NO;
     } else if (self.rawGuestProcesses.count == 0) {
-        self.procSourceLabel.stringValue = VIMPerfText(@"VMware Tools connected · Awaiting appInfo",
-                                                       @"VMware Tools 已连接 · 等待 appInfo 上报");
-        self.emptyProcLabel.stringValue = VIMPerfText(@"Waiting for VMware Tools appInfo snapshot… Click Refresh (older XP Tools may not include appInfo).",
-                                                      @"正在获取 VMware Tools 进程快照… 可点右上角“刷新”（老版 XP Tools 可能不含 appInfo 插件）。");
+        self.procSourceLabel.stringValue = VIMLocalized(@"perf.vmware-tools-connected-awaiting-appinfo", @"VMware Tools connected · Awaiting appInfo");
+        self.emptyProcLabel.stringValue = VIMLocalized(@"perf.waiting-for-vmware-tools-appinfo-snapshot-click", @"Waiting for VMware Tools appInfo snapshot… Click Refresh (older XP Tools may not include appInfo).");
         self.emptyProcLabel.hidden = NO;
     } else {
         NSString *timeShort = @"";
@@ -3019,13 +2991,13 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         }
         BOOL isVix = [[self.rawGuestProcesses.firstObject objectForKey:@"source"] isEqualToString:@"vix"];
         NSString *srcName = isVix
-            ? VIMPerfText(@"VMware Tools Live", @"VMware Tools 实时")
-            : VIMPerfText(@"VMware Tools appInfo", @"VMware Tools appInfo");
+            ? VIMLocalized(@"perf.vmware-tools-live", @"VMware Tools Live")
+            : VIMLocalized(@"perf.vmware-tools-appinfo", @"VMware Tools appInfo");
         self.procSourceLabel.stringValue = timeShort.length
             ? [NSString stringWithFormat:@"%@ · %@", srcName, timeShort]
             : srcName;
         if (self.filteredGuestProcesses.count == 0) {
-            self.emptyProcLabel.stringValue = VIMPerfText(@"No running processes match your filter.", @"没有匹配的运行中进程。");
+            self.emptyProcLabel.stringValue = VIMLocalized(@"perf.no-running-processes-match-your-filter", @"No running processes match your filter.");
             self.emptyProcLabel.hidden = NO;
         } else {
             self.emptyProcLabel.hidden = YES;
@@ -3117,9 +3089,8 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = NO;
     panel.allowsMultipleSelection = YES;
-    panel.prompt = VIMPerfText(@"Add", @"添加");
-    panel.message = VIMPerfText(@"Choose one or more executables (.exe / .dll) from macOS to add by filename.",
-                                @"从 Mac 本地选择一个或多个可执行文件（按文件名加入加速名单）。");
+    panel.prompt = VIMLocalized(@"perf.add", @"Add");
+    panel.message = VIMLocalized(@"perf.choose-one-or-more-executables-exe-dll-from-maco", @"Choose one or more executables (.exe / .dll) from macOS to add by filename.");
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
         if (result != NSModalResponseOK) return;
         for (NSURL *url in panel.URLs) {
@@ -3285,26 +3256,26 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         NSColor *tierColor = NSColor.secondaryLabelColor;
         NSFontWeight weight = NSFontWeightMedium;
         if (!self.lastIsHVDBT) {
-            tierText = VIMPerfText(@"○ Standard (QEMU TCG)", @"○ 标准 (QEMU TCG)");
+            tierText = VIMLocalized(@"perf.standard-qemu-tcg", @"○ Standard (QEMU TCG)");
             tierColor = NSColor.secondaryLabelColor;
         } else if (boosted) {
             weight = NSFontWeightSemibold;
             if (isMax) {
                 tierText = activeInEnv
-                    ? VIMPerfText(@"● Max (Tier-2 + AOT Pin)", @"● 极限 (Tier-2 + AOT 锁定)")
-                    : VIMPerfText(@"◐ Max (Next Boot)", @"◐ 极限 (下次启动生效)");
+                    ? VIMLocalized(@"perf.max-tier-2-aot-pin", @"● Max (Tier-2 + AOT Pin)")
+                    : VIMLocalized(@"perf.max-next-boot", @"◐ Max (Next Boot)");
                 tierColor = NSColor.systemOrangeColor;
             } else {
                 tierText = activeInEnv
-                    ? VIMPerfText(@"● High (Tier-2 Priority)", @"● 优先 (Tier-2 快速晋升)")
-                    : VIMPerfText(@"◐ High (Next Boot)", @"◐ 优先 (下次启动生效)");
+                    ? VIMLocalized(@"perf.high-tier-2-priority", @"● High (Tier-2 Priority)")
+                    : VIMLocalized(@"perf.high-next-boot", @"◐ High (Next Boot)");
                 tierColor = NSColor.systemBlueColor;
             }
         } else if (self.hvdbtTakenOver) {
-            tierText = VIMPerfText(@"● Standard (HVDBT Tier-1/2)", @"● 标准 (HVDBT Tier-1/2)");
+            tierText = VIMLocalized(@"perf.standard-hvdbt-tier-1-2", @"● Standard (HVDBT Tier-1/2)");
             tierColor = NSColor.systemGreenColor;
         } else {
-            tierText = VIMPerfText(@"○ Booting (TCG -> HVDBT)", @"○ 引导中 (等待移交 HVDBT)");
+            tierText = VIMLocalized(@"perf.booting-tcg-hvdbt", @"○ Booting (TCG -> HVDBT)");
             tierColor = NSColor.secondaryLabelColor;
         }
         NSTextField *lbl = VIMMakeLabel(tierText, 11.0, weight, tierColor, NO);
@@ -3320,8 +3291,8 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
 
     if ([cid isEqualToString:@"proc_action"]) {
         NSString *title = boosted
-            ? VIMPerfText(@"Boosted ✓", @"已加速 ✓")
-            : VIMPerfText(@"+ Boost", @"+ 加速");
+            ? VIMLocalized(@"perf.boosted", @"Boosted ✓")
+            : VIMLocalized(@"perf.boost", @"+ Boost");
         NSButton *btn = [NSButton buttonWithTitle:title target:self action:@selector(toggleProcessBoost:)];
         btn.translatesAutoresizingMaskIntoConstraints = NO;
         btn.bezelStyle = NSBezelStyleRounded;
@@ -3393,8 +3364,8 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         pop.controlSize = NSControlSizeSmall;
         pop.font = [NSFont systemFontOfSize:11.0 weight:NSFontWeightRegular];
         [pop addItemsWithTitles:@[
-            VIMPerfText(@"Max (Tier-2 + AOT Pin)", @"极限 (Tier-2 优先 + AOT 锁定)"),
-            VIMPerfText(@"High (Tier-2 Priority)", @"优先 (Tier-2 快速晋升)"),
+            VIMLocalized(@"perf.max-tier-2-aot-pin-2", @"Max (Tier-2 + AOT Pin)"),
+            VIMLocalized(@"perf.high-tier-2-priority-2", @"High (Tier-2 Priority)"),
         ]];
         [pop selectItemAtIndex:[entry[@"Level"] isEqualToString:@"high"] ? 1 : 0];
         pop.enabled = enabled;
@@ -3415,34 +3386,33 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         NSColor *color = NSColor.secondaryLabelColor;
         NSString *tip = nil;
         if (!enabled) {
-            text = VIMPerfText(@"Disabled", @"已停用");
+            text = VIMLocalized(@"perf.disabled", @"Disabled");
             color = NSColor.tertiaryLabelColor;
         } else if (self.lastRunningState) {
             if ([self isEntryActiveInRunningEnv:entry]) {
                 uint64_t prioPages = MAX(self.hvdbtPrioLoaded, (uint64_t)self.prioSidecarPageCount);
                 uint64_t prioPinned = MAX(self.hvdbtPrioPinned, (uint64_t)self.aotPinnedEntryCount);
                 if (self.hvdbtPrioPromoted > 0) {
-                    text = VIMPerfText(@"● Boosted", @"● 已加速");
+                    text = VIMLocalized(@"perf.boosted-2", @"● Boosted");
                     color = NSColor.systemGreenColor;
                 } else {
-                    text = VIMPerfText(@"● Active", @"● 已生效");
+                    text = VIMLocalized(@"perf.active", @"● Active");
                     color = NSColor.systemGreenColor;
                 }
                 if (prioPages > 0 || self.hvdbtPrioMatched > 0 || self.hvdbtPrioPromoted > 0 || prioPinned > 0) {
                     tip = [NSString stringWithFormat:
-                           VIMPerfText(@"PE pages loaded: %@ · Matched: %@ · Tier-2 promoted: %@ · AOT pinned: %@",
-                                       @"已加载 PE 页：%@ · 命中：%@ · Tier-2 晋升：%@ · AOT 锁定：%@"),
+                           VIMLocalized(@"perf.pe-pages-loaded-matched-tier-2-promoted-aot-pinn", @"PE pages loaded: %@ · Matched: %@ · Tier-2 promoted: %@ · AOT pinned: %@"),
                            VIMFormatCountWithCommas(prioPages),
                            VIMFormatCountWithCommas(self.hvdbtPrioMatched),
                            VIMFormatCountWithCommas(self.hvdbtPrioPromoted),
                            VIMFormatCountWithCommas(prioPinned)];
                 }
             } else {
-                text = VIMPerfText(@"● Next Boot", @"● 下次启动生效");
+                text = VIMLocalized(@"perf.next-boot", @"● Next Boot");
                 color = NSColor.systemOrangeColor;
             }
         } else {
-            text = VIMPerfText(@"Ready", @"就绪");
+            text = VIMLocalized(@"perf.ready", @"Ready");
             color = NSColor.systemBlueColor;
         }
         NSTextField *lbl = VIMMakeLabel(text, 11.0, NSFontWeightMedium, color, NO);
@@ -3464,7 +3434,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         rm.translatesAutoresizingMaskIntoConstraints = NO;
         rm.bordered = NO;
         rm.contentTintColor = NSColor.tertiaryLabelColor;
-        rm.toolTip = VIMPerfText(@"Remove", @"移除");
+        rm.toolTip = VIMLocalized(@"perf.remove", @"Remove");
         NSView *wrap = [[NSView alloc] initWithFrame:NSZeroRect];
         [wrap addSubview:rm];
         [NSLayoutConstraint activateConstraints:@[

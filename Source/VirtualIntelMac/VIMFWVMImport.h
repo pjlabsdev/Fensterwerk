@@ -3,6 +3,7 @@
 // Gelesen wird nur die Konfigurationsdatei (config.plist oder .vmx), nie eine Platte, und nichts wird veraendert.
 #pragma once
 #import "VIMFWIdentity.h"
+#import "VIMLocalizedString.h"
 
 /// Ergebnis: "Werte" mit den Schluesseln aus VIMFWIdentityKeys() und MACAddress (nur gueltige Werte),
 /// "Hinweise" (Array von Text), "Name" (Anzeigename der VM), "Art" ("UTM" oder "VMware").
@@ -65,7 +66,7 @@ static inline NSDictionary *VIMFWImportResult(NSString *kind, NSString *name, NS
     // Nur Gueltiges bleibt. Alles andere faellt weg, mit Hinweis.
     for (NSString *key in values.allKeys) {
         if ([key isEqual:@"MACAddress"] ? !VIMFWNormalMAC(values[key]) : !VIMFWIdentityValid(key, values[key]) || ![values[key] length]) {
-            [notes addObject:[NSString stringWithFormat:@"%@: Wert der VM ist nicht verwendbar", key]]; [values removeObjectForKey:key];
+            [notes addObject:[NSString stringWithFormat:VIMLocalized(@"fw.source.unusable", @"%@: the VM’s value can’t be used"), key]]; [values removeObjectForKey:key];
         }
     }
     return @{@"Art": kind, @"Name": name ?: @"", @"Werte": values, @"Hinweise": notes};
@@ -78,12 +79,12 @@ static inline NSDictionary *VIMFWImportResult(NSString *kind, NSString *name, NS
 static inline NSDictionary *VIMFWImportUTM(NSDictionary *plist, NSError **error) {
     NSDictionary *info = [plist[@"Information"] isKindOfClass:NSDictionary.class] ? plist[@"Information"] : nil;
     NSDictionary *system = [plist[@"System"] isKindOfClass:NSDictionary.class] ? plist[@"System"] : @{};
-    if (!info && !plist[@"QEMU"]) { if (error) *error = VIMFWImportError(@"Das ist keine UTM-Konfiguration."); return nil; }
+    if (!info && !plist[@"QEMU"]) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.not-utm", @"This is not a UTM configuration.")); return nil; }
     NSMutableDictionary *v = [NSMutableDictionary dictionary]; NSMutableArray *notes = [NSMutableArray array];
     NSString *uuid = [info[@"UUID"] isKindOfClass:NSString.class] ? [info[@"UUID"] uppercaseString] : nil;
     NSArray *networks = [plist[@"Network"] isKindOfClass:NSArray.class] ? plist[@"Network"] : @[];
     NSString *mac = networks.count && [networks[0] isKindOfClass:NSDictionary.class] ? VIMFWNormalMAC(networks[0][@"MacAddress"]) : nil;
-    if (mac) v[@"MACAddress"] = mac; else [notes addObject:@"MACAddress: keine Netzwerkkarte mit eigener MAC-Adresse gefunden"];
+    if (mac) v[@"MACAddress"] = mac; else [notes addObject:VIMLocalized(@"fw.source.no-mac", @"MACAddress: no network card with its own MAC address found")];
     NSDictionary *qemu = [plist[@"QEMU"] isKindOfClass:NSDictionary.class] ? plist[@"QEMU"] : @{};
     NSArray *args = [qemu[@"AdditionalArguments"] isKindOfClass:NSArray.class] ? qemu[@"AdditionalArguments"] : @[];
     NSDictionary *smbios = nil;
@@ -94,8 +95,8 @@ static inline NSDictionary *VIMFWImportUTM(NSDictionary *plist, NSError **error)
     if (smbios[@"serial"]) v[@"SystemSerial"] = smbios[@"serial"];
     if (!smbios[@"manufacturer"] && !smbios[@"product"]) {
         NSString *product = [target hasPrefix:@"q35"] ? @"Standard PC (Q35 + ICH9, 2009)" : [target isEqual:@"pc"] || [target hasPrefix:@"pc-i440fx"] ? @"Standard PC (i440FX + PIIX, 1996)" : nil;
-        if (product) { v[@"SystemManufacturer"] = @"QEMU"; v[@"SystemProduct"] = product; [notes addObject:@"Hersteller und Modell: Vorgabe von QEMU, in der Konfiguration nicht eingetragen"]; }
-        else [notes addObject:@"Hersteller und Modell: in der Konfiguration nicht eingetragen"];
+        if (product) { v[@"SystemManufacturer"] = @"QEMU"; v[@"SystemProduct"] = product; [notes addObject:VIMLocalized(@"fw.source.qemu-default", @"Manufacturer and model: QEMU default, not set in the configuration")]; }
+        else [notes addObject:VIMLocalized(@"fw.source.no-model", @"Manufacturer and model: not set in the configuration")];
     }
     // Eine eigene UUID im SMBIOS-Argument geht der UUID der VM vor.
     NSString *own = smbios[@"uuid"] ? [smbios[@"uuid"] uppercaseString] : nil;
@@ -105,9 +106,9 @@ static inline NSDictionary *VIMFWImportUTM(NSDictionary *plist, NSError **error)
     // System > CPU ist das QEMU-CPU-Modell ("Skylake-Client"). "default" und "host" sind keine Vorlage.
     NSString *model = [system[@"CPU"] isKindOfClass:NSString.class] ? system[@"CPU"] : @"";
     if (VIMFWCPUTemplateValid(model)) v[@"CPUTemplate"] = model;
-    else if (model.length && ![@[@"default", @"host", @"max"] containsObject:model]) [notes addObject:[NSString stringWithFormat:@"CPU-Vorlage: „%@“ kennt die QEMU-Laufzeit von Fensterwerk nicht", model]];
-    else [notes addObject:@"CPU-Vorlage: UTM nutzt hier kein festes CPU-Modell"];
-    [notes addObject:@"Seriennummer der Platte und CPUID Leaf 1: stehen nicht in der Konfiguration"];
+    else if (model.length && ![@[@"default", @"host", @"max"] containsObject:model]) [notes addObject:[NSString stringWithFormat:VIMLocalized(@"fw.source.template-unknown", @"CPU template: Fensterwerk’s QEMU runtime does not know “%@”"), model]];
+    else [notes addObject:VIMLocalized(@"fw.source.template-none", @"CPU template: UTM does not use a fixed CPU model here")];
+    [notes addObject:VIMLocalized(@"fw.source.utm-missing", @"Disk serial number and CPUID leaf 1: not in the configuration")];
     return VIMFWImportResult(@"UTM", [info[@"Name"] isKindOfClass:NSString.class] ? info[@"Name"] : @"", v, notes);
 }
 
@@ -132,18 +133,18 @@ static inline NSDictionary<NSString *, NSString *> *VIMFWParseVMX(NSString *text
 /// Die Seriennummer bildet VMware daraus ("VMware-" und die 16 Byte). Hersteller ist "VMware, Inc.".
 static inline NSDictionary *VIMFWImportVMware(NSString *vmx, NSError **error) {
     NSDictionary *c = VIMFWParseVMX(vmx);
-    if (!c[@"displayname"] && !c[@"uuid.bios"] && !c[@"guestos"]) { if (error) *error = VIMFWImportError(@"Das ist keine VMware-Konfiguration."); return nil; }
+    if (!c[@"displayname"] && !c[@"uuid.bios"] && !c[@"guestos"]) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.not-vmware", @"This is not a VMware configuration.")); return nil; }
     NSMutableDictionary *v = [NSMutableDictionary dictionary]; NSMutableArray *notes = [NSMutableArray array];
     NSString *bios = c[@"uuid.bios"];
     NSString *hex = [[[bios stringByReplacingOccurrencesOfString:@" " withString:@""] stringByReplacingOccurrencesOfString:@"-" withString:@""] uppercaseString];
     NSString *uuid = VIMFWUUIDFromHex(hex);
     if (uuid) { v[@"SystemUUID"] = uuid; v[@"SystemSerial"] = [@"VMware-" stringByAppendingString:bios]; }
-    else [notes addObject:@"SystemUUID, SystemSerial: kein uuid.bios in der Konfiguration (VMware vergibt sie beim ersten Start)"];
+    else [notes addObject:VIMLocalized(@"fw.source.no-uuid", @"SystemUUID, SystemSerial: no uuid.bios in the configuration (VMware assigns it at the first start)")];
     v[@"SystemManufacturer"] = @"VMware, Inc.";
-    [notes addObject:@"Modell: steht nicht in der Konfiguration, es hängt von der Hardwareversion ab. Bitte von Hand eintragen, falls nötig"];
+    [notes addObject:VIMLocalized(@"fw.source.vmware-model", @"Model: not in the configuration, it depends on the hardware version. Enter it by hand if needed")];
     NSString *mac = nil;
     for (NSString *key in @[@"ethernet0.address", @"ethernet0.generatedaddress"]) if (!mac) mac = VIMFWNormalMAC(c[key]);
-    if (mac) v[@"MACAddress"] = mac; else [notes addObject:@"MACAddress: keine Netzwerkkarte mit eigener MAC-Adresse gefunden"];
+    if (mac) v[@"MACAddress"] = mac; else [notes addObject:VIMLocalized(@"fw.source.no-mac", @"MACAddress: no network card with its own MAC address found")];
     if (c[@"cpuid.brandstring"]) v[@"CPUModel"] = c[@"cpuid.brandstring"];
     NSArray *regs = @[@"eax", @"ebx", @"ecx", @"edx"]; NSUInteger fixed = 0;
     for (NSString *r in regs) {
@@ -154,9 +155,9 @@ static inline NSDictionary *VIMFWImportVMware(NSString *vmx, NSError **error) {
         for (NSUInteger i = 0; i < 32 && ok; i++) { unichar ch = [bits characterAtIndex:i]; if (ch != '0' && ch != '1') ok = NO; else x = (x << 1) | (ch == '1' ? 1u : 0u); }
         if (ok) { v[[@"CPUID1" stringByAppendingString:r.uppercaseString]] = [NSString stringWithFormat:@"%08X", x]; fixed++; }
     }
-    if (!fixed) [notes addObject:@"CPUID Leaf 1: nicht festgelegt, VMware gibt den Prozessor des Macs weiter"];
-    if (!v[@"CPUModel"]) [notes addObject:@"CPU-Modell: nicht festgelegt"];
-    [notes addObject:@"Seriennummer der Platte: steht nicht in der Konfiguration"];
+    if (!fixed) [notes addObject:VIMLocalized(@"fw.source.vmware-cpuid", @"CPUID leaf 1: not set, VMware passes on the Mac’s processor")];
+    if (!v[@"CPUModel"]) [notes addObject:VIMLocalized(@"fw.source.vmware-cpu", @"CPU model: not set")];
+    [notes addObject:VIMLocalized(@"fw.source.vmware-disk", @"Disk serial number: not in the configuration")];
     return VIMFWImportResult(@"VMware", c[@"displayname"] ?: @"", v, notes);
 }
 
@@ -165,22 +166,22 @@ static inline NSDictionary *VIMFWImportVMware(NSString *vmx, NSError **error) {
 /// Waehlt aus einer UTM-VM (.utm), einer VMware-VM (.vmwarevm), einer config.plist oder einer .vmx die Konfiguration und liest sie.
 static inline NSDictionary *VIMFWImportVM(NSURL *url, NSError **error) {
     NSFileManager *fm = NSFileManager.defaultManager; BOOL dir = NO;
-    if (![fm fileExistsAtPath:url.path isDirectory:&dir]) { if (error) *error = VIMFWImportError(@"Die Datei gibt es nicht."); return nil; }
+    if (![fm fileExistsAtPath:url.path isDirectory:&dir]) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.no-file", @"The file does not exist.")); return nil; }
     NSURL *file = url;
     if (dir) {
         NSURL *plist = [url URLByAppendingPathComponent:@"config.plist"]; file = nil;
         if ([fm fileExistsAtPath:plist.path]) file = plist;
         else for (NSString *n in [fm contentsOfDirectoryAtPath:url.path error:nil] ?: @[]) if ([n.pathExtension.lowercaseString isEqual:@"vmx"]) { file = [url URLByAppendingPathComponent:n]; break; }
-        if (!file) { if (error) *error = VIMFWImportError(@"In dem Ordner liegt weder eine config.plist (UTM) noch eine .vmx-Datei (VMware)."); return nil; }
+        if (!file) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.no-config", @"The folder contains neither a config.plist (UTM) nor a .vmx file (VMware).")); return nil; }
     }
     NSNumber *size = nil; [file getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
-    if (!size || size.unsignedLongLongValue > 4u << 20) { if (error) *error = VIMFWImportError(@"Die Konfiguration ist leer oder größer als 4 MB."); return nil; }
-    NSData *d = [NSData dataWithContentsOfURL:file]; if (!d) { if (error) *error = VIMFWImportError(@"Die Konfiguration lässt sich nicht lesen."); return nil; }
+    if (!size || size.unsignedLongLongValue > 4u << 20) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.size", @"The configuration is empty or larger than 4 MB.")); return nil; }
+    NSData *d = [NSData dataWithContentsOfURL:file]; if (!d) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.unreadable", @"The configuration can’t be read.")); return nil; }
     if ([file.pathExtension.lowercaseString isEqual:@"vmx"]) {
         NSString *t = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
         return t ? VIMFWImportVMware(t, error) : nil;
     }
     id p = [NSPropertyListSerialization propertyListWithData:d options:NSPropertyListImmutable format:nil error:nil];
-    if (![p isKindOfClass:NSDictionary.class]) { if (error) *error = VIMFWImportError(@"Das ist weder eine UTM-config.plist noch eine .vmx-Datei."); return nil; }
+    if (![p isKindOfClass:NSDictionary.class]) { if (error) *error = VIMFWImportError(VIMLocalized(@"fw.source.neither", @"This is neither a UTM config.plist nor a .vmx file.")); return nil; }
     return VIMFWImportUTM(p, error);
 }

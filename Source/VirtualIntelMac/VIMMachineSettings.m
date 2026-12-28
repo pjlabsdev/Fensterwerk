@@ -474,7 +474,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         NSStackView *ticks=[NSStackView stackViewWithViews:@[low,mid,high]];ticks.distribution=NSStackViewDistributionFillEqually;[ticks.widthAnchor constraintEqualToConstant:280].active=YES;
         NSMutableArray *colViews=[NSMutableArray arrayWithObjects:memoryRow,self.memorySlider,ticks,nil];
         if(isXP) {
-            NSTextField *xpMemNote=VIMText(@"32-bit Windows XP requires a PAE-patched kernel above 3 GB (Windows XP x64 recognizes >3 GB natively).",NO);
+            NSTextField *xpMemNote=VIMText(VIMLocalized(@"settings.xp-memory-note", @"32-bit Windows XP requires a PAE-patched kernel above 3 GB (Windows XP x64 recognizes >3 GB natively)."),NO);
             xpMemNote.textColor=NSColor.secondaryLabelColor;
             xpMemNote.font=[NSFont systemFontOfSize:11];
             [xpMemNote.widthAnchor constraintEqualToConstant:280].active=YES;
@@ -506,7 +506,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
             [text addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://samhenri.gold"] range:[copy rangeOfString:@"Sam Henri Gold"]];
             credit.attributedStringValue=text;[views addObject:credit];
         }
-        [views addObject:VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-this-virtual-mac-starts", @"Changes take effect the next time this virtual Mac starts."),NO)];
+        [views addObject:VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-this-virtual-mac-starts", @"Changes take effect the next time this VM starts."),NO)];
         NSStackView *column=VIMColumn(views);
         if(credit)[credit.widthAnchor constraintEqualToAnchor:column.widthAnchor].active=YES;
         return column;
@@ -519,7 +519,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
             filter.target=self;filter.action=@selector(scalingFilterChanged:);
             NSPopUpButton *refresh=[NSPopUpButton new];
             NSArray *rates=@[@"auto",@"60",@"75",@"90",@"120",@"144"];
-            NSArray *rateTitles=@[@"Automatic (Host ProMotion)",@"60 Hz",@"75 Hz",@"90 Hz",@"120 Hz",@"144 Hz"];
+            NSArray *rateTitles=@[VIMLocalized(@"settings.refresh-automatic", @"Automatic (Host ProMotion)"),@"60 Hz",@"75 Hz",@"90 Hz",@"120 Hz",@"144 Hz"];
             [refresh addItemsWithTitles:rateTitles];
             NSString *curRate=c[@"DisplayRefreshRate"]?:@"auto";
             NSUInteger rateIdx=[rates indexOfObject:curRate];
@@ -596,7 +596,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
             renderer=[NSPopUpButton new];
             [renderer addItemsWithTitles:@[VIMLocalized(@"settings.opengl.passthrough", @"Passthrough OpenGL"),VIMLocalized(@"vimmachinesettings.apple-64-bit-only", @"Apple (64-bit only)")]];
             [renderer selectItemAtIndex:[c[@"PassthroughOpenGLEnabled"]?:@YES boolValue]?0:1];
-            renderer.target=self;renderer.action=@selector(openGLRendererChanged:);renderer.accessibilityLabel=@"OpenGL renderer";
+            renderer.target=self;renderer.action=@selector(openGLRendererChanged:);renderer.accessibilityLabel=VIMLocalized(@"settings.opengl.renderer", @"OpenGL renderer");
             [rows addObject:@[[NSTextField labelWithString:@"OpenGL:"],renderer]];
         }
         NSGridView *sampling=[NSGridView gridViewWithViews:rows];
@@ -614,7 +614,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         NSButton *hostAccess=[self button:VIMLocalized(@"vimmachinesettings.open-system-settings", @"Open System Settings") action:@selector(microphone:)];
         hostAccess.toolTip=VIMLocalized(@"settings.allow-virtual-intel-mac-to-use-this-mac-s-microphone", @"Allow Fensterwerk to use this Mac’s microphone.");
         return VIMColumn(@[grid,hostAccess,
-            VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-the-virtual-mac-starts", @"Changes take effect the next time the virtual Mac starts."),NO)]);
+            VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-the-virtual-mac-starts", @"Changes take effect the next time the VM starts."),NO)]);
     }
     if(self.hardwareIndex==3) {
         NSPopUpButton *source=[NSPopUpButton new];source.target=self;source.action=@selector(networkChanged:);
@@ -633,11 +633,11 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"settings.advanced", @"Advanced…") action:@selector(networkAdvanced:)]]];
         NSGridView *grid=[NSGridView gridViewWithViews:rows];grid.columnSpacing=12;grid.rowSpacing=20;
         [grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;
-        NSString *explanation=[mode isEqual:@"host"]?VIMLocalized(@"settings.connects-to-this-mac-and-other-host-only-virtual-macs", @"Connects to this Mac and other host-only virtual Macs, without access to the internet."):([mode isEqual:@"bridged"]?VIMLocalized(@"settings.connects-directly-to-your-local-network-other-devices-can-reach", @"Connects directly to your local network. Other devices can reach services you enable inside the virtual Mac."):VIMLocalized(@"settings.the-virtual-mac-shares-this-mac-s-internet-connection", @"The virtual Mac shares this Mac’s internet connection."));
+        NSString *explanation=[mode isEqual:@"host"]?VIMLocalized(@"settings.connects-to-this-mac-and-other-host-only-virtual-macs", @"Connects to this Mac and other host-only VMs, without access to the internet."):([mode isEqual:@"bridged"]?VIMLocalized(@"settings.connects-directly-to-your-local-network-other-devices-can-reach", @"Connects directly to your local network. Other devices can reach services you enable inside the VM."):VIMLocalized(@"settings.the-virtual-mac-shares-this-mac-s-internet-connection", @"The VM shares this Mac’s internet connection."));
         return VIMColumn(@[grid,VIMText(explanation,NO)]);
     }
     if(self.hardwareIndex==2) {
-        NSPopUpButton *region=[NSPopUpButton new];[region addItemsWithTitles:@[VIMLocalized(@"vimmachinesettings.automatic-default", @"Automatic (Default)"),@"On",@"Off"]];
+        NSPopUpButton *region=[NSPopUpButton new];[region addItemsWithTitles:@[VIMLocalized(@"vimmachinesettings.automatic-default", @"Automatic (Default)"),VIMLocalized(@"settings.on", @"On"),VIMLocalized(@"settings.off", @"Off")]];
         region.identifier=@"MouseRegionAccommodation";region.target=self;region.action=@selector(inputPreferenceChanged:);
         NSUInteger regionIndex=[@[@"automatic",@"on",@"off"] indexOfObject:c[region.identifier]?:@"automatic"];
         [region selectItemAtIndex:regionIndex==NSNotFound?0:regionIndex];
@@ -681,7 +681,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     }
     if(self.hardwareIndex==7) {
         NSButton *passPower=[self toggle:@"PassPowerStatus" title:VIMLocalized(@"settings.battery.pass-power-status", @"Pass power status to VM")];
-        NSTextField *description=VIMText(VIMLocalized(@"settings.battery.description", @"Exposes a virtual ACPI battery and AC adapter mirroring your Mac’s power status. Changes take effect the next time this virtual machine starts."),NO);
+        NSTextField *description=VIMText(VIMLocalized(@"settings.battery.description", @"Exposes a virtual ACPI battery and AC adapter mirroring your Mac’s power status. Changes take effect the next time this VM starts."),NO);
         return VIMColumn(@[passPower,description]);
     }
     NSString *file=[self.machine.configuration[@"Disk"] lastPathComponent]?:@"System.qcow2";
@@ -712,15 +712,15 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     }
     if(isXP) {
         NSPopUpButton *bus=[NSPopUpButton new];
-        [bus addItemWithTitle:@"PIIX3 IDE (Compatible — Recommended)"];bus.lastItem.representedObject=@"ide";
-        [bus addItemWithTitle:@"SATA AHCI (ICH9 — High Performance)"];bus.lastItem.representedObject=@"ahci";
+        [bus addItemWithTitle:VIMLocalized(@"settings.ide-recommended", @"PIIX3 IDE (Compatible — Recommended)")];bus.lastItem.representedObject=@"ide";
+        [bus addItemWithTitle:VIMLocalized(@"settings.ahci-fast", @"SATA AHCI (ICH9 — High Performance)")];bus.lastItem.representedObject=@"ahci";
         NSString *curBus=(self.renderValues?:self.machine.editableConfiguration)[@"DiskBus"]?:@"ide";
         [bus selectItemAtIndex:[curBus isEqual:@"ahci"]?1:0];
         bus.target=self;bus.action=@selector(diskBusChanged:);
         bus.enabled=!running;
-        bus.toolTip=@"PIIX3 IDE works with all retail Windows XP discs. Use SATA AHCI (ICH9) only if your XP guest includes ICH7–ICH10 AHCI drivers (e.g. Integral Edition).";
+        bus.toolTip=VIMLocalized(@"settings.xp-bus-tip", @"PIIX3 IDE works with all retail Windows XP discs. Use SATA AHCI (ICH9) only if your XP guest includes ICH7–ICH10 AHCI drivers (e.g. Integral Edition).");
         [bus.widthAnchor constraintEqualToConstant:250].active=YES;
-        [rows addObject:@[[NSTextField labelWithString:@"Controller:"],bus]];
+        [rows addObject:@[[NSTextField labelWithString:VIMLocalized(@"settings.controller", @"Controller:")],bus]];
     }
     [rows addObjectsFromArray:@[
         @[[NSTextField labelWithString:VIMLocalized(@"diskmaintenance.capacity", @"Capacity:")],[NSTextField labelWithString:capacity?[NSString stringWithFormat:@"%g GB",capacity/(double)(1ULL<<30)]:VIMLocalized(@"settings.not-recorded", @"Not recorded")]],
@@ -729,14 +729,14 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSGridView *grid=[NSGridView gridViewWithViews:rows];
     grid.columnSpacing=12;grid.rowSpacing=16;
     [grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;
-    if(isXP)return VIMColumn(@[grid,VIMText(@"IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition). Changes apply on next start.",NO)]);
+    if(isXP)return VIMColumn(@[grid,VIMText(VIMLocalized(@"settings.xp-bus-note", @"IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition). Changes apply on next start."),NO)]);
     return VIMColumn(@[grid]);
 }
 - (void)maintainDisk:(NSButton *)sender {
     if(self.maintenanceWindow||[VIMDiskMaintenance hasActiveOperation])return;
-    if([VIMSession isRunningMachine:self.machine]){self.feedback.stringValue=VIMLocalized(@"diskmaintenance.shut-down-this-mac-before-maintaining-its-disk", @"Shut down this Mac before maintaining its disk.");return;}
+    if([VIMSession isRunningMachine:self.machine]){self.feedback.stringValue=VIMLocalized(@"diskmaintenance.shut-down-this-mac-before-maintaining-its-disk", @"Shut down this VM before maintaining its disk.");return;}
     BOOL compressed=sender.tag==1;
-    NSAlert *alert=[NSAlert new];alert.messageText=compressed?VIMLocalized(@"diskmaintenance.compress-this-mac-s-disk", @"Compress this Mac’s disk?"):VIMLocalized(@"diskmaintenance.reclaim-space-from-this-mac-s-disk", @"Reclaim space from this Mac’s disk?");
+    NSAlert *alert=[NSAlert new];alert.messageText=compressed?VIMLocalized(@"diskmaintenance.compress-this-mac-s-disk", @"Compress this VM’s disk?"):VIMLocalized(@"diskmaintenance.reclaim-space-from-this-mac-s-disk", @"Reclaim space from this VM’s disk?");
     alert.informativeText=[NSString stringWithFormat:compressed?
         VIMLocalized(@"diskmaintenance.reclaim-unused-image-storage-and-compress-existing-data-for-new-writes-stay", @"Reclaim unused image storage and compress existing data for “%@”. New writes stay uncompressed.\n\nThis needs temporary free space. Wait for the operation to finish and keep the drive connected."):
         VIMLocalized(@"diskmaintenance.recover-unused-image-storage-for-deleted-files-may-still-occupy-space-inside", @"Recover unused image storage for “%@”. Deleted files may still occupy space inside the image.\n\nThis needs temporary free space. Wait for the operation to finish and keep the drive connected."),self.machine.name];
@@ -797,7 +797,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
             [self diskMaintenanceFinished:value error:issue compressed:compressed];
         } error:&error];
     if(!started){self.maintenanceWindow=nil;VIMPresentError(error,self.window);return;}
-    self.diskActivity=[VIMInstallationActivity beginWithReason:compressed?VIMLocalized(@"diskmaintenance.compressing-a-virtual-mac-disk", @"Compressing a virtual Mac disk"):VIMLocalized(@"diskmaintenance.reclaiming-virtual-mac-disk-space", @"Reclaiming virtual Mac disk space")];
+    self.diskActivity=[VIMInstallationActivity beginWithReason:compressed?VIMLocalized(@"diskmaintenance.compressing-a-virtual-mac-disk", @"Compressing a VM disk"):VIMLocalized(@"diskmaintenance.reclaiming-virtual-mac-disk-space", @"Reclaiming VM disk space")];
     [self.window beginSheet:window completionHandler:nil];
 }
 - (void)diskMaintenanceFinished:(NSDictionary *)result error:(NSError *)failure compressed:(BOOL)compressed {
@@ -837,16 +837,16 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         NSURLComponents *connection=[NSURLComponents new];connection.scheme=files?@"smb":@"ssh";connection.host=hostIP;if(!files)connection.user=NSUserName();
         NSButton *open=[self button:files?VIMLocalized(@"settings.open-in-finder", @"Open in Finder"):VIMLocalized(@"settings.open-in-terminal", @"Open in Terminal") action:@selector(openGuestConnection:)];open.identifier=address.length?connection.URL.absoluteString:@"";open.enabled=[network[@"Connected"] boolValue]&&address.length;
         NSStackView *actions=[NSStackView stackViewWithViews:@[open,copy]];actions.spacing=12;
-        return VIMColumn(@[VIMText(files?VIMLocalized(@"settings.open-this-mac-s-files-inside-the-virtual-mac", @"Open this Mac’s files inside the virtual Mac"):VIMLocalized(@"settings.connect-to-this-mac-from-the-virtual-mac", @"Connect to this Mac from the virtual Mac"),YES),
+        return VIMColumn(@[VIMText(files?VIMLocalized(@"settings.open-this-mac-s-files-inside-the-virtual-mac", @"Open this Mac’s files inside the VM"):VIMLocalized(@"settings.connect-to-this-mac-from-the-virtual-mac", @"Connect to this Mac from the VM"),YES),
             VIMText(sharingInstructions,NO),
             [self button:VIMLocalized(@"settings.open-sharing-settings", @"Open Sharing Settings") action:@selector(openSharing:)],
-            VIMText(files?VIMLocalized(@"settings.2-in-the-virtual-mac-s-finder-choose-go-connect", @"2. In the virtual Mac’s Finder, choose Go → Connect to Server and enter:"):VIMLocalized(@"settings.2-in-the-virtual-mac-s-terminal-run", @"2. In the virtual Mac’s Terminal, run:"),NO),
-            VIMText(address.length?address:VIMLocalized(@"settings.start-the-virtual-mac-and-connect-its-network-to-discover", @"Start the virtual Mac and connect its network to discover this Mac’s address."),NO),actions,VIMText(VIMLocalized(@"settings.use-this-mac-s-account-and-password-not-the-virtual", @"Use this Mac’s account and password, not the virtual Mac’s."),NO)]);
+            VIMText(files?VIMLocalized(@"settings.2-in-the-virtual-mac-s-finder-choose-go-connect", @"2. In the VM’s Finder, choose Go → Connect to Server and enter:"):VIMLocalized(@"settings.2-in-the-virtual-mac-s-terminal-run", @"2. In the VM’s Terminal, run:"),NO),
+            VIMText(address.length?address:VIMLocalized(@"settings.start-the-virtual-mac-and-connect-its-network-to-discover", @"Start the VM and connect its network to discover this Mac’s address."),NO),actions,VIMText(VIMLocalized(@"settings.use-this-mac-s-account-and-password-not-the-virtual", @"Use this Mac’s account and password, not the VM’s."),NO)]);
     }
     NSString *key=files?@"FileSharingEnabled":@"SSHEnabled";
     NSString *portKey=files?@"FileSharingPort":@"SSHPort";
     NSNumber *port=(self.renderValues?:self.machine.editableConfiguration)[portKey];
-    NSButton *enabled=[self toggle:key title:files?VIMLocalized(@"settings.allow-connections-to-this-virtual-mac-s-shared-files", @"Allow connections to this virtual Mac’s shared files"):VIMLocalized(@"settings.allow-ssh-connections-to-this-virtual-mac", @"Allow SSH connections to this virtual Mac")];
+    NSButton *enabled=[self toggle:key title:files?VIMLocalized(@"settings.allow-connections-to-this-virtual-mac-s-shared-files", @"Allow connections to this VM’s shared files"):VIMLocalized(@"settings.allow-ssh-connections-to-this-virtual-mac", @"Allow SSH connections to this VM")];
     NSString *address=@"";
     NSString *guestIP=[network[@"GuestAddresses"] firstObject];
     if(!shared)address=guestIP.length?(files?[@"smb://" stringByAppendingString:guestIP]:[NSString stringWithFormat:@"ssh -l '%@' %@",self.guestUsername,guestIP]):@"";
@@ -876,26 +876,26 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     if(!shared){connection.host=guestIP;connection.port=nil;}
     NSButton *open=[self button:files?VIMLocalized(@"settings.open-in-finder", @"Open in Finder"):VIMLocalized(@"settings.open-in-terminal", @"Open in Terminal") action:@selector(openConnection:)];open.identifier=files||self.machine.preMetalGuest?address:(address.length?connection.URL.absoluteString:@"");open.enabled=[network[@"Connected"] boolValue]&&(!shared||enabled.state==NSControlStateValueOn)&&address.length&&(files||self.guestUsername.length>0);
     NSStackView *actions=[NSStackView stackViewWithViews:@[open,copy]];actions.spacing=12;
-    NSString *enableSharing=tigerSharing?VIMLocalized(@"vimmachinesettings.1-in-the-virtual-mac-open-system-preferences-sharing", @"1. In the virtual Mac, open System Preferences → Sharing and turn on Windows Sharing for your account."):
-        VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and", @"1. In the virtual Mac, open System Preferences → Sharing and turn on File Sharing. In Options, enable SMB for your account.");
-    NSMutableArray *views=[NSMutableArray arrayWithArray:@[VIMText(files?VIMLocalized(@"settings.open-the-virtual-mac-s-files-on-this-mac", @"Open the virtual Mac’s files on this Mac"):VIMLocalized(@"settings.connect-to-the-virtual-mac-with-ssh", @"Connect to the virtual Mac with SSH"),YES),
-        VIMText(files?enableSharing:VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and-2", @"1. In the virtual Mac, open System Preferences → Sharing and turn on Remote Login."),NO)]];
+    NSString *enableSharing=tigerSharing?VIMLocalized(@"vimmachinesettings.1-in-the-virtual-mac-open-system-preferences-sharing", @"1. In the VM, open System Preferences → Sharing and turn on Windows Sharing for your account."):
+        VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and", @"1. In the VM, open System Preferences → Sharing and turn on File Sharing. In Options, enable SMB for your account.");
+    NSMutableArray *views=[NSMutableArray arrayWithArray:@[VIMText(files?VIMLocalized(@"settings.open-the-virtual-mac-s-files-on-this-mac", @"Open the VM’s files on this Mac"):VIMLocalized(@"settings.connect-to-the-virtual-mac-with-ssh", @"Connect to the VM with SSH"),YES),
+        VIMText(files?enableSharing:VIMLocalized(@"settings.1-in-the-virtual-mac-open-system-preferences-sharing-and-2", @"1. In the VM, open System Preferences → Sharing and turn on Remote Login."),NO)]];
     if(files) {
-        [views addObject:[self guestSettingsButton:VIMLocalized(@"settings.open-sharing-in-virtual-mac", @"Open Sharing in Virtual Mac…") pane:@"sharing"]];
+        [views addObject:[self guestSettingsButton:VIMLocalized(@"settings.open-sharing-in-virtual-mac", @"Open Sharing in VM…") pane:@"sharing"]];
     }
     if(!files) {
         NSButton *automatic=[self button:VIMLocalized(@"settings.set-up-remote-login", @"Set Up Remote Login…") action:@selector(enableGuestRemoteLogin:)];
         automatic.enabled=[VIMSession isRunningMachine:self.machine];
-        automatic.toolTip=VIMLocalized(@"settings.uses-the-built-in-guest-tools-start-the-virtual-mac", @"Uses the built-in guest tools. Start the virtual Mac first.");
+        automatic.toolTip=VIMLocalized(@"settings.uses-the-built-in-guest-tools-start-the-virtual-mac", @"Uses the built-in guest tools. Start the VM first.");
         [views addObject:automatic];
         NSTextField *username=[self field:@"GuestUsername" value:self.guestUsername];username.placeholderString=VIMLocalized(@"settings.guest-account-short-name", @"Guest account short name");
         username.accessibilityLabel=VIMLocalized(@"settings.guest-account-short-name", @"Guest account short name");[views addObject:username];
     }
     if(shared)[actions addArrangedSubview:[self button:VIMLocalized(@"settings.advanced", @"Advanced…") action:@selector(toggleAdvancedSharing:)]];
-    [views addObjectsFromArray:@[VIMText(files?VIMLocalized(@"settings.2-on-this-mac-connect-using-the-virtual-mac-s", @"2. On this Mac, connect using the virtual Mac’s account and password:"):VIMLocalized(@"settings.2-run-this-command-in-terminal-on-this-mac", @"2. Run this command in Terminal on this Mac:"),NO),
-        VIMText(!files&&!self.guestUsername.length?VIMLocalized(@"settings.enter-your-guest-account-s-short-name-above", @"Enter your guest account’s short name above."):(address.length?address:VIMLocalized(@"settings.start-the-virtual-mac-and-wait-for-its-network-address", @"Start the virtual Mac and wait for its network address.")),NO),actions]];
-    if(shared&&enabled.state!=NSControlStateValueOn)[views addObject:VIMText(VIMLocalized(@"settings.local-connections-are-turned-off-enable-them-in-advanced-then", @"Local connections are turned off. Enable them in Advanced, then restart this Mac."),NO)];
-    if(!shared)[views addObject:VIMText(VIMLocalized(@"settings.connect-directly-using-the-address-above-service-access-is-controlled", @"Connect directly using the address above. Service access is controlled by Sharing and Firewall settings inside the virtual Mac; local port forwarding is not used."),NO)];
+    [views addObjectsFromArray:@[VIMText(files?VIMLocalized(@"settings.2-on-this-mac-connect-using-the-virtual-mac-s", @"2. On this Mac, connect using the VM’s account and password:"):VIMLocalized(@"settings.2-run-this-command-in-terminal-on-this-mac", @"2. Run this command in Terminal on this Mac:"),NO),
+        VIMText(!files&&!self.guestUsername.length?VIMLocalized(@"settings.enter-your-guest-account-s-short-name-above", @"Enter your guest account’s short name above."):(address.length?address:VIMLocalized(@"settings.start-the-virtual-mac-and-wait-for-its-network-address", @"Start the VM and wait for its network address.")),NO),actions]];
+    if(shared&&enabled.state!=NSControlStateValueOn)[views addObject:VIMText(VIMLocalized(@"settings.local-connections-are-turned-off-enable-them-in-advanced-then", @"Local connections are turned off. Enable them in Advanced, then restart this VM."),NO)];
+    if(!shared)[views addObject:VIMText(VIMLocalized(@"settings.connect-directly-using-the-address-above-service-access-is-controlled", @"Connect directly using the address above. Service access is controlled by Sharing and Firewall settings inside the VM; local port forwarding is not used."),NO)];
     return VIMColumn(views);
 }
 - (NSView *)windowsSharedFoldersPane {
@@ -1026,7 +1026,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
             [enabled.trailingAnchor constraintLessThanOrEqualToAnchor:pane.trailingAnchor constant:-20]]];
         NSTabView *tabs=[NSTabView new];tabs.tabViewType=NSTopTabsBezelBorder;
         NSTabViewItem *item=[[NSTabViewItem alloc] initWithIdentifier:@"guest"];
-        item.label=VIMLocalized(@"settings.virtual-mac", @"Virtual Mac");item.view=pane;[tabs addTabViewItem:item];return VIMStyledConfigurationTabs(tabs);
+        item.label=VIMLocalized(@"settings.virtual-mac", @"VM");item.view=pane;[tabs addTabViewItem:item];return VIMStyledConfigurationTabs(tabs);
     }
     if(self.machine.windowsGuest&&self.hardwareIndex==0) {
         NSTabView *tabs=[NSTabView new];tabs.identifier=@"SharingDirections";tabs.tabViewType=NSTopTabsBezelBorder;
@@ -1041,7 +1041,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     tabs.accessibilityLabel=VIMLocalized(@"settings.which-mac-to-connect-to", @"Which Mac to connect to");
     for(NSNumber *host in @[@YES,@NO]) {
         NSTabViewItem *item=[[NSTabViewItem alloc] initWithIdentifier:host.boolValue?@"host":@"guest"];
-        item.label=host.boolValue?VIMLocalized(@"settings.this-mac", @"This Mac"):VIMLocalized(@"settings.virtual-mac", @"Virtual Mac");
+        item.label=host.boolValue?VIMLocalized(@"settings.this-mac", @"This Mac"):VIMLocalized(@"settings.virtual-mac", @"VM");
         NSView *pane=[self sharingContentForHost:host.boolValue];VIMAlignFormBaselines(pane);
         item.view=VIMSharingScrollPane(pane);[tabs addTabViewItem:item];
     }
@@ -1149,7 +1149,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         caption.yPlacement=NSGridCellPlacementNone;
         caption.customPlacementConstraints=@[[caption.contentView.firstBaselineAnchor constraintEqualToAnchor:(row==0?mac:type).firstBaselineAnchor]];
     }
-    VIMConfigurationSheet *sheet=[[VIMConfigurationSheet alloc] initWithTitle:VIMLocalized(@"ui.network-advanced", @"Network — Advanced") content:VIMColumn(@[grid,VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-this-mac-starts", @"Changes take effect the next time this Mac starts."),NO)])];
+    VIMConfigurationSheet *sheet=[[VIMConfigurationSheet alloc] initWithTitle:VIMLocalized(@"ui.network-advanced", @"Network — Advanced") content:VIMColumn(@[grid,VIMText(VIMLocalized(@"settings.changes-take-effect-the-next-time-this-mac-starts", @"Changes take effect the next time this VM starts."),NO)])];
     __weak typeof(self) weakSelf=self;
     sheet.save=^BOOL(NSWindow *window){
         NSError *error=nil;
@@ -1166,7 +1166,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
 - (NSButton *)guestSettingsButton:(NSString *)title pane:(NSString *)pane {
     NSButton *button=[self button:title action:@selector(openGuestSettings:)];button.identifier=pane;
     button.enabled=[VIMSession isRunningMachine:self.machine];
-    button.toolTip=VIMLocalized(@"settings.uses-the-built-in-guest-tools-start-the-virtual-mac-2", @"Uses the built-in guest tools. Start the virtual Mac and sign in first.");return button;
+    button.toolTip=VIMLocalized(@"settings.uses-the-built-in-guest-tools-start-the-virtual-mac-2", @"Uses the built-in guest tools. Start the VM and sign in first.");return button;
 }
 - (void)openGuestSettings:(NSButton *)sender {
     sender.enabled=NO;
@@ -1185,7 +1185,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSNumber *port=VIMSuggestedForwardPort(portKey,current,self.machine.URL);
     if(!port) {
         VIMPresentError([NSError errorWithDomain:@"VirtualIntelMac.Settings" code:1 userInfo:@{
-            @"Reason":@"PortUnavailable",@"Setting":portKey,NSLocalizedDescriptionKey:VIMLocalized(@"ui.no-local-connection-ports-are-available-close-unused-virtual-macs-or-network", @"No local connection ports are available. Close unused virtual Macs or network services, then try again.")
+            @"Reason":@"PortUnavailable",@"Setting":portKey,NSLocalizedDescriptionKey:VIMLocalized(@"ui.no-local-connection-ports-are-available-close-unused-virtual-macs-or-network", @"No local connection ports are available. Close unused VMs or network services, then try again.")
         }],self.window);
         return NO;
     }
@@ -1205,8 +1205,8 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"settings.remote-login-is-on", @"Remote Login is on");
         BOOL restart=![self.machine.configuration[@"SSHEnabled"] boolValue]||
             ![self.machine.configuration[@"SSHPort"] isEqual:self.machine.editableConfiguration[@"SSHPort"]];
-        alert.informativeText=restart?VIMLocalized(@"settings.remote-login-is-enabled-in-the-virtual-mac-you-previously", @"Remote Login is enabled in the virtual Mac. You previously turned off or changed its local connection port; restart the virtual Mac to apply that change, then use the command shown here."):
-            VIMLocalized(@"settings.remote-login-is-enabled-use-the-command-shown-here-with", @"Remote Login is enabled. Use the command shown here with your virtual Mac’s account and password—there’s no need to restart.");
+        alert.informativeText=restart?VIMLocalized(@"settings.remote-login-is-enabled-in-the-virtual-mac-you-previously", @"Remote Login is enabled in the VM. You previously turned off or changed its local connection port; restart the VM to apply that change, then use the command shown here."):
+            VIMLocalized(@"settings.remote-login-is-enabled-use-the-command-shown-here-with", @"Remote Login is enabled. Use the command shown here with your VM’s account and password—there’s no need to restart.");
         [alert addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];VIMPresentAlert(alert,self.window,nil);
     }];
 }
@@ -1379,7 +1379,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     if([key isEqual:@"Name"]) {
         if([field.stringValue isEqual:self.machine.pendingName?:self.machine.name]){self.feedback.stringValue=@"";return;}
         if(![self.machine rename:field.stringValue error:&error])[self restoreField:field key:key error:error];
-        else {self.feedback.stringValue=@"";self.window.title=[NSString stringWithFormat:@"“%@” Configuration",self.machine.pendingName?:self.machine.name];if(self.completion)self.completion();}
+        else {self.feedback.stringValue=@"";self.window.title=[NSString stringWithFormat:VIMLocalized(@"ui.configuration", @"“%@” Configuration"),self.machine.pendingName?:self.machine.name];if(self.completion)self.completion();}
         return;
     }
     NSScanner *scanner=[NSScanner scannerWithString:field.stringValue];long long value=0;
@@ -1633,7 +1633,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
         return [[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToURL:URL options:NSDataWritingAtomic error:error];
     }
-    if(error)*error=[NSError errorWithDomain:@"VirtualIntelMac.Configuration" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"settings.open-this-mac-s-configuration-before-capturing-its-preview", @"Open this Mac’s configuration before capturing its preview.")}];
+    if(error)*error=[NSError errorWithDomain:@"VirtualIntelMac.Configuration" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"settings.open-this-mac-s-configuration-before-capturing-its-preview", @"Open this VM’s configuration before capturing its preview.")}];
     return NO;
 }
 + (void)requestMicrophoneAccessFromWindow:(NSWindow *)window {

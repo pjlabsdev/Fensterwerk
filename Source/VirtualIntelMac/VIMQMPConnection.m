@@ -76,7 +76,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
                     }
                     close(fd); usleep(100000);
                 }
-                if(self.descriptor<0) error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-s-control-connection-did-not-become-available", @"The virtual machine’s control connection did not become available."));
+                if(self.descriptor<0) error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-s-control-connection-did-not-become-available", @"The VM’s control connection did not become available."));
                 else {
                     if(self.guestAgent) {
                         uint64_t nonce=0;arc4random_buf(&nonce,sizeof(nonce));
@@ -88,7 +88,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
                         self.responseDeadline=NSProcessInfo.processInfo.systemUptime+5;
                         NSDictionary *greeting=[self readObject:&error];
                         if(greeting && ![greeting[@"QMP"] isKindOfClass:NSDictionary.class])
-                            error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-sent-an-invalid-control-greeting", @"The virtual machine sent an invalid control greeting."));
+                            error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-sent-an-invalid-control-greeting", @"The VM sent an invalid control greeting."));
                         if(!error)[self request:@"qmp_capabilities" arguments:@{} error:&error];
                     }
                     self.ready=error==nil;
@@ -162,7 +162,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
     while(remaining) {
         ssize_t n=write(self.descriptor,bytes,remaining);
         if(n<0&&errno==EINTR)continue;
-        if(n<=0) { if(error)*error=VIMQMPError(VIMLocalized(@"qmpconnection.could-not-send-a-virtual-machine-command", @"Could not send a virtual machine command."));return nil; }
+        if(n<=0) { if(error)*error=VIMQMPError(VIMLocalized(@"qmpconnection.could-not-send-a-virtual-machine-command", @"Could not send a VM command."));return nil; }
         bytes+=n;remaining-=n;
     }
     for(unsigned events=0;events<1024;events++) {
@@ -195,7 +195,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
             if(error)*error=[detail isEqual:@"VIMInputQueueFull"]?
                 [NSError errorWithDomain:@"VirtualIntelMac.Control" code:2
                     userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"qmpconnection.the-guest-keyboard-is-busy", @"The guest keyboard is busy.")}]:
-                VIMQMPError([detail isKindOfClass:NSString.class]?detail:VIMLocalized(@"qmpconnection.the-virtual-machine-rejected-this-command", @"The virtual machine rejected this command."));
+                VIMQMPError([detail isKindOfClass:NSString.class]?detail:VIMLocalized(@"qmpconnection.the-virtual-machine-rejected-this-command", @"The VM rejected this command."));
             return nil;
         }
         if(!response[@"return"]) { if(error)*error=VIMQMPError(VIMLocalized(@"qmpconnection.the-control-response-was-incomplete", @"The control response was incomplete."));return nil; }
@@ -207,7 +207,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
     completion:(void (^)(id,NSError *))completion {
     dispatch_async(self.queue, ^{
         NSError *error=nil;id result=nil;
-        if(!self.ready)error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-is-not-ready-for-commands", @"The virtual machine is not ready for commands."));
+        if(!self.ready)error=VIMQMPError(VIMLocalized(@"qmpconnection.the-virtual-machine-is-not-ready-for-commands", @"The VM is not ready for commands."));
         else {
             // The emulator rejects a full keyboard batch before dispatching any
             // of it. Keep ordering on this serial queue and never block AppKit.

@@ -2,10 +2,7 @@
 #define VIMLocalization_h
 
 #import <Cocoa/Cocoa.h>
-
-// Catalog entries are managed explicitly so keys remain stable when copy changes.
-// Always pass literal keys and English fallbacks; test-localization checks both.
-#define VIMLocalized(key, fallback) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, fallback, nil)
+#import "VIMLocalizedString.h"
 
 // These are existing configuration/sort tokens, never translated stored values.
 static inline NSString *VIMLocalizedLabel(NSString *identifier) {

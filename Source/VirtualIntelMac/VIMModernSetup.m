@@ -76,7 +76,7 @@ static NSError *SetupError(NSString *text){return [NSError errorWithDomain:@"Vir
        ![[NSUUID alloc] initWithUUIDString:target?:@""]||![report[@"Guest"] isEqual:self.machine.guest]||
        ![report[@"LiveRoot"] isEqual:@YES]||![report[@"KernelMatchesSystem"] isEqual:@YES]||![[NSUUID alloc] initWithUUIDString:boot?:@""]||
        (self.state.count&&(![self.state[@"MachineIdentifier"] isEqual:identifier]||![self.state[@"TargetVolumeUUID"] isEqual:target]))){
-        completion(nil,SetupError(VIMLocalized(@"modernsetup.this-mac-s-automatic-setup-identity-does-not-match-its", @"This Mac’s automatic setup identity does not match its saved installation target.")));return;
+        completion(nil,SetupError(VIMLocalized(@"modernsetup.this-mac-s-automatic-setup-identity-does-not-match-its", @"This VM’s automatic setup identity does not match its saved installation target.")));return;
     }
     // A "failed" journal is only authoritative while the guest is still in
     // Recovery. startosinstall can print "Helper tool crashed..." and exit
@@ -110,7 +110,7 @@ static NSError *SetupError(NSString *text){return [NSError errorWithDomain:@"Vir
                ![self.state[@"RecoveryRestartBootSessionUUID"] isEqual:boot]) {
                 NSUInteger attempts=[self.state[@"RecoveryRestarts"] unsignedIntegerValue];
                 if(attempts>=2){
-                    completion(nil,SetupError(VIMLocalized(@"modernsetup.the-macos-installer-did-not-start-after-restarting-its-prepared", @"The macOS installer did not start after restarting. Its prepared installation was kept; restart this Mac to try again.")));return;
+                    completion(nil,SetupError(VIMLocalized(@"modernsetup.the-macos-installer-did-not-start-after-restarting-its-prepared", @"The macOS installer did not start after restarting. Its prepared installation was kept; restart this VM to try again.")));return;
                 }
                 self.state[@"RecoveryRestarts"]=@(attempts+1);self.state[@"RecoveryRestartBootSessionUUID"]=boot;
                 NSError *issue=nil;if(![self savePhase:self.state[@"Phase"] error:&issue]){completion(nil,issue);return;}
@@ -163,7 +163,7 @@ static NSError *SetupError(NSString *text){return [NSError errorWithDomain:@"Vir
     }
     [self withHelpersForBoot:boot completion:^(NSError *error){
         if(error){completion(nil,error);return;}
-        if(finishing&&![report[@"DesktopRunning"] isEqual:@YES]){completion(@{@"Handled":@YES,@"Message":VIMLocalized(@"modernsetup.signing-in-to-your-virtual-mac", @"Signing in to your virtual Mac…")},nil);return;}
+        if(finishing&&![report[@"DesktopRunning"] isEqual:@YES]){completion(@{@"Handled":@YES,@"Message":VIMLocalized(@"modernsetup.signing-in-to-your-virtual-mac", @"Signing in to your VM…")},nil);return;}
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
             NSError *issue=nil;NSString *password=finishing?@"":[VIMAutomaticSetup passwordForIdentifier:self.profile[@"CredentialIdentifier"] error:&issue];
             dispatch_async(dispatch_get_main_queue(),^{

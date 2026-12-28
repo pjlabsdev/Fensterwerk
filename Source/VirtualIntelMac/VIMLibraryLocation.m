@@ -46,7 +46,7 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     NSDictionary *job=[NSUserDefaults.standardUserDefaults dictionaryForKey:@"VIMCreationJob"];
     NSString *jobLibrary=job[@"Library"];
     if(jobLibrary.length&&[[VIMLibraryLocation rootURLForLibrary:[NSURL fileURLWithPath:jobLibrary]].path isEqual:root.path]&&[@[@"downloading",@"preparing",@"creating",@"stopping"] containsObject:job[@"Phase"]])
-        return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.the-library-will-be-organized-after-the-current-mac-finishes", @"The library will be organized after the current Mac finishes being created.")));
+        return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.the-library-will-be-organized-after-the-current-mac-finishes", @"The library will be organized after the current VM finishes being created.")));
     NSURL *machines=[root URLByAppendingPathComponent:@"Machines" isDirectory:YES];
     NSURL *journal=[root URLByAppendingPathComponent:@".LibraryLayoutMigration.plist"];
     NSDictionary *record=[NSDictionary dictionaryWithContentsOfURL:journal];
@@ -80,11 +80,11 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     for(NSString *package in packages) {
             int fd=open([[package stringByAppendingPathComponent:@"State"] stringByAppendingPathComponent:@"Session.lock"].fileSystemRepresentation,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);
             if(fd<0||fstat(fd,&info)||!S_ISREG(info.st_mode)||info.st_nlink!=1||flock(fd,LOCK_EX|LOCK_NB)) {
-                if(fd>=0)close(fd);return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.the-library-will-be-organized-after-all-its-virtual-macs", @"The library will be organized after all its virtual Macs have shut down.")));
+                if(fd>=0)close(fd);return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.the-library-will-be-organized-after-all-its-virtual-macs", @"The library will be organized after all its VMs have shut down.")));
             }
             [locks addObject:@(fd)];
             fd=open([package stringByAppendingPathComponent:@"State/Configuration.lock"].fileSystemRepresentation,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);
-            if(fd<0||fstat(fd,&info)||!S_ISREG(info.st_mode)||info.st_nlink!=1||flock(fd,LOCK_EX|LOCK_NB)){if(fd>=0)close(fd);return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.wait-for-this-mac-s-settings-to-finish-saving-then", @"Wait for this Mac’s settings to finish saving, then try again.")));}
+            if(fd<0||fstat(fd,&info)||!S_ISREG(info.st_mode)||info.st_nlink!=1||flock(fd,LOCK_EX|LOCK_NB)){if(fd>=0)close(fd);return finish(LocationError(error,EBUSY,VIMLocalized(@"librarylocation.wait-for-this-mac-s-settings-to-finish-saving-then", @"Wait for this VM’s settings to finish saving, then try again.")));}
             [locks addObject:@(fd)];
     }
     if(!WriteLocationPlist(@{@"FormatVersion":@1,@"Legacy":previousRoot.path,@"Moves":moves},journal,error))return finish(NO);
@@ -201,7 +201,7 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     NSNumber *directory = nil;
     if (!URL.isFileURL || ![URL getResourceValue:&directory forKey:NSURLIsDirectoryKey error:error] || !directory.boolValue) {
         if (error && !*error) *error = [NSError errorWithDomain:@"VirtualIntelMac.Library" code:1
-            userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"librarylocation.choose-an-existing-folder-for-your-macs", @"Choose an existing folder for your Macs.")}];
+            userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"librarylocation.choose-an-existing-folder-for-your-macs", @"Choose an existing folder for your VMs.")}];
         return NO;
     }
     URL=[self rootURLForLibrary:URL];
@@ -219,13 +219,13 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     panel.canChooseDirectories = YES; panel.canChooseFiles = NO; panel.canCreateDirectories = YES;
     panel.allowsMultipleSelection = NO; panel.directoryURL = self.rootURL;
     panel.prompt = VIMLocalized(@"librarylocation.use-this-folder", @"Use This Folder");
-    panel.message = VIMLocalized(@"librarylocation.this-folder-will-contain-machines-downloads-and-installers-an-external", @"This folder will contain Machines, Downloads and Installers. An external drive can save space on this Mac. Macs in other libraries stay where they are.");
+    panel.message = VIMLocalized(@"librarylocation.this-folder-will-contain-machines-downloads-and-installers-an-external", @"This folder will contain Machines, Downloads and Installers. An external drive can save space on this Mac. VMs in other libraries stay where they are.");
     void (^selected)(NSModalResponse) = ^(NSModalResponse response) {
         if (response != NSModalResponseOK) { completion(NO); return; }
         NSURL *chosen=[self rootURLForLibrary:panel.URL];
         if([chosen isEqual:self.rootURL]){completion(NO);return;}
         NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"vimlibrarylocation.use-this-virtual-macs-folder", @"Use this Fensterwerk folder?");
-        alert.informativeText=VIMLocalized(@"vimlibrarylocation.existing-virtual-macs-and-installers-will-stay-in-their", @"Existing virtual Macs and installers will stay in their current folder. You can move them to the new folder in Finder.");
+        alert.informativeText=VIMLocalized(@"vimlibrarylocation.existing-virtual-macs-and-installers-will-stay-in-their", @"Existing VMs and installers will stay in their current folder. You can move them to the new folder in Finder.");
         alert.icon=NSApp.applicationIconImage;
         [alert addButtonWithTitle:VIMLocalized(@"vimlibrarylocation.use-folder", @"Use Folder")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
         VIMPresentAlert(alert,window,^(NSModalResponse choice){

@@ -24,7 +24,7 @@ static void InstallNetworkHelper(BOOL terminal,void (^completion)(NSError *)) {
         if(!status)blessed=SMJobBless(kSMDomainSystemLaunchd,(__bridge CFStringRef)VIM_NETWORK_SERVICE,authorization,&error);
         if(authorization)AuthorizationFree(authorization,kAuthorizationFlagDestroyRights);
         NSError *failure=CFBridgingRelease(error);
-        if(status||!blessed)failure=failure?:VIMNetworkError(status==errAuthorizationCanceled?VIMLocalized(@"networkclient.network-setup-was-cancelled", @"Network setup was cancelled."):VIMLocalized(@"networkclient.approve-administrator-access-to-enable-host-only-and-bridged-networking", @"Approve administrator access to enable host-only and bridged networking. Your virtual Macs do not run as administrator."));
+        if(status||!blessed)failure=failure?:VIMNetworkError(status==errAuthorizationCanceled?VIMLocalized(@"networkclient.network-setup-was-cancelled", @"Network setup was cancelled."):VIMLocalized(@"networkclient.approve-administrator-access-to-enable-host-only-and-bridged-networking", @"Approve administrator access to enable host-only and bridged networking. Your VMs do not run as administrator."));
         dispatch_async(dispatch_get_main_queue(),^{completion(failure);});
     });
 }
@@ -53,7 +53,7 @@ static void InstallNetworkHelper(BOOL terminal,void (^completion)(NSError *)) {
         InstallNetworkHelper(NO,^(NSError *error){
             if(error||self.stopped){completion(error?:VIMNetworkError(VIMLocalized(@"networkclient.network-setup-was-cancelled", @"Network setup was cancelled.")));return;}
             [self connect];[self check:^(BOOL valid){
-                if(!valid){completion(VIMNetworkError(VIMLocalized(@"networkclient.the-networking-helper-did-not-become-available-try-starting-this", @"The networking helper did not become available. Try starting this Mac again.")));return;}
+                if(!valid){completion(VIMNetworkError(VIMLocalized(@"networkclient.the-networking-helper-did-not-become-available-try-starting-this", @"The networking helper did not become available. Try starting this VM again.")));return;}
                 [self beginMode:mode bridge:bridge completion:completion];
             }];
         });
@@ -78,7 +78,7 @@ static void InstallNetworkHelper(BOOL terminal,void (^completion)(NSError *)) {
             fcntl(fd,F_SETFD,FD_CLOEXEC);self.socket=[[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];self.details=details;finish(nil);
         });
     }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{if(!answered)finish(VIMNetworkError(VIMLocalized(@"networkclient.macos-did-not-finish-creating-this-network-try-starting-this", @"macOS did not finish creating this network. Try starting this Mac again.")));});
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{if(!answered)finish(VIMNetworkError(VIMLocalized(@"networkclient.macos-did-not-finish-creating-this-network-try-starting-this", @"macOS did not finish creating this network. Try starting this VM again.")));});
 }
 - (void)stop {self.stopped=YES;[self.socket closeAndReturnError:NULL];self.socket=nil;[self.connection invalidate];self.connection=nil;}
 - (void)dealloc {[_connection invalidate];}

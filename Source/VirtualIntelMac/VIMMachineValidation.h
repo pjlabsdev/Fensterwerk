@@ -263,7 +263,7 @@ static NSDictionary *ValidatedSettings(NSDictionary *request, NSDictionary *base
         if ([ForwardingKeys() containsObject:key]) checkForwarding = YES;
     }
     if ([changes[@"PassPowerStatus"] boolValue] && !VIMGuestSupportsBatteryPassthrough(guest)) {
-        SettingError(error, @"GuestRestriction", @"PassPowerStatus", VIMLocalized(@"vimmachine.battery-passthrough-is-not-supported-for-this-guest", @"Battery status passthrough is only available for Windows virtual machines."));
+        SettingError(error, @"GuestRestriction", @"PassPowerStatus", VIMLocalized(@"vimmachine.battery-passthrough-is-not-supported-for-this-guest", @"Battery status passthrough is only available for Windows VMs."));
         return nil;
     }
     if (checkForwarding && !ForwardingValid(base, pending, changes, error)) return nil;

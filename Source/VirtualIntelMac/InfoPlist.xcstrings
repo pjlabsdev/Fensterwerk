@@ -4,13 +4,13 @@
     "CFBundleName" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fensterwerk"
           }
         },
-        "zh-Hans" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fensterwerk"
@@ -35,16 +35,16 @@
       "comment" : "System permission prompt.",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fensterwerk nutzt das Mikrofon dieses Macs, wenn ein Programm in der VM Ton aufnimmt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allow Fensterwerk to use this Mac’s microphone when a guest app records audio."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "允许Fensterwerk在客户机应用录音时使用此Mac的麦克风。"
           }
         }
       }
@@ -53,16 +53,16 @@
       "comment" : "System permission prompt.",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit lässt sich ein ausgewähltes USB-Laufwerk mit einer VM statt mit diesem Mac verbinden."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allow a USB drive you choose to be connected to a Fensterwerk virtual machine instead of this Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "允许将你选择的USB驱动器连接到Fensterwerk虚拟机，供虚拟机使用。"
           }
         }
       }
@@ -70,13 +70,13 @@
     "CFBundleDisplayName" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fensterwerk"
           }
         },
-        "zh-Hans" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fensterwerk"

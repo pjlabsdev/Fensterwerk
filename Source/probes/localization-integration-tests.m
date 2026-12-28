@@ -112,7 +112,7 @@ static VIMMachine *Machine(NSString *root, NSString *name) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        BOOL chinese = [@(argv[argc - 1]) isEqual:@"zh-Hans"];
+        BOOL german = [@(argv[argc - 1]) isEqual:@"de"];
         NSString *root = @(argv[argc - 2]);
         [NSApplication sharedApplication];
         // Isolate preferences from both user settings and other test runs.
@@ -127,11 +127,11 @@ int main(int argc, const char *argv[]) {
                 completion:^(VIMGuestProgress *progress,NSError *error){
                     Check(progress!=nil&&!error,@"Localized guest progress startup failed");progressStarted=YES;
                 }];
-            Check(progressStarted&&[progressAgent.labels[@"Finishing Setup"] isEqual:chinese?@"正在完成设置":@"Finishing Setup"],
+            Check(progressStarted&&[progressAgent.labels[@"Finishing Setup"] isEqual:german ? @"Einrichtung wird abgeschlossen" : @"Finishing Setup"],
                 @"The production guest startup did not send labels in the app language");
             VIMNewMachineWindow *creation=[VIMNewMachineWindow new];
             NSButton *continueButton=ButtonForAction(creation.window.contentView,NSSelectorFromString(@"continueToConfiguration:"));
-            Check([continueButton.title isEqual:chinese?@"继续":@"Continue"],
+            Check([continueButton.title isEqual:german ? @"Weiter" : @"Continue"],
                 @"The actual version picker retained an English Continue button");
             BOOL experimental=[defaults boolForKey:@"VIMEnableExperimentalModernGuests"];
             NSArray<NSButton *> *choices=[creation valueForKey:@"systemOptions"];
@@ -176,18 +176,18 @@ int main(int argc, const char *argv[]) {
             Check([alternatives.string containsString:@"Ptolemy"]&&[alternatives.string containsString:@"Light Touch"],
                 @"The alternatives popover lost its app links");
             other.animates=NO;[other close];
-            Check([alternatives.string containsString:chinese?@"iOS和iPadOS":@"iOS and iPadOS"],
+            Check([alternatives.string containsString:german ? @"iOS und iPadOS" : @"iOS and iPadOS"],
                 @"The iOS/iPadOS category is not localized");
             NSStackView *updateLabel=(id)[creation configurationLabel:@"Install the latest security updates" symbol:@"arrow.down.circle"];
             NSTextField *updateField=(id)updateLabel.views.lastObject;
             NSTextAttachment *updateIcon=[updateField.attributedStringValue attribute:NSAttachmentAttributeName atIndex:0 effectiveRange:NULL];
             Check(updateIcon&&NSEqualRects(updateIcon.bounds,NSMakeRect(-2,round((updateField.font.ascender+updateField.font.descender-18)/2),26,18)),
                 @"The security-update icon lost the shared icon column/baseline");
-            NSDictionary *fieldLabels=@{@"Name":@"名称",@"Username":@"用户名",@"Password":@"密码",
-                @"Processors":@"处理器",@"Memory":@"内存",@"Storage":@"存储"};
+            NSDictionary *fieldLabels=@{@"Name":@"Name",@"Username":@"Benutzername",@"Password":@"Kennwort",
+                @"Processors":@"Prozessoren",@"Memory":@"Arbeitsspeicher",@"Storage":@"Speicherplatz"};
             for(NSString *token in fieldLabels) {
                 NSStackView *fieldLabel=(id)[creation configurationLabel:token symbol:@"person"];
-                Check([[(NSTextField *)fieldLabel.views.lastObject stringValue] isEqual:chinese?fieldLabels[token]:token],
+                Check([[(NSTextField *)fieldLabel.views.lastObject stringValue] isEqual:german?fieldLabels[token]:token],
                     @"Creation label lookup still displays its English semantic token");
             }
             [creation close];
@@ -198,7 +198,7 @@ int main(int argc, const char *argv[]) {
             for (id object in topLevel) if ([object isKindOfClass:NSMenu.class]) main = object;
             Check(main != nil, @"The packaged NIB has no main menu");
             NSApp.mainMenu = main;
-            Check([VIMMenuItem(main, @"vim.file").title isEqual:chinese ? @"文件" : @"File"], @"Compiled XIB title or identifier was lost");
+            Check([VIMMenuItem(main, @"vim.file").title isEqual:german ? @"Ablage" : @"File"], @"Compiled XIB title or identifier was lost");
             Check(VIMMenuItem(main, @"vim.edit") && VIMMenuItem(main, @"vim.view"), @"Translated main menu roots cannot be found");
 
             VIMLibraryViewController *library = [VIMLibraryViewController new];
@@ -215,7 +215,7 @@ int main(int argc, const char *argv[]) {
                     if ([child.representedObject isEqual:@"Date Created"]) sort = child;
                 }
             }
-            Check(sort != nil && [sort.title isEqual:chinese ? @"创建日期" : @"Date Created"], @"Sort menu did not separate labels from persisted values");
+            Check(sort != nil && [sort.title isEqual:german ? @"Erstellungsdatum" : @"Date Created"], @"Sort menu did not separate labels from persisted values");
             [library arrangeFromMenu:sort];
             Check([library.arrangement isEqual:@"Date Created"], @"Sorting saved a translated label");
             Check([[VIMLibraryViewController new].arrangement isEqual:@"Date Created"], @"Reopening the library lost its sort preference");
@@ -273,8 +273,8 @@ int main(int argc, const char *argv[]) {
             [settings setValue:@5 forKey:@"hardwareIndex"];
             NSView *diskPane = [settings hardware];
             NSButton *reclaim = MaintenanceButton(diskPane, -1), *compress = MaintenanceButton(diskPane, 1);
-            Check([reclaim.title isEqual:chinese ? @"释放空间…" : @"Reclaim Space…"], @"Disk space reclamation action was not localized");
-            Check([compress.title isEqual:chinese ? @"压缩…" : @"Compress…"], @"Disk compression action was not localized");
+            Check([reclaim.title isEqual:german ? @"Platz freigeben …" : @"Reclaim Space…"], @"Disk space reclamation action was not localized");
+            Check([compress.title isEqual:german ? @"Komprimieren …" : @"Compress…"], @"Disk compression action was not localized");
             Check(reclaim.enabled && compress.enabled, @"Localization changed disk maintenance availability");
             settings.window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,640,400)
                 styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
@@ -286,7 +286,7 @@ int main(int argc, const char *argv[]) {
             NSError *invalidRequest = nil;
             BOOL started = [VIMDiskMaintenance startForPackage:alpha.URL identifier:@"invalid" qemuImage:[NSURL fileURLWithPath:@"/unused/qemu-img"] compressed:NO
                 progress:^(NSString *phase, double fraction) {} completion:^(NSDictionary *result, NSError *error) {} error:&invalidRequest];
-            Check(!started && [invalidRequest.localizedDescription isEqual:chinese ? @"此虚拟Intel Mac的磁盘维护请求无效。" : @"This Mac’s disk maintenance request is invalid."], @"Disk maintenance validation errors were not localized");
+            Check(!started && [invalidRequest.localizedDescription isEqual:german ? @"Der Auftrag zur Plattenpflege dieser VM ist ungültig." : @"This Mac’s disk maintenance request is invalid."], @"Disk maintenance validation errors were not localized");
             (void)menus;
             printf("Production picker (%s), menus and sorting localization passed: %s\n",experimental?"experimental":"shipping",argv[argc - 1]);
         } @finally {

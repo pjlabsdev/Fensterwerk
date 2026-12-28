@@ -138,7 +138,7 @@ void VIMHostRequestUSBStorageAccess(NSDictionary *device,NSArray<NSURL *> *prote
                     BOOL denied=status==kIOReturnNotPermitted||status==kIOReturnNotPrivileged;
                     completion([NSError errorWithDomain:@"VirtualIntelMac.USB" code:status userInfo:@{
                         NSLocalizedDescriptionKey:denied?VIMLocalized(@"hostusb.allow-access-to-this-usb-drive", @"Allow access to this USB drive"):VIMLocalized(@"hostusb.this-mac-couldn-t-open-the-usb-interface", @"This Mac couldn’t open the USB interface"),
-                        NSLocalizedRecoverySuggestionErrorKey:denied?VIMLocalized(@"hostusb.allow-removable-volumes-for-virtual-intel-mac-usb-helper-in", @"Allow Removable Volumes for Fensterwerk USB Helper in System Settings → Privacy & Security → Files and Folders, then try again."):VIMLocalized(@"hostusb.disconnect-it-from-other-virtual-machines-and-close-apps-using", @"Disconnect it from other virtual machines and close apps using it. If that doesn’t help, unplug the device, reconnect it, and try again. macOS did not report a denied privacy permission.")}]);return;
+                        NSLocalizedRecoverySuggestionErrorKey:denied?VIMLocalized(@"hostusb.allow-removable-volumes-for-virtual-intel-mac-usb-helper-in", @"Allow Removable Volumes for Fensterwerk USB Helper in System Settings → Privacy & Security → Files and Folders, then try again."):VIMLocalized(@"hostusb.disconnect-it-from-other-virtual-machines-and-close-apps-using", @"Disconnect it from other VMs and close apps using it. If that doesn’t help, unplug the device, reconnect it, and try again. macOS did not report a denied privacy permission.")}]);return;
                 }
                 completion(nil);
             }];

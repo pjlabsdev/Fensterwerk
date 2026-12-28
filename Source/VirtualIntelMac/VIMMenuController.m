@@ -18,11 +18,21 @@
 @property NSMenuItem *devicesItem;
 @property BOOL guestContext;
 @end
+// The cross-built nib keeps plain English titles. Look them up by title, so
+// that both the Xcode build and the cross build show translated menus.
+static void VIMLocalizeMenu(NSMenu *menu) {
+    NSBundle *bundle=NSBundle.mainBundle;
+    if(menu.title.length)menu.title=[bundle localizedStringForKey:menu.title value:menu.title table:@"MainMenu"];
+    for(NSMenuItem *item in menu.itemArray) {
+        if(!item.separatorItem&&item.title.length)item.title=[bundle localizedStringForKey:item.title value:item.title table:@"MainMenu"];
+        if(item.submenu)VIMLocalizeMenu(item.submenu);
+    }
+}
 @implementation VIMMenuController
 - (instancetype)initWithLibrary:(VIMLibraryViewController *)library {
     if((self=[super init])) {
         self.library=library;
-        NSMenu *main=NSApp.mainMenu;
+        NSMenu *main=NSApp.mainMenu;VIMLocalizeMenu(main);
         NSMenuItem *legacy=VIMMenuItem(main, @"vim.mac");if(legacy)[main removeItem:legacy];
         self.fileMenu=VIMMenuItem(main, @"vim.file").submenu;
         self.fileMenu.autoenablesItems=YES;
@@ -37,7 +47,7 @@
         if(!view){view=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"library.view", @"View") action:nil keyEquivalent:@""];[main insertItem:view atIndex:MIN(3,main.numberOfItems)];}
         view.identifier=@"vim.view";self.viewMenu=[[NSMenu alloc] initWithTitle:VIMLocalized(@"library.view", @"View")];view.submenu=self.viewMenu;
         self.fileMenu.delegate=self;self.viewMenu.delegate=self;
-        self.actionsItem=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"menu.actions", @"Actions") action:nil keyEquivalent:@""];self.actionsItem.submenu=[[NSMenu alloc] initWithTitle:VIMLocalized(@"menu.actions", @"Actions")];self.actionsItem.submenu.delegate=self;
+        self.actionsItem=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"menu.actions", @"VM") action:nil keyEquivalent:@""];self.actionsItem.submenu=[[NSMenu alloc] initWithTitle:VIMLocalized(@"menu.actions", @"VM")];self.actionsItem.submenu.delegate=self;
         self.devicesItem=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"menu.devices", @"Devices") action:nil keyEquivalent:@""];self.devicesItem.submenu=[[NSMenu alloc] initWithTitle:VIMLocalized(@"menu.devices", @"Devices")];self.devicesItem.submenu.delegate=self;
         self.actionsItem.identifier=@"vim.actions";self.devicesItem.identifier=@"vim.devices";
         NSInteger index=[main indexOfItem:view]+1;[main insertItem:self.actionsItem atIndex:index];[main insertItem:self.devicesItem atIndex:index+1];
@@ -94,9 +104,9 @@
     [self buildGuestMenus:session];
     [self.fileMenu removeAllItems];
     if(!guest) {
-        [self add:VIMLocalized(@"menu.new-virtual-intel-mac", @"New Fensterwerk…") action:@selector(newMac:) key:@"n" to:self.fileMenu target:NSApp.delegate];
-        [self add:VIMLocalized(@"menu.open-virtual-intel-mac", @"Open Fensterwerk…") action:@selector(openExistingMac:) key:@"o" to:self.fileMenu target:self.library];
-        [self add:@"Windows-Platte importieren…" action:@selector(importWindowsDisk:) key:@"" to:self.fileMenu target:self.library];
+        [self add:VIMLocalized(@"menu.new-virtual-intel-mac", @"New VM…") action:@selector(newMac:) key:@"n" to:self.fileMenu target:NSApp.delegate];
+        [self add:VIMLocalized(@"menu.open-virtual-intel-mac", @"Open VM…") action:@selector(openExistingMac:) key:@"o" to:self.fileMenu target:self.library];
+        [self add:VIMLocalized(@"menu.import-windows-disk", @"Import Windows Disk…") action:@selector(importWindowsDisk:) key:@"" to:self.fileMenu target:self.library];
         VIMMachine *selected=self.library.selectedMachine;
         if(selected&&self.activeWindow==self.library.view.window) {
             [self.fileMenu addItem:NSMenuItem.separatorItem];
@@ -212,7 +222,7 @@
         NSMenuItem *item=[devices addItemWithTitle:VIMLocalizedLabel(name) action:nil keyEquivalent:@""];
         if(!session) {
             item.enabled=NO;item.submenu=[NSMenu new];item.submenu.autoenablesItems=NO;
-            NSMenuItem *placeholder=[item.submenu addItemWithTitle:VIMLocalized(@"menu.no-virtual-mac-selected", @"No Virtual Mac Selected") action:nil keyEquivalent:@""];placeholder.enabled=NO;
+            NSMenuItem *placeholder=[item.submenu addItemWithTitle:VIMLocalized(@"menu.no-virtual-mac-selected", @"No VM Selected") action:nil keyEquivalent:@""];placeholder.enabled=NO;
             continue;
         }
         if(![name isEqual:@"Sharing"]){item.submenu=[session deviceMenuForKind:name];continue;}

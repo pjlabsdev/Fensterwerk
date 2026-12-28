@@ -2,6 +2,7 @@
 // Die Quelle wird nur gelesen. Nur Foundation, damit Source/tests/test-fensterwerk-import.m ohne App laeuft.
 #pragma once
 #import <Foundation/Foundation.h>
+#import "VIMLocalizedString.h"
 #include <string.h>
 
 typedef NS_ENUM(NSInteger, VIMFWDiskLayout) {
@@ -49,9 +50,9 @@ static inline BOOL VIMFWRunTool(NSURL *tool, NSArray<NSString *> *arguments, NSD
         if (progress.cancelled) { ok = NO; if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]; }
         else if (task.terminationStatus) {
             NSString *text = [[NSString alloc] initWithData:[NSData dataWithContentsOfURL:err] ?: NSData.data encoding:NSUTF8StringEncoding];
-            ok = VIMFWImportFail(error, [@"Das Abbild lässt sich nicht lesen oder umwandeln. " stringByAppendingString:text.length > 600 ? [text substringFromIndex:text.length - 600] : text ?: @""]);
+            ok = VIMFWImportFail(error, [VIMLocalized(@"fw.image.convert", @"The image can’t be read or converted. ") stringByAppendingString:text.length > 600 ? [text substringFromIndex:text.length - 600] : text ?: @""]);
         } else if (output) *output = [NSData dataWithContentsOfURL:out];
-    } else if (error && !*error) VIMFWImportFail(error, @"qemu-img startet nicht.");
+    } else if (error && !*error) VIMFWImportFail(error, VIMLocalized(@"fw.image.tool", @"qemu-img does not start."));
     [fm removeItemAtURL:out error:nil]; [fm removeItemAtURL:err error:nil];
     return ok;
 }
@@ -64,16 +65,16 @@ static inline NSDictionary<NSString *, NSString *> *VIMFWDiskFormats(void) {
 /// Das Format folgt aus der Endung und wird nie erraten: Ein Rohabbild koennte sonst Verweise auf fremde Dateien einschleusen.
 static inline NSDictionary *VIMFWInspectDisk(NSURL *source, NSURL *tool, NSError **error) {
     NSString *format = VIMFWDiskFormats()[source.pathExtension.lowercaseString];
-    if (!format) { VIMFWImportFail(error, @"Unterstützt sind VHDX, VHD, VMDK, QCOW2 und Rohabbilder (IMG, RAW, DD)."); return nil; }
+    if (!format) { VIMFWImportFail(error, VIMLocalized(@"fw.image.formats", @"VHDX, VHD, VMDK, QCOW2 and raw images (IMG, RAW, DD) are supported.")); return nil; }
     NSData *data = nil;
     if (!VIMFWRunTool(tool, @[@"info", @"-f", format, @"--output=json", source.path], &data, nil, nil, error)) return nil;
     NSDictionary *info = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-    if (![info isKindOfClass:NSDictionary.class] || ![info[@"virtual-size"] isKindOfClass:NSNumber.class]) { VIMFWImportFail(error, @"Das Abbild ist unlesbar."); return nil; }
-    if (info[@"backing-filename"] || info[@"full-backing-filename"]) { VIMFWImportFail(error, @"Das Abbild baut auf einem anderen auf (Snapshot). Bitte ein vollständiges Abbild erstellen."); return nil; }
-    if ([info[@"encrypted"] boolValue]) { VIMFWImportFail(error, @"Das Abbild ist verschlüsselt."); return nil; }
+    if (![info isKindOfClass:NSDictionary.class] || ![info[@"virtual-size"] isKindOfClass:NSNumber.class]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.unreadable", @"The image is unreadable.")); return nil; }
+    if (info[@"backing-filename"] || info[@"full-backing-filename"]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.snapshot", @"The image depends on another one (snapshot). Create a complete image.")); return nil; }
+    if ([info[@"encrypted"] boolValue]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.encrypted", @"The image is encrypted.")); return nil; }
     if (!VIMFWRunTool(tool, @[@"measure", @"-f", format, @"-O", @"qcow2", @"--output=json", source.path], &data, nil, nil, error)) return nil;
     NSDictionary *measured = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-    if (![measured isKindOfClass:NSDictionary.class] || ![measured[@"required"] isKindOfClass:NSNumber.class]) { VIMFWImportFail(error, @"Der Platzbedarf lässt sich nicht bestimmen."); return nil; }
+    if (![measured isKindOfClass:NSDictionary.class] || ![measured[@"required"] isKindOfClass:NSNumber.class]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.space", @"The space needed can’t be determined.")); return nil; }
     NSURL *head = [[NSURL fileURLWithPath:NSTemporaryDirectory()] URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
     BOOL read = VIMFWRunTool(tool, @[@"dd", @"-f", format, @"-O", @"raw", @"bs=512", [NSString stringWithFormat:@"count=%d", VIMFWDiskHeadSectors],
         [@"if=" stringByAppendingString:source.path], [@"of=" stringByAppendingString:head.path]], nil, nil, nil, error);
@@ -84,10 +85,10 @@ static inline NSDictionary *VIMFWInspectDisk(NSURL *source, NSURL *tool, NSError
     switch (VIMFWReadLayout(bytes.bytes, bytes.length)) {
         case VIMFWDiskLayoutUEFI: mode = @"uefi64"; break;
         case VIMFWDiskLayoutBIOS: mode = @"bios"; break;
-        case VIMFWDiskLayoutPartition: problem = @"Das ist das Abbild einer einzelnen Partition. Gebraucht wird die ganze Platte samt Startpartition."; break;
-        case VIMFWDiskLayoutNoBoot: problem = @"Auf dem Abbild fehlt die Startpartition. Bitte die ganze Platte übernehmen, nicht nur Laufwerk C:."; break;
-        case VIMFWDiskLayout4K: problem = @"Die Platte hat 4096-Byte-Sektoren. Das unterstützt der Import nicht."; break;
-        case VIMFWDiskLayoutUnknown: problem = @"Auf dem Abbild ist keine Partitionstabelle zu erkennen."; break;
+        case VIMFWDiskLayoutPartition: problem = VIMLocalized(@"fw.image.partition", @"This is an image of a single partition. The whole disk including its boot partition is needed."); break;
+        case VIMFWDiskLayoutNoBoot: problem = VIMLocalized(@"fw.image.no-boot", @"The boot partition is missing from the image. Capture the whole disk, not just drive C:."); break;
+        case VIMFWDiskLayout4K: problem = VIMLocalized(@"fw.image.4k", @"The disk has 4096-byte sectors, which the import does not support."); break;
+        case VIMFWDiskLayoutUnknown: problem = VIMLocalized(@"fw.image.no-table", @"No partition table was found in the image."); break;
     }
     if (problem) { VIMFWImportFail(error, problem); return nil; }
     return @{@"Format": format, @"Size": info[@"virtual-size"], @"Required": measured[@"required"], @"WindowsFirmware": mode};
@@ -108,7 +109,7 @@ static inline BOOL VIMFWConvertDisk(NSURL *source, NSDictionary *inspected, NSUR
     }, error)) return NO;
     progress.completedUnitCount = 995;
     if (!VIMFWRunTool(tool, @[@"compare", @"-f", format, @"-F", @"qcow2", source.path, target.path], nil, progress, ^{}, error)) {
-        if (!progress.cancelled) VIMFWImportFail(error, @"Die Kopie stimmt nicht mit dem Abbild überein. Wurde es während des Imports geändert?");
+        if (!progress.cancelled) VIMFWImportFail(error, VIMLocalized(@"fw.image.mismatch", @"The copy does not match the image. Was it changed during the import?"));
         return NO;
     }
     progress.completedUnitCount = 1000; return YES;

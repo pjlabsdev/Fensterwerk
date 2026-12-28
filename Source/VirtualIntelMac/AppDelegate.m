@@ -56,11 +56,23 @@
 @property (strong) VIMLibraryViewController *libraryController;
 @property (strong) NSWindow *settingsWindow;
 @property (strong) NSPopUpButton *libraryLocationPopup;
+@property (strong) NSPopUpButton *languagePopup;
+@property (strong) NSTextField *languageNote;
+@property BOOL relaunchAfterQuit;
 @property (strong) NSTimer *quitTimer;
 @property BOOL quitConfirmationPending;
 @property BOOL quitApproved;
 @property VIMMenuController *menuController;
 @end
+
+// Empty means that the language follows macOS. A language chosen for this app
+// in System Settings appears here as well, because both use one preference.
+static NSString *VIMChosenLanguage(void) {
+    NSArray *languages=[NSUserDefaults.standardUserDefaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    NSString *first=[languages isKindOfClass:NSArray.class]?languages.firstObject:nil;
+    if(![first isKindOfClass:NSString.class])return @"";
+    return [first hasPrefix:@"de"]?@"de":@"en";
+}
 
 @implementation AppDelegate
 
@@ -288,13 +300,13 @@
     if(self.quitConfirmationPending)return NSTerminateCancel;
     if(VIMNewMachineWindow.isCreating||VIMFWImport.active) {
         self.quitApproved=NO;
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.a-mac-is-being-created", @"A Mac is being created");
-        alert.informativeText=VIMLocalized(@"app.wait-for-the-new-disk-to-finish-being-created-before", @"Wait for the new disk to finish being created before quitting. Your existing Macs are unchanged.");
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.a-mac-is-being-created", @"A VM is being created");
+        alert.informativeText=VIMLocalized(@"app.wait-for-the-new-disk-to-finish-being-created-before", @"Wait for the new disk to finish being created before quitting. Your existing VMs are unchanged.");
         [alert addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")];VIMPresentAlert(alert,nil,nil);return NSTerminateCancel;
     }
     if(VIMSession.hasRunningMachines&&!self.quitApproved) {
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.shut-down-your-macs-and-quit", @"Shut down your Macs and quit?");
-        alert.informativeText=[NSString stringWithFormat:VIMLocalized(@"app.running-save-your-work-in-each-virtual-mac-before-shutting", @"Running: %@\n\nSave your work in each virtual Mac before shutting down. Force Stop stops immediately without letting macOS finish."),[[VIMSession runningMachineNames] componentsJoinedByString:@", "]];
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.shut-down-your-macs-and-quit", @"Shut down your VMs and quit?");
+        alert.informativeText=[NSString stringWithFormat:VIMLocalized(@"app.running-save-your-work-in-each-virtual-mac-before-shutting", @"Running: %@\n\nSave your work in each VM before shutting down. Force Stop stops immediately without letting macOS finish."),[[VIMSession runningMachineNames] componentsJoinedByString:@", "]];
         [alert addButtonWithTitle:VIMLocalized(@"app.shut-down-and-quit", @"Shut Down and Quit")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];[alert addButtonWithTitle:VIMLocalized(@"app.force-stop-and-quit", @"Force Stop and Quit")];
         self.quitConfirmationPending=YES;
         VIMPresentAlert(alert,nil,^(NSModalResponse response){
@@ -319,8 +331,8 @@
         if(!VIMSession.hasRunningMachines){[timer invalidate];weakSelf.quitTimer=nil;[NSApp terminate:nil];return;}
         if(deadline.timeIntervalSinceNow>0)return;
         [timer invalidate];weakSelf.quitTimer=nil;
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.your-virtual-mac-is-still-shutting-down", @"Your virtual Mac is still shutting down");
-        alert.informativeText=VIMLocalized(@"app.the-app-will-stay-open-so-you-can-check-the", @"The app will stay open so you can check the virtual Mac’s window. If guest tools are unavailable, choose Shut Down from its Apple menu. Use Force Stop only if it is unresponsive.");
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.your-virtual-mac-is-still-shutting-down", @"Your VM is still shutting down");
+        alert.informativeText=VIMLocalized(@"app.the-app-will-stay-open-so-you-can-check-the", @"The app will stay open so you can check the VM’s window. If guest tools are unavailable, choose Shut Down from its Apple menu. Use Force Stop only if it is unresponsive.");
         [alert addButtonWithTitle:VIMLocalized(@"app.keep-app-open", @"Keep App Open")];VIMPresentAlert(alert,nil,nil);
     }];
     [NSRunLoop.mainRunLoop addTimer:self.quitTimer forMode:NSRunLoopCommonModes];
@@ -405,15 +417,25 @@
         [self.libraryLocationPopup.widthAnchor constraintEqualToConstant:400].active=YES;
         self.libraryLocationPopup.cell.lineBreakMode=NSLineBreakByTruncatingMiddle;[self refreshLibraryLocationPopup];
         NSButton *showLibrary=[NSButton buttonWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") target:self action:@selector(revealLibrary:)];
-        NSTextField *explanation=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.changing-libraries-does-not-move-existing-macs-setups-already-in", @"Changing libraries does not move existing Macs. Setups already in progress keep their original location.")];explanation.textColor=NSColor.secondaryLabelColor;
+        NSTextField *explanation=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.changing-libraries-does-not-move-existing-macs-setups-already-in", @"Changing libraries does not move existing VMs. Setups already in progress keep their original location.")];explanation.textColor=NSColor.secondaryLabelColor;
         NSButton *downloads=[NSButton buttonWithTitle:VIMLocalized(@"app.show-downloads-in-finder", @"Show Downloads in Finder") target:self action:@selector(revealDownloads:)];
         NSStackView *libraryActions=[NSStackView stackViewWithViews:@[showLibrary,downloads]];libraryActions.spacing=12;
         NSButton *diagnostics=[NSButton buttonWithTitle:VIMLocalized(@"app.export-diagnostics", @"Export Diagnostics…") target:self action:@selector(exportDiagnostics:)];
         NSStackView *library=[NSStackView stackViewWithViews:@[self.libraryLocationPopup,libraryActions,explanation]];library.orientation=NSUserInterfaceLayoutOrientationVertical;library.alignment=NSLayoutAttributeLeading;library.spacing=8;
-        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"Fensterwerk folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
+        self.languagePopup=[NSPopUpButton new];self.languagePopup.target=self;self.languagePopup.action=@selector(languageChanged:);
+        self.languagePopup.accessibilityLabel=VIMLocalized(@"app.language", @"Language");
+        [self.languagePopup.widthAnchor constraintEqualToConstant:220].active=YES;
+        // Each language is listed by its own name, so it can be found again
+        // after choosing one that the user cannot read.
+        for(NSArray<NSString *> *choice in @[@[@"",VIMLocalized(@"app.language-system", @"Same as macOS")],@[@"de",@"Deutsch"],@[@"en",@"English"]]) {
+            [self.languagePopup addItemWithTitle:choice[1]];self.languagePopup.lastItem.representedObject=choice[0];
+        }
+        self.languageNote=[NSTextField wrappingLabelWithString:VIMLocalized(@"app.language-after-restart", @"Applies the next time Fensterwerk is opened.")];self.languageNote.textColor=NSColor.secondaryLabelColor;
+        NSStackView *language=[NSStackView stackViewWithViews:@[self.languagePopup,self.languageNote]];language.orientation=NSUserInterfaceLayoutOrientationVertical;language.alignment=NSLayoutAttributeLeading;language.spacing=8;
+        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.language-label", @"Language:")],language],@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"Fensterwerk folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
         grid.columnSpacing=14;grid.rowSpacing=24;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:0].width=150;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;
         for(NSInteger row=0;row<2;row++)[grid rowAtIndex:row].yPlacement=NSGridCellPlacementTop;
-        [grid rowAtIndex:1].yPlacement=NSGridCellPlacementCenter;
+        [grid rowAtIndex:2].yPlacement=NSGridCellPlacementCenter;
         grid.translatesAutoresizingMaskIntoConstraints=NO;[general.view addSubview:grid];
         [NSLayoutConstraint activateConstraints:@[[grid.leadingAnchor constraintEqualToAnchor:general.view.leadingAnchor constant:24],[grid.trailingAnchor constraintEqualToAnchor:general.view.trailingAnchor constant:-24],[grid.topAnchor constraintEqualToAnchor:general.view.topAnchor constant:28],
             [grid.bottomAnchor constraintEqualToAnchor:general.view.bottomAnchor constant:-22],
@@ -437,7 +459,28 @@
         [self.settingsWindow setContentSize:fitting];[self.settingsWindow center];
     }
     [self refreshLibraryLocationPopup];
+    [self.languagePopup selectItemAtIndex:MAX(0,[self.languagePopup indexOfItemWithRepresentedObject:VIMChosenLanguage()])];
     [self.settingsWindow makeKeyAndOrderFront:nil];
+}
+- (void)languageChanged:(NSPopUpButton *)sender {
+    NSString *language=sender.selectedItem.representedObject;
+    if([language isEqual:VIMChosenLanguage()])return;
+    // This is the preference that System Settings > Language & Region writes
+    // for a single app. Foundation reads it before the first string lookup.
+    if(language.length)[NSUserDefaults.standardUserDefaults setObject:@[language] forKey:@"AppleLanguages"];
+    else [NSUserDefaults.standardUserDefaults removeObjectForKey:@"AppleLanguages"];
+    if(VIMSession.hasRunningMachines||VIMNewMachineWindow.isCreating||VIMFWImport.active||[VIMDiskMaintenance hasActiveOperation])return;
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.language-restart", @"Restart Fensterwerk now?");
+    alert.informativeText=VIMLocalized(@"app.language-restart-detail", @"The new language applies after a restart.");
+    [alert addButtonWithTitle:VIMLocalized(@"app.restart-now", @"Restart Now")];[alert addButtonWithTitle:VIMLocalized(@"app.later", @"Later")];
+    VIMPresentAlert(alert,self.settingsWindow,^(NSModalResponse response){
+        if(response!=NSAlertFirstButtonReturn)return;
+        dispatch_async(dispatch_get_main_queue(),^{
+            self.relaunchAfterQuit=YES;[NSApp terminate:nil];
+            // terminate: returns only when quitting was cancelled.
+            self.relaunchAfterQuit=NO;
+        });
+    });
 }
 - (void)changeInstallerRetention:(NSButton *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"VIMKeepInstallers"];
@@ -469,7 +512,7 @@
 - (void)revealDownloads:(id)sender {
     NSURL *URL=VIMLibraryLocation.downloadsURL;
     if(![NSFileManager.defaultManager fileExistsAtPath:URL.path]) {
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.no-downloads-yet", @"No downloads yet");alert.informativeText=VIMLocalized(@"app.downloads-will-appear-here-when-you-create-a-mac", @"Downloads will appear here when you create a Mac.");VIMPresentAlert(alert,self.settingsWindow,nil);return;
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.no-downloads-yet", @"No downloads yet");alert.informativeText=VIMLocalized(@"app.downloads-will-appear-here-when-you-create-a-mac", @"Downloads will appear here when you create a VM.");VIMPresentAlert(alert,self.settingsWindow,nil);return;
     }
     [NSWorkspace.sharedWorkspace openURL:URL];
 }
@@ -482,6 +525,13 @@
 
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
+    if(self.relaunchAfterQuit) {
+        // Wait for this process to exit; two copies must not share a library.
+        NSTask *task=[NSTask new];task.executableURL=[NSURL fileURLWithPath:@"/bin/sh"];
+        task.arguments=@[@"-c",@"while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.1; done; exec /usr/bin/open \"$2\"",@"relaunch",
+            [NSString stringWithFormat:@"%d",NSProcessInfo.processInfo.processIdentifier],NSBundle.mainBundle.bundlePath];
+        [task launchAndReturnError:NULL];
+    }
     [VIMDebugServer.sharedServer stop];
     [self.quitTimer invalidate];[NSNotificationCenter.defaultCenter removeObserver:self];
 }

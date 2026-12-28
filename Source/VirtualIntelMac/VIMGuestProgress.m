@@ -41,7 +41,7 @@ static NSDictionary *ProgressJSON(NSDictionary *command) {
 - (void)waitForRestartChoice:(void (^)(NSString *,NSError *))completion {
     [self.agent runExecutable:self.receipt[@"Tool"] arguments:@[@"--wait",self.receipt[@"Directory"]] timeout:180 completion:^(NSDictionary *command,NSError *error){
         NSString *choice=ProgressJSON(command)[@"Action"];
-        if(![@[@"restart",@"postpone"] containsObject:choice])completion(nil,error?:ProgressError(VIMLocalized(@"guestprogress.the-guest-restart-choice-could-not-be-confirmed-restart-this", @"The guest restart choice could not be confirmed. Restart this Mac manually when ready.")));
+        if(![@[@"restart",@"postpone"] containsObject:choice])completion(nil,error?:ProgressError(VIMLocalized(@"guestprogress.the-guest-restart-choice-could-not-be-confirmed-restart-this", @"The guest restart choice could not be confirmed. Restart this VM manually when ready.")));
         else completion(choice,nil);
     }];
 }
