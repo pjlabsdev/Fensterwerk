@@ -35656,6 +35656,42 @@
           }
         }
       }
+    },
+    "fw.recipes.none": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude hat noch keinen Ablauf gespeichert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude has not saved a workflow yet"
+          }
+        }
+      }
+    },
+    "menu.recipes": {
+      "comment": "VIMMenuController.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abläufe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workflows"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
