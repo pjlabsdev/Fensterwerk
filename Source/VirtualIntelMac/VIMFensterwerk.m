@@ -1,5 +1,6 @@
 #import "VIMFensterwerk.h"
 #import "VIMMachine.h"
+#import "VIMNetworkDefaults.h"
 #import "VIMSession.h"
 #import <objc/runtime.h>
 
@@ -12,10 +13,6 @@ NSSize VIMFWResolution(id value) {
         ![value isEqual:[NSString stringWithFormat:@"%ldx%ld", (long)w, (long)h]]) return NSZeroSize;
     return NSMakeSize(w, h);
 }
-NSString *VIMFWDiskSerial(NSDictionary *c) {
-    NSString *s = [c[@"Identifier"] isKindOfClass:NSString.class] ? [c[@"Identifier"] stringByReplacingOccurrencesOfString:@"-" withString:@""] : @"";
-    return s.length >= 16 ? [@"FW" stringByAppendingString:[s substringToIndex:16]] : @"FW00000001";
-}
 static NSString *Text(NSDictionary *c, NSString *key, NSString *fallback) {
     id v = c[key]; return [v isKindOfClass:NSString.class] && [v length] ? v : fallback;
 }
@@ -26,16 +23,19 @@ static NSDictionary *DriveFolder(NSDictionary *c) {
 }
 NSDictionary *VIMFWSummary(NSDictionary *c) {
     NSDictionary *folder = DriveFolder(c);
-    return @{@"CPUCount": c[@"CPUCount"] ?: @0, @"MemoryMiB": c[@"MemoryMiB"] ?: @0,
+    NSMutableDictionary *s = [@{@"CPUCount": c[@"CPUCount"] ?: @0, @"MemoryMiB": c[@"MemoryMiB"] ?: @0,
         @"DiskBus": Text(c, @"DiskBus", @"ahci"), @"WindowsGPU": Text(c, @"WindowsGPU", @"vmware-svga"),
         @"DisplayResolution": Text(c, @"DisplayResolution", @""), @"NetworkMode": Text(c, @"NetworkMode", @"shared"),
         @"NetworkIsolated": @([c[@"NetworkIsolated"] boolValue]), @"DriveShareEnabled": @([c[@"DriveShareEnabled"] boolValue]),
         @"DriveFolder": folder ? @{@"Name": folder[@"Name"] ?: @"", @"Path": folder[@"Path"] ?: @"", @"ReadOnly": @([folder[@"ReadOnly"] boolValue])} : @{},
-        @"TextClipboardEnabled": @([c[@"TextClipboardEnabled"] boolValue]), @"MCPAccess": Text(c, @"MCPAccess", @"ask")};
+        @"TextClipboardEnabled": @([c[@"TextClipboardEnabled"] boolValue]), @"MCPAccess": Text(c, @"MCPAccess", @"ask"),
+        @"MACAddress": VIMNetworkMACAddress(c)} mutableCopy];
+    for (NSString *key in VIMFWIdentityKeys()) s[key] = Text(c, key, @"");
+    return s;
 }
 NSSet<NSString *> *VIMFWRemoteKeys(void) {
     // Bewusst ohne MCPAccess, DiskBus und Ordnerpfade.
-    return [NSSet setWithArray:@[@"CPUCount", @"MemoryMiB", @"WindowsGPU", @"DisplayResolution", @"NetworkIsolated", @"DriveShareEnabled", @"TextClipboardEnabled", @"Description"]];
+    return [NSSet setWithArray:[VIMFWIdentityKeys() arrayByAddingObjectsFromArray:@[@"CPUCount", @"MemoryMiB", @"WindowsGPU", @"DisplayResolution", @"NetworkIsolated", @"DriveShareEnabled", @"TextClipboardEnabled", @"Description", @"MACAddress"]]];
 }
 
 #pragma mark - Protokoll
@@ -164,7 +164,8 @@ static NSString *Name(NSString *key) {
     dispatch_once(&once, ^{ n = @{@"CPUCount": @"Prozessorkerne", @"MemoryMiB": @"Arbeitsspeicher (MiB)", @"DiskBus": @"Plattenanschluss", @"WindowsGPU": @"Grafikkarte",
         @"DisplayResolution": @"Auflösung", @"NetworkIsolated": @"Netz abgeschottet", @"NetworkMode": @"Netzwerkart", @"DriveShareEnabled": @"Mac-Ordner als Laufwerk",
         @"DriveFolderName": @"Ordner für das Laufwerk", @"TextClipboardEnabled": @"Zwischenablage für Text", @"MCPAccess": @"Zugriff für Claude", @"Description": @"Beschreibung",
-        @"SharedFolders": @"Gemeinsame Ordner", @"MACAddress": @"MAC-Adresse"}; });
+        @"SharedFolders": @"Gemeinsame Ordner", @"MACAddress": @"MAC-Adresse", @"SystemManufacturer": @"Hersteller", @"SystemProduct": @"Modell",
+        @"SystemSerial": @"Seriennummer", @"SystemUUID": @"UUID", @"DiskSerial": @"Seriennummer der Platte"}; });
     return n[key] ?: key;
 }
 static NSString *Shown(id v, NSString *key) {
@@ -180,6 +181,7 @@ static NSString *Shown(id v, NSString *key) {
 }
 @interface VIMFWPane ()
 @property VIMMachine *machine; @property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *); @property(copy) void (^refresh)(void);
+@property NSDictionary<NSString *, NSTextField *> *identityFields;
 @end
 @implementation VIMFWPane
 static NSTextField *Label(NSString *s, BOOL heading) {
@@ -233,6 +235,11 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     NSButton *log = [NSButton buttonWithTitle:@"Änderungsprotokoll…" target:p action:@selector(showProtocol:)];
     NSStackView *buttons = [NSStackView stackViewWithViews:@[export, log]]; buttons.spacing = 8;
     [rows addObject:@[cap(@"Umziehen:"), buttons]];
+    NSUInteger own = 0; for (NSString *key in VIMFWIdentityKeys()) if ([s[key] length]) own++;
+    NSButton *identity = [NSButton buttonWithTitle:@"Hardwarekennungen…" target:p action:@selector(editIdentity:)];
+    identity.enabled = off && [machine.guest hasPrefix:@"win"];
+    [rows addObject:@[e, identity]];
+    [rows addObject:@[e, Label(own ? [NSString stringWithFormat:@"%lu eigene Kennungen gesetzt.", (unsigned long)own] : @"Für den Umzug eines eigenen PCs: Hersteller, Modell, Seriennummern, UUID und MAC-Adresse.", NO)]];
     [rows addObject:@[e, Label(@"Alle Einstellungen und das Protokoll liegen in der VM und ziehen mit um.", NO)]];
     NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 12; g.rowSpacing = 9;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
@@ -240,6 +247,54 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     col.orientation = NSUserInterfaceLayoutOrientationVertical; col.alignment = NSLayoutAttributeLeading; col.spacing = 14;
     objc_setAssociatedObject(col, _cmd, p, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return col;
+}
+- (void)editIdentity:(id)sender {
+    NSDictionary *c = self.machine.editableConfiguration;
+    NSArray *keys = [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"];
+    NSMutableDictionary<NSString *, NSTextField *> *fields = [NSMutableDictionary dictionary]; NSMutableArray *rows = [NSMutableArray array];
+    for (NSString *key in keys) {
+        NSTextField *f = [NSTextField textFieldWithString:Text(c, key, @"")]; f.placeholderString = [key isEqual:@"MACAddress"] ? VIMNetworkMACAddress(@{@"Identifier": c[@"Identifier"] ?: @""}) : @"Standard der VM";
+        [f.widthAnchor constraintEqualToConstant:290].active = YES; fields[key] = f;
+        [rows addObject:@[[NSTextField labelWithString:[Name(key) stringByAppendingString:@":"]], f]];
+    }
+    self.identityFields = fields;
+    [rows addObject:@[NSGridCell.emptyContentView, [NSButton buttonWithTitle:@"Aus Datei laden…" target:self action:@selector(loadIdentity:)]]];
+    NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 10; g.rowSpacing = 8;
+    [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
+    g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
+    NSAlert *a = [NSAlert new]; a.messageText = @"Hardwarekennungen";
+    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen.";
+    a.accessoryView = g; [a addButtonWithTitle:@"Sichern"]; [a addButtonWithTitle:@"Abbrechen"];
+    [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
+        self.identityFields = nil;
+        if (r != NSAlertFirstButtonReturn) return;
+        NSMutableDictionary *changes = [NSMutableDictionary dictionary]; NSMutableArray *bad = [NSMutableArray array];
+        for (NSString *key in keys) {
+            NSString *v = [fields[key].stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            BOOL mac = [key isEqual:@"MACAddress"];
+            if (mac || [key isEqual:@"SystemUUID"]) v = v.uppercaseString;
+            if (mac ? v.length && !VIMNetworkMACAddressIsValid(v) : !VIMFWIdentityValid(key, v)) [bad addObject:Name(key)];
+            else if (![v isEqual:Text(c, key, @"")]) changes[key] = v;
+        }
+        if (bad.count) {
+            // Erst nach dem Schliessen dieses Blatts, sonst zeigt macOS das naechste nicht an.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSAlert *w = [NSAlert new]; w.messageText = @"Nichts gesichert";
+                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64, bei der Platte 20.", [bad componentsJoinedByString:@", "]];
+                [w beginSheetModalForWindow:self.window completionHandler:nil];
+            });
+        } else if (changes.count) self.commit(changes);
+    }];
+}
+- (void)loadIdentity:(id)sender {
+    NSOpenPanel *o = [NSOpenPanel openPanel]; o.canChooseDirectories = NO; o.message = @"Datei „pc-kennungen.json“ vom alten PC wählen.";
+    if ([o runModal] != NSModalResponseOK) return;
+    NSNumber *size = nil; [o.URL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    NSData *d = size && size.unsignedLongLongValue <= 65536 ? [NSData dataWithContentsOfURL:o.URL] : nil;
+    id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil; NSUInteger found = 0;
+    if ([j isKindOfClass:NSDictionary.class]) for (NSString *key in self.identityFields)
+        if ([j[key] isKindOfClass:NSString.class] && [j[key] length]) { self.identityFields[key].stringValue = j[key]; found++; }
+    ((NSButton *)sender).title = found ? [NSString stringWithFormat:@"%lu Werte geladen", (unsigned long)found] : @"Keine Kennungen in der Datei";
 }
 - (void)editRights:(id)sender {
     NSString *identifier = self.machine.configuration[@"Identifier"];

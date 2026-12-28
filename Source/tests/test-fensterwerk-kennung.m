@@ -1,0 +1,30 @@
+// Prueft Regeln und QEMU-Angaben der Hardwarekennungen ohne App und ohne VM.
+#import "VIMFWIdentity.h"
+static int failed, checks;
+static void Is(id got, id want, NSString *what) {
+    checks++; if (got == want || [got isEqual:want]) return;
+    failed++; fprintf(stderr, "FEHLER %s: %s statt %s\n", what.UTF8String, [got description].UTF8String, [want description].UTF8String);
+}
+int main(void) { @autoreleasepool {
+    NSString *own = @"887B680A-E4F9-47DD-86C5-ABE41E059589", *pc = @"4c4c4544-0042-3510-8054-b7c04f4e3332";
+    NSDictionary *plain = @{@"Identifier": own};
+    // Bestehende VMs muessen Zeichen fuer Zeichen dieselben Angaben behalten wie in 0.3.0.
+    Is(VIMFWSystemIdentity(plain), @"type=1,manufacturer=VMware,product=VMware Virtual Platform,uuid=887B680A-E4F9-47DD-86C5-ABE41E059589", @"Vorgabe SMBIOS");
+    Is(VIMFWDiskSerial(plain), @"FW887B680AE4F947DD", @"Vorgabe NVMe");
+    Is(VIMFWDiskSerial(@{}), @"FW00000001", @"NVMe ohne Kennung");
+    Is(VIMFWDiskSerialOption(plain), @"", @"Vorgabe SATA");
+    NSDictionary *empty = @{@"Identifier": own, @"SystemManufacturer": @"", @"SystemSerial": @"", @"SystemUUID": @"", @"DiskSerial": @""};
+    Is(VIMFWSystemIdentity(empty), VIMFWSystemIdentity(plain), @"Leer wie Vorgabe"); Is(VIMFWDiskSerial(empty), VIMFWDiskSerial(plain), @"Leere Platte wie Vorgabe");
+    NSDictionary *moved = @{@"Identifier": own, @"SystemManufacturer": @"Dell, Inc.", @"SystemProduct": @"OptiPlex 7050", @"SystemSerial": @"5BT4N32", @"SystemUUID": pc, @"DiskSerial": @"S3Z,8NB0K"};
+    Is(VIMFWSystemIdentity(moved), @"type=1,manufacturer=Dell,, Inc.,product=OptiPlex 7050,uuid=4C4C4544-0042-3510-8054-B7C04F4E3332,serial=5BT4N32", @"Umzug SMBIOS");
+    Is(VIMFWDiskSerial(moved), @"S3Z,,8NB0K", @"Umzug NVMe"); Is(VIMFWDiskSerialOption(moved), @",serial=S3Z,,8NB0K", @"Umzug SATA");
+    // Ein ungueltiger Wert aus einer von Hand geaenderten Datei darf nie in die QEMU-Angaben gelangen.
+    Is(VIMFWSystemIdentity(@{@"Identifier": own, @"SystemSerial": @"a\nb", @"SystemProduct": @7, @"SystemUUID": @"x"}), VIMFWSystemIdentity(plain), @"Ungueltig wie Vorgabe");
+    NSString *(^times)(NSUInteger) = ^(NSUInteger n) { return [@"" stringByPaddingToLength:n withString:@"A" startingAtIndex:0]; };
+    NSArray *cases = @[@[@"SystemSerial", times(64), @YES], @[@"SystemSerial", times(65), @NO], @[@"DiskSerial", times(20), @YES], @[@"DiskSerial", times(21), @NO],
+        @[@"SystemProduct", @"Gerät", @NO], @[@"SystemProduct", @" A", @NO], @[@"SystemProduct", @"A ", @NO], @[@"SystemProduct", @"A\0B", @NO], @[@"SystemProduct", @"", @YES],
+        @[@"SystemProduct", @1, @NO], @[@"SystemProduct", NSNull.null, @NO], @[@"SystemUUID", pc, @YES], @[@"SystemUUID", [pc stringByAppendingString:@"0"], @NO],
+        @[@"SystemUUID", @"4c4c454400423510 8054b7c04f4e3332", @NO], @[@"SystemUUID", @"00000000-0000-0000-0000-000000000000", @NO], @[@"SystemUUID", @"ffffffff-ffff-ffff-ffff-ffffffffffff", @NO]];
+    for (NSArray *c in cases) Is(@(VIMFWIdentityValid(c[0], c[1])), c[2], [NSString stringWithFormat:@"%@ = %@", c[0], c[1]]);
+    printf("%d von %d Pruefungen bestanden\n", checks - failed, checks); return failed != 0;
+} }

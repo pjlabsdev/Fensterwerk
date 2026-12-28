@@ -14,6 +14,7 @@ Eigene Ergänzungen, einstellbar je VM auf der Seite „Fensterwerk“:
 
 - Plattenanschluss (SATA, NVMe, VirtIO), Grafikkarte und feste Auflösung
 - Netz abschotten
+- Hardwarekennungen je VM für den [Umzug eines eigenen PCs](docs/pc-umzug.md)
 - Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst
 - Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM („Rechte…“)
 - Änderungsprotokoll und Export; beides liegt in der VM

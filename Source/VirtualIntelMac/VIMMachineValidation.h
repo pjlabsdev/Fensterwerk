@@ -55,6 +55,9 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
     static NSDictionary *rules;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        VIMSettingRule (^identity)(NSString *) = ^VIMSettingRule(NSString *key) {
+            return ^BOOL(id value, NSString *guest) { return VIMIsWindowsGuest(guest) && VIMFWIdentityValid(key, value); };
+        };
         VIMSettingRule flag = ^BOOL(id value, NSString *guest) { return ValidSettingBoolean(value); };
         VIMSettingRule port = ^BOOL(id value, NSString *guest) { return ValidSettingInteger(value, 1024, 65535); };
         rules = @{
@@ -103,6 +106,8 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
             },
             @"NetworkIsolated": flag, @"DriveShareEnabled": flag, @"TextClipboardEnabled": flag,
             @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
+            @"SystemManufacturer": identity(@"SystemManufacturer"), @"SystemProduct": identity(@"SystemProduct"),
+            @"SystemSerial": identity(@"SystemSerial"), @"SystemUUID": identity(@"SystemUUID"), @"DiskSerial": identity(@"DiskSerial"),
             @"AudioOutputDevice": SettingText(1024), @"AudioInputDevice": SettingText(1024),
             @"AudioEnabled": flag, @"RetinaEnabled": flag, @"AutoDisplayScalingEnabled": flag,
             @"ClipboardSyncEnabled": flag, @"ClipboardEnabled": flag,

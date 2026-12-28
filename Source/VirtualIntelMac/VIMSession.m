@@ -2032,7 +2032,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         BOOL passPowerStatus=VIMGuestSupportsBatteryPassthrough(self.machine.guest)&&[config[@"PassPowerStatus"] boolValue];
         if(windowsGuest) {
             [baseArguments addObjectsFromArray:@[
-                @"-smbios",[NSString stringWithFormat:@"type=1,manufacturer=VMware,product=VMware Virtual Platform,uuid=%@",config[@"Identifier"]?:NSUUID.UUID.UUIDString]]];
+                @"-smbios",VIMFWSystemIdentity(config)]];
         }
         if(passPowerStatus) {
             [baseArguments addObjectsFromArray:@[
@@ -2096,7 +2096,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 [NSString stringWithFormat:@"id=system,if=none,format=qcow2,l2-cache-size=16M,refcount-cache-size=4M,discard=unmap,detect-zeroes=unmap,file=%@",path(@"Disk")];
             [baseArguments addObjectsFromArray:@[
                 @"-drive",driveOpt,
-                @"-device",@"ide-hd,id=system-disk,bus=ide.0,unit=0,drive=system,bootindex=0"]];
+                @"-device",[@"ide-hd,id=system-disk,bus=ide.0,unit=0,drive=system,bootindex=0" stringByAppendingString:VIMFWDiskSerialOption(config)]]];
         } else if(useVirtioBlk) {
             NSString *driveOpt=[diskFormat isEqual:@"raw"]?
                 [NSString stringWithFormat:@"id=system,if=none,format=raw,cache=writeback,file=%@",path(@"Disk")]:
@@ -2104,8 +2104,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             [baseArguments addObjectsFromArray:@[
                 @"-object",@"iothread,id=iothread0,poll-max-ns=4096",
                 @"-drive",driveOpt,
-                @"-device",uefiWindows?@"virtio-blk-pci,id=system-disk,drive=system,bootindex=1,iothread=iothread0,num-queues=1":
-                    @"virtio-blk-pci,id=system-disk,drive=system,bootindex=0,iothread=iothread0"]];
+                @"-device",[uefiWindows?@"virtio-blk-pci,id=system-disk,drive=system,bootindex=1,iothread=iothread0,num-queues=1":
+                    @"virtio-blk-pci,id=system-disk,drive=system,bootindex=0,iothread=iothread0" stringByAppendingString:VIMFWDiskSerialOption(config)]]];
         } else {
             NSString *driveOpt=[diskFormat isEqual:@"raw"]?
                 [NSString stringWithFormat:@"id=system,if=none,format=raw,cache=writeback,file=%@",path(@"Disk")]:
@@ -2116,7 +2116,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             if(useAHCI)[baseArguments addObjectsFromArray:@[
                 @"-device",@"ahci,id=ahci0",
                 @"-drive",driveOpt,
-                @"-device",@"ide-hd,id=system-disk,bus=ahci0.0,drive=system,bootindex=0,rotation_rate=1"]];
+                @"-device",[@"ide-hd,id=system-disk,bus=ahci0.0,drive=system,bootindex=0,rotation_rate=1" stringByAppendingString:VIMFWDiskSerialOption(config)]]];
         }
         if(!isWinXP) {
             NSString *qgaPath=[self.runtimeDirectory stringByAppendingPathComponent:@"guest-agent"];
