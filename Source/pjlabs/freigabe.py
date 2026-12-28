@@ -22,8 +22,7 @@ def key(n): return unicodedata.normalize('NFC', n).casefold()
 
 class State:
     """Was die App gerade freigibt. v zaehlt jede Aenderung, die der Helfer in Windows wissen muss."""
-    def __init__(self): self.c, self.v, self.shares, self.clip, self.drops = threading.Condition(), 1, {}, False, {}
-        self.helper, self.asking, self.asked = 0, 0, 0.0
+    def __init__(self): self.c, self.v, self.shares, self.clip, self.drops = threading.Condition(), 1, {}, False, {}; self.helper, self.asking, self.asked = 0, 0, 0.0
     def configure(self, m):
         with self.c:
             if 'ordner' in m:
