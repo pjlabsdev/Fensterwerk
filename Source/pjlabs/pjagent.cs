@@ -445,6 +445,8 @@ static class Eplan {
                     if (project != null && !opens) { string now = Project(); if (!string.Equals(now, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("In EPLAN ist " + (now == "" ? "kein Projekt" : "„" + now + "“") + " gewählt, nicht „" + project + "“. Nichts ausgeführt."); }
                     back = Call(action, args, limit, out ok, out fault); if (!ok && fault == "") fault = "EPLAN meldet einen Fehler. Näheres in EPLAN unter „Systemmeldungen“.";
                     object v; if (ok && reads && back.TryGetValue("PropertyValue", out v) && Convert.ToString(v) == Unread) { ok = false; fault = "EPLAN hat keinen Wert geliefert."; }
+                    // edit meldet auch dann Erfolg, wenn sich das Projekt nicht oeffnen liess.
+                    object target; if (ok && opens && (args.TryGetValue("PROJECTNAME", out target) || args.TryGetValue("Project", out target)) && !string.Equals(Project(), Convert.ToString(target), StringComparison.OrdinalIgnoreCase)) { ok = false; fault = "Das Projekt ging nicht auf."; }
                     if (ok && file != null && (!File.Exists(file) || File.GetLastWriteTimeUtc(file) == before)) { ok = false; fault = "Die Datei " + file + " ist nicht entstanden oder nicht neu geschrieben worden."; }
                 } catch (Exception e) { ok = false; fault = PjAgent.Reason(e); }
                 if (ok) done++; else bad++;
