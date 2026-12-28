@@ -427,9 +427,15 @@ static class Eplan {
         message = (string)context.GetProperty("Message").GetValue(p[1], null) ?? ""; ok = ok && (bool)context.GetProperty("Succeed").GetValue(p[1], null);
         var r = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase); foreach (DictionaryEntry e in (IDictionary)context.GetProperty("Parameters").GetValue(p[1], null)) r[(string)e.Key] = e.Value; return r;
     }
-    // EPLAN merkt sich Angaben aus frueheren Befehlen. Ein Platzhalter zeigt, ob der Wert wirklich gelesen wurde. 10009: voller Pfad des Projekts.
+    // EPLAN merkt sich Angaben aus frueheren Befehlen und gibt mitgeschickte unveraendert zurueck. Deshalb zweimal: Der erste Aufruf
+    // hinterlegt einen Platzhalter, der zweite holt den Wert. Kommt der Platzhalter zurueck, wurde nichts gelesen.
+    static Dictionary<string, object> Fetch(string action, Map args, int seconds, out bool ok, out string message) {
+        var a = new Map(args); a["PropertyValue"] = Unread; Call(action, a, seconds, out ok, out message); if (!ok) return null;
+        a.Remove("PropertyValue"); return Call(action, a, seconds, out ok, out message);
+    }
+    // 10009: voller Pfad des gewaehlten Projekts.
     static string Project() {
-        bool ok; string msg; var r = Call("XEsGetProjectPropertyAction", new Map { { "PropertyId", "10009" }, { "PropertyIndex", "0" }, { "PropertyValue", Unread } }, 20, out ok, out msg);
+        bool ok; string msg; var r = Fetch("XEsGetProjectPropertyAction", new Map { { "PropertyId", "10009" }, { "PropertyIndex", "0" } }, 20, out ok, out msg);
         object v; string s = ok && r.TryGetValue("PropertyValue", out v) ? Convert.ToString(v) : ""; return s == Unread ? "" : s;
     }
     public static void Run(Map m, Map r) {
@@ -440,15 +446,14 @@ static class Eplan {
                 at++; var s = (Map)o; string action = PjAgent.S(s, "aktion", "").Trim(), fault = null; if (action == "") throw new Fehler("Befehl " + at + ": aktion fehlt.");
                 var args = s.ContainsKey("parameter") && s["parameter"] is Map ? new Map((Map)s["parameter"]) : new Map(); bool reads = action.StartsWith("XEsGet", StringComparison.OrdinalIgnoreCase);
                 bool opens = action.Equals("edit", StringComparison.OrdinalIgnoreCase) || action.Equals("ProjectOpen", StringComparison.OrdinalIgnoreCase); var w = Stopwatch.StartNew(); Dictionary<string, object> back = null; bool ok = false;
-                if (reads) args["PropertyValue"] = Unread;
                 string file = PjAgent.S(s, "erwarte_datei"); DateTime before = file != null && File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
                 try {
                     string named = args.Where(e => ProjectKeys.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).Select(e => Convert.ToString(e.Value)).FirstOrDefault();
                     if (project != null && named != null && !string.Equals(named, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("Der Befehl nennt „" + named + "“, erlaubt ist nur „" + project + "“. Nichts ausgeführt.");
                     // Nennt der Befehl das Projekt selbst, braucht es in EPLAN nicht gewaehlt zu sein.
                     if (project != null && named == null && !opens) { string now = Project(); if (!string.Equals(now, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("In EPLAN ist " + (now == "" ? "kein Projekt" : "„" + now + "“") + " gewählt, nicht „" + project + "“. Bitte dort wählen oder den Befehl mit PROJECTNAME geben. Nichts ausgeführt."); }
-                    back = Call(action, args, limit, out ok, out fault); if (!ok && fault == "") fault = "EPLAN meldet einen Fehler. Näheres in EPLAN unter „Systemmeldungen“.";
-                    object v; if (ok && reads && back.TryGetValue("PropertyValue", out v) && Convert.ToString(v) == Unread) { ok = false; fault = "EPLAN hat keinen Wert geliefert."; }
+                    back = reads ? Fetch(action, args, limit, out ok, out fault) : Call(action, args, limit, out ok, out fault); if (!ok && fault == "") fault = "EPLAN meldet einen Fehler. Näheres in EPLAN unter „Systemmeldungen“.";
+                    object v; if (ok && reads && (!back.TryGetValue("PropertyValue", out v) || Convert.ToString(v) == Unread)) { ok = false; fault = "EPLAN hat keinen Wert geliefert."; }
                     if (ok && file != null && (!File.Exists(file) || File.GetLastWriteTimeUtc(file) == before)) { ok = false; fault = "Die Datei " + file + " ist nicht entstanden oder nicht neu geschrieben worden."; }
                 } catch (Exception e) { ok = false; fault = PjAgent.Reason(e); }
                 if (ok) done++; else bad++;

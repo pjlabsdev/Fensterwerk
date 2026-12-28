@@ -12,7 +12,7 @@ IDENTITY = {'SystemManufacturer': 'Dell Inc.', 'SystemProduct': 'OptiPlex 7050',
             'CPUTemplate': 'Skylake-Client', 'CPUModel': 'Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz', 'CPUID1EAX': '000906E9', 'CPUID1EBX': '04100800', 'CPUID1ECX': '7FFAFBBF', 'CPUID1EDX': 'BFEBFBFF'}
 
 
-class Server(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
         self.rights = os.path.join(d.name, 'fw', 'rechte.json')
@@ -40,6 +40,8 @@ class Server(unittest.TestCase):
 
     def configured(self): return [r['settings'] for r in self.sent if r['op'] == 'configure']
 
+
+class Server(Base):
     def test_identity_is_shown_confirmed_and_sent_unchanged(self):
         error, _ = self.call('vm_set_config', einstellungen=IDENTITY)
         self.assertFalse(error); self.assertEqual(self.configured(), [IDENTITY]); self.assertEqual(len(self.dialogs), 1)
@@ -111,6 +113,59 @@ class Server(unittest.TestCase):
         body = (folder / 'VIMFensterwerk.m').read_text().split('VIMFWRemoteKeys(void) {')[1].split('\n}')[0]
         identity = (folder / 'VIMFWIdentity.h').read_text().split('VIMFWIdentityKeys(void) {')[1].split('\n}')[0]
         self.assertEqual(set(m.re.findall(r'@"(\w+)"', body + identity)), set(m.LABEL))
+
+
+class Agent(Base):
+    """Der Helfer in Windows ist hier eine Attrappe: Geprueft wird, was der Server ihm schickt und wovor er fragt."""
+    def setUp(self):
+        super().setUp(); self.vm['running'] = True; self.vm['session'] = {'qga_socket': '/tmp/fw/qga'}; self.asked = []; self.reply = {}
+        for name, value in (('agent', self.agent), ('RECIPES', os.path.join(os.path.dirname(self.rights), 'rezepte.json')), ('t_shot', lambda a: [{'type': 'image', 'data': '', 'mimeType': 'image/jpeg'}])):
+            p = mock.patch.object(m, name, value); p.start(); self.addCleanup(p.stop)
+
+    def agent(self, vm, req, t=30, wait=None):
+        self.asked.append(req)
+        if req['op'] == 'ablauf': return dict({'schritte': [], 'fertig': True, 'ms': 1}, **self.reply)
+        return dict({'ausgefuehrt': len(req.get('befehle', [])), 'fehler_anzahl': 0, 'ergebnisse': [], 'ms': 1}, **self.reply)
+
+    def test_flow_is_shown_as_a_whole_before_it_starts(self):
+        steps = [{'setze': 'Feld', 'wert': 'A1'}, {'druecke': 'OK'}]
+        self.assertFalse(self.call('vm_ablauf', schritte=steps)[0]); self.assertEqual(self.asked[0]['schritte'], steps); self.assertEqual(len(self.dialogs), 1)
+        for word in ('A1', 'OK'): self.assertIn(word, self.dialogs[0][0])
+        self.answer = ''; self.assertTrue(self.call('vm_ablauf', schritte=steps)[0]); self.assertEqual(len(self.asked), 1)
+
+    def test_commands_in_a_flow_need_their_own_right(self):
+        self.answer = ['Einmal erlauben', '']; self.assertTrue(self.call('vm_ablauf', schritte=[{'druecke': 'OK'}, {'powershell': 'Get-Date'}])[0])
+        self.assertEqual(len(self.dialogs), 2); self.assertEqual(self.asked, [])
+
+    def test_unclear_steps_are_refused_before_asking(self):
+        for steps in ([], [{'wert': 'x'}], [{'druecke': 'A', 'text': 'b'}], ['OK']): self.assertTrue(self.call('vm_ablauf', schritte=steps)[0])
+        self.assertEqual((self.dialogs, self.asked), ([], []))
+
+    def test_recipe_keeps_placeholders_and_refuses_missing_values(self):
+        steps = [{'setze': 'Name', 'wert': '{name}'}, {'text': '{} {1}'}]
+        self.assertFalse(self.call('vm_ablauf', schritte=steps, werte={'name': 'K1'}, speichern_als='Benennen')[0]); self.assertEqual(m.recipes(), {'Benennen': steps})
+        self.assertFalse(self.call('vm_ablauf', rezept='Benennen', werte={'name': 'K2'})[0]); self.assertEqual(self.asked[1]['schritte'], [{'setze': 'Name', 'wert': 'K2'}, {'text': '{} {1}'}])
+        error, text = self.call('vm_ablauf', rezept='Benennen'); self.assertTrue(error); self.assertIn('name', text); self.assertEqual(len(self.asked), 2)
+
+    def test_stopped_flow_says_where_and_is_not_saved(self):
+        self.reply = {'fertig': False, 'angehalten_bei': 2, 'grund': 'Maus bewegt'}
+        r = m.handle({'method': 'tools/call', 'params': {'name': 'vm_ablauf', 'arguments': {'schritte': [{'text': 'a'}, {'text': 'b'}], 'speichern_als': 'X'}}})
+        self.assertTrue(r['content'][0]['text'].startswith('Angehalten bei Schritt 2: Maus bewegt')); self.assertEqual(r['content'][1]['type'], 'image'); self.assertEqual(m.recipes(), {})
+
+    def test_mass_change_backs_up_the_project_first(self):
+        change = [{'aktion': 'XEsSetProjectPropertyAction', 'parameter': {'PropertyId': '{id}'}}]; rows = [{'id': i} for i in range(21)]
+        self.assertTrue(self.call('eplan_befehle', befehle=change, zeilen=rows)[0]); self.assertEqual(self.asked, [])
+        self.assertFalse(self.call('eplan_befehle', befehle=change, zeilen=rows, projekt='C:\\P\\A.elk')[0]); sent = self.asked[0]['befehle']
+        self.assertEqual(len(sent), 22); self.assertEqual(sent[0]['aktion'], 'backup'); self.assertEqual(sent[0]['parameter']['DESTINATIONPATH'], 'C:\\P'); self.assertEqual(sent[21]['parameter']['PropertyId'], '20')
+        self.assertFalse(self.call('eplan_befehle', befehle=change, zeilen=rows[:3], projekt='C:\\P\\A.elk')[0]); self.assertEqual(len(self.asked[1]['befehle']), 3)
+
+    def test_reading_a_window_asks_nothing(self):
+        self.reply = {'fenster': 'EPLAN', 'offen': ['EPLAN'], 'elemente': ['1 Button „OK“ @1,2']}
+        error, text = self.call('vm_fenster_lesen'); self.assertFalse(error); self.assertIn('OK', text); self.assertEqual(self.dialogs, [])
+
+    def test_powershell_as_user_goes_to_the_agent(self):
+        self.reply = {'ausgabe': 'hallo'}; error, text = self.call('guest_powershell', skript='1', als='benutzer')
+        self.assertFalse(error); self.assertIn('hallo', text); self.assertEqual(self.asked[0]['op'], 'powershell')
 
 
 class Protocol(unittest.TestCase):

@@ -17,6 +17,7 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - Hardwarekennungen je VM für den [Umzug eines eigenen PCs](docs/pc-umzug.md)
 - Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst unter „Freigabe“
 - Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
+- [Schnelle Steuerung](docs/schnelle-steuerung.md): Claude liest Windows-Fenster als Text, führt ganze Abläufe in einem Aufruf aus und spricht EPLAN direkt an
 - Ganze VM als stark komprimierte [`.fewx`-Datei](docs/fewx.md) sichern und daraus wiederherstellen
 - Einstellungen als kleine `.fensterwerk`-Datei sichern und importieren, mit Vergleich vor dem Übernehmen und „Import rückgängig“ (Menü „Ablage“ oder „Sicherung“)
 - [Nur Windows-Programme](docs/programmfenster.md): jedes Windows-Fenster als eigenes Mac-Fenster, ohne Desktop und Taskleiste (Windows 10 und 11)
