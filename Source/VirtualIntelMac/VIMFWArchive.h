@@ -20,8 +20,8 @@ typedef struct { char name[512], identifier[64]; uint64_t data, logical; uint32_
 
 /// Sichert den Ordner in eine neue Datei. name und identifier stehen lesbar im Kopf.
 FWXResult FWXPack(const char *directory, const char *file, const char *name, const char *identifier, FWXJob *job);
-/// Entpackt alles im Speicher und vergleicht die Pruefsummen.
-FWXResult FWXVerify(const char *file, FWXJob *job);
+/// Entpackt alles im Speicher und vergleicht die Pruefsummen. Mit original auch jedes Byte mit dem gesicherten Ordner, bei Abweichung FWX_CHANGED. original darf NULL sein.
+FWXResult FWXVerify(const char *file, const char *original, FWXJob *job);
 /// Stellt in einen neuen Ordner wieder her, der noch nicht bestehen darf. Nach einem Fehler raeumt der Aufrufer ihn weg.
 FWXResult FWXUnpack(const char *file, const char *directory, FWXJob *job);
 FWXResult FWXRead(const char *file, FWXInfo *info, FWXJob *job);

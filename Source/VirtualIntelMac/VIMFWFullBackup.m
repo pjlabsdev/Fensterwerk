@@ -26,7 +26,7 @@ static NSString *Reason(FWXResult result, const FWXJob *job, BOOL reading) {
         case FWX_MEMORY: return VIMLocalized(@"fw.archive.memory", @"There is not enough memory. Quit other apps and try again.");
         case FWX_DAMAGED: return VIMLocalized(@"fw.archive.damaged", @"The backup is damaged or incomplete.");
         case FWX_NEWER: return VIMLocalized(@"fw.archive.newer", @"A newer version of Fensterwerk created this backup. Update Fensterwerk first.");
-        case FWX_CHANGED: return VIMLocalized(@"fw.archive.changed", @"The VM changed during the backup. Shut it down and try again.");
+        case FWX_CHANGED: return VIMLocalized(@"fw.archive.changed", @"The backup does not match the VM. It probably changed during the backup. Shut it down and try again.");
         case FWX_UNSUPPORTED: return [NSString stringWithFormat:VIMLocalized(@"fw.archive.unsupported", @"“%@” in the VM can’t be backed up."), file];
         case FWX_EXISTS: return VIMLocalized(@"fw.archive.exists", @"A file with this name already exists there.");
         default: return [NSString stringWithFormat:reading ? VIMLocalized(@"fw.archive.read-failed", @"“%@” can’t be read. %@") : VIMLocalized(@"fw.archive.write-failed", @"“%@” can’t be written. %@"), file, system];
@@ -133,7 +133,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
             r = FWXPack(source.fileSystemRepresentation, part.fileSystemRepresentation, name.UTF8String, identifier.UTF8String, &job);
         }
         BOOL checking = NO;
-        if (r == FWX_OK) { checking = YES; [run begin:VIMLocalized(@"fw.archive.checking", @"Checking …")]; r = FWXVerify(part.fileSystemRepresentation, &job); }
+        if (r == FWX_OK) { checking = YES; [run begin:VIMLocalized(@"fw.archive.checking", @"Checking …")]; r = FWXVerify(part.fileSystemRepresentation, source.fileSystemRepresentation, &job); }
         NSString *problem = nil;
         if (r == FWX_OK) { if (rename(part.fileSystemRepresentation, target.fileSystemRepresentation)) problem = @(strerror(errno)); }
         else if (r != FWX_CANCELLED) problem = Reason(r, &job, r == FWX_READ || checking);
@@ -143,7 +143,7 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
         dispatch_async(dispatch_get_main_queue(), ^{
             [run finish]; if (r == FWX_CANCELLED) return;
             if (problem) { Tell(title, problem, window); return; }
-            NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.archive.done", @"The VM is backed up"); a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.done-detail", @"%@ became %@. The file was read back completely and is intact."), SizeText(data), SizeText(size)];
+            NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.archive.done", @"The VM is backed up"); a.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.archive.done-detail", @"%@ became %@. The file was read back completely and matches the VM."), SizeText(data), SizeText(size)];
             [a addButtonWithTitle:VIMLocalized(@"common.ok", @"OK")]; [a addButtonWithTitle:VIMLocalized(@"fw.archive.reveal", @"Show in Finder")];
             VIMPresentAlert(a, window, ^(NSModalResponse answer) { if (answer == NSAlertSecondButtonReturn) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[target]]; });
         });

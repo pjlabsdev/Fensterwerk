@@ -4,7 +4,7 @@ Eine `.fewx` ist eine ganze VM in einer einzelnen, stark komprimierten Datei: Wi
 
 ## Sichern
 
-„Ablage“ → „Ganze VM sichern …“ oder VM-Einstellungen, Seite „Sicherung“. Die VM muss heruntergefahren sein. Fensterwerk schätzt vorher die Größe und warnt, wenn der Platz am Ziel knapp ist. Es schreibt direkt ans Ziel, ein externes Laufwerk geht auch. Danach liest es die Datei vollständig zurück und vergleicht die Prüfsummen. Erst dann bekommt sie ihren endgültigen Namen. Nach Abbruch, Fehler oder Beenden der App bleibt keine halbe Datei liegen.
+„Ablage“ → „Ganze VM sichern …“ oder VM-Einstellungen, Seite „Sicherung“. Die VM muss heruntergefahren sein. Fensterwerk schätzt vorher die Größe und warnt, wenn der Platz am Ziel knapp ist. Es schreibt direkt ans Ziel, ein externes Laufwerk geht auch. Danach liest es die Datei vollständig zurück und vergleicht jedes Byte mit der VM. Erst dann bekommt sie ihren endgültigen Namen. Nach Abbruch, Fehler oder Beenden der App bleibt keine halbe Datei liegen.
 
 Während des Sicherns belegt die App viel Arbeitsspeicher, auf einem Mac mit 16 GB bis etwa 7 GB. Ist weniger frei, nimmt sie weniger und braucht länger.
 
@@ -18,7 +18,18 @@ Doppelklick auf die `.fewx`, „Ablage“ → „VM wiederherstellen …“ oder
 2. Programmcode läuft durch den x86-Filter von 7-Zip, erkannt je 64 KB.
 3. Blöcke von 128 MB gehen durch LZMA mit einem Wörterbuch über den ganzen Block, mehrere gleichzeitig.
 
-@MESSWERTE@
+## Messung
+
+838,9 MB echte Dateien aus Windows Server in einem Plattenabbild, gemessen in der Cloud unter Linux mit 4 Kernen, 2 Blöcke gleichzeitig. Eine ganze VM ist noch nicht gemessen.
+
+| Verfahren | Größe |
+|---|---|
+| ZIP-Verfahren (gzip -6) | 355,8 MB |
+| zstd -19 | 268,9 MB |
+| xz -9 | 238,7 MB |
+| `.fewx` | 233,0 MB |
+
+Sichern dauerte 150 s, Prüfen und Wiederherstellen je etwa 7 s. Der Inhalt war danach gleich.
 
 ## Aufbau der Datei
 

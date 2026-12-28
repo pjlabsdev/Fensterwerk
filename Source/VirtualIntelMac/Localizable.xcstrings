@@ -34869,13 +34869,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die VM hat sich während der Sicherung verändert. Herunterfahren und erneut versuchen."
+            "value": "Die Sicherung stimmt nicht mit der VM überein. Vermutlich hat sich die VM währenddessen geändert. Herunterfahren und erneut versuchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The VM changed during the backup. Shut it down and try again."
+            "value": "The backup does not match the VM. It probably changed during the backup. Shut it down and try again."
           }
         }
       }
@@ -35301,13 +35301,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aus %@ wurden %@. Die Datei wurde vollständig zurückgelesen und ist in Ordnung."
+            "value": "Aus %@ wurden %@. Die Datei wurde vollständig zurückgelesen und stimmt mit der VM überein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ became %@. The file was read back completely and is intact."
+            "value": "%@ became %@. The file was read back completely and matches the VM."
           }
         }
       }
