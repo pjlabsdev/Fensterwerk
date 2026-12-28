@@ -3,7 +3,7 @@
 Nutzt nur lokale Unix-Sockets: Debug-Anschluss der App, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
 Ohne Rueckfrage: Liste, Status, Start, Pause/Weiter, Bildschirmfoto. Alles andere fragt per macOS-Dialog,
 ausser der Nutzer hat das Recht fuer diese VM dauerhaft erteilt."""
-import base64, gzip, json, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
+import base64, contextlib, fcntl, gzip, json, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
 VERSION = '1.5.0'
 # (Name, Pfad, Bundle-ID)
 APPS = [('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk')]
@@ -106,11 +106,26 @@ def agent_port(vm):
     except Err: qmp(vm, ('chardev-remove', {'id': 'fwagent'})); raise
     return True
 
+@contextlib.contextmanager
+def turn(vm, t):
+    """Der Anschluss nimmt nur einen auf einmal. Mehrere Claudes stellen sich hier an, statt sich gegenseitig auszusperren."""
+    try: fd = os.open(agent_path(vm) + '.warten', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as e: raise Err('Kein Zugang zum Anschluss des Helfers: %s' % e)
+    try:
+        end = time.monotonic() + t
+        while True:
+            try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+            except OSError:
+                if time.monotonic() > end: raise Err('Der Helfer in Windows ist noch mit einer anderen Aufgabe beschäftigt. Gleich noch einmal versuchen.')
+                time.sleep(0.02)
+        yield
+    finally: os.close(fd)
+
 def agent(vm, req, t=30, wait=None):
     """Eine Anfrage, eine Antwort. Erst ein Gruss: Ohne Helfer blieben Befehle im Anschluss liegen und liefen spaeter los."""
     if not vm['guest'].startswith('win'): raise Err('Nur für Windows-Gäste.')
     fresh = agent_port(vm); wait = wait or (8 if fresh else 2)
-    with Line(agent_path(vm), wait) as c:
+    with turn(vm, 20 if wait >= 1 else wait), Line(agent_path(vm), wait) as c:
         def answer(o):
             o['id'] = '%d-%d' % (os.getpid(), time.time_ns()); c.send(o)
             while True:
