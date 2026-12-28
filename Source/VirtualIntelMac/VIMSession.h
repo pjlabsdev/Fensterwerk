@@ -110,6 +110,16 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 - (IBAction)togglePause:(nullable id)sender;
 - (IBAction)pauseMachine:(nullable id)sender;
 - (IBAction)resumeMachine:(nullable id)sender;
+/// Windows programs as Mac windows of their own, without the Windows desktop.
+@property(nonatomic, readonly) BOOL supportsProgramWindows;
+@property(nonatomic, readonly) BOOL showsProgramWindows;
+- (IBAction)toggleProgramWindows:(nullable id)sender;
+/// Programs in the Windows Start menu, nil while the desktop shows.
+@property(nonatomic, readonly, nullable) NSMenu *programMenu;
+/// Applies a changed setting to the running VM.
++ (void)programWindowsChangedForMachine:(VIMMachine *)machine;
+/// Starts the VM if needed, then opens a program from its Start menu.
++ (BOOL)openProgram:(NSString *)identifier machine:(VIMMachine *)machine error:(NSError **)error;
 - (void)syncWindowsRefreshRate;
 - (IBAction)showInstallationGuide:(id)sender;
 - (IBAction)showSessionDetails:(id)sender;

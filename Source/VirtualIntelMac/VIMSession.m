@@ -1,4 +1,5 @@
 #import "VIMFWAdmission.h"
+#import "VIMFWProgramMode.h"
 #import "VIMLocalization.h"
 #import "VIMGuestFamilies.h"
 #import "VIMWindowsTools.h"
@@ -244,6 +245,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 @property(copy) NSString *launchedPriorityExecutables;
 @property NSTask *task;
 @property VIMFWExchange *fwExchange;
+@property VIMFWProgramMode *fwPrograms;
+@property(copy) NSString *waitingProgram;
 @property NSFileHandle *log;
 @property VIMMetalView *displayView;
 @property VIMDisplayConnection *displayConnection;
@@ -669,7 +672,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         :(win&&win.visible&&!win.miniaturized&&
           (((win.occlusionState&NSWindowOcclusionStateVisible)!=0)||
            [NSProcessInfo.processInfo.environment[@"VIM_ASSUME_VISIBLE"] isEqual:@"1"]));
-    BOOL focused=win&&!win.miniaturized&&win.visible&&(win.isKeyWindow||win.isMainWindow);
+    BOOL focused=(win&&!win.miniaturized&&win.visible&&(win.isKeyWindow||win.isMainWindow))||self.displayView.inputProxy;
     // Hold NSActivityUserInitiatedAllowingIdleSystemSleep whenever visible or
     // compute_active == 1; release App Nap only when occluded/minimized AND compute == 0.
     BOOL active=self.task.running&&!halted&&(windowVisible||focused||self.sleepActivity!=nil||self.guestComputeActive);
@@ -761,6 +764,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     if(!session){session=[[self alloc] initWithWindow:nil];session.machine=machine;sessions[key]=session;[session showStoppedScreen];}
     else if(!session.task.running){session.machine=machine;[session showStoppedScreen];}
     [self syncPerformanceMonitorForSession:session];
+    [session.fwPrograms showDesktop];
     [session showWindow:nil];[session.window makeKeyAndOrderFront:nil];
     [session.displayView updateWindowVisibility];
     [session updateVMActivity];
@@ -1118,7 +1122,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     if(!sessions)sessions=[NSMutableDictionary dictionary];
     NSString *key=SessionKey(machine);
     VIMSession *existing=sessions[key];
-    if(existing.task.running||existing.networkStarting) { [existing showWindow:nil];[existing.window makeKeyAndOrderFront:nil];return YES; }
+    if(existing.task.running||existing.networkStarting) { [existing.fwPrograms showDesktop];[existing showWindow:nil];[existing.window makeKeyAndOrderFront:nil];return YES; }
     if(!VIMFWAdmitMachine(machine,error)||![machine prepareConfigurationForLaunch:error])return NO;
     machine=[VIMMachine loadURL:machine.URL error:error];if(!machine)return NO;
     if(![machine.configuration[@"Identifier"] isEqual:key])return VIMLaunchIdentityChanged(error);
@@ -2151,6 +2155,13 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];
                 [baseArguments addObjectsFromArray:self.fwExchange.arguments];
             }
+            if(VIMFWSupportsPrograms(self.machine)) {
+                self.fwPrograms=[[VIMFWProgramMode alloc] initWithMachine:self.machine view:self.displayView directory:self.runtimeDirectory agent:qgaPath log:self.log];
+                self.fwPrograms.controller=self;
+                __weak VIMSession *programSession=self;
+                self.fwPrograms.screenChanged=^{[programSession syncWindowsRefreshRate];[programSession scheduleResize];};
+                [baseArguments addObjectsFromArray:self.fwPrograms.arguments];
+            }
         }
         [baseArguments addObjectsFromArray:@[
             @"-device",[NSString stringWithFormat:@"%@,id=ethernet,netdev=net0,mac=%@",
@@ -2846,6 +2857,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     });};
     if(![self.task launchAndReturnError:error]) { [self cleanUp];return NO; }
     [self.fwExchange startWithConfiguration:config log:self.log];
+    [self.fwPrograms startWithControl:self.control];
+    if(self.waitingProgram){[self.fwPrograms runProgram:self.waitingProgram];self.waitingProgram=nil;}
     [self publishDebugSessionSnapshot];
     [self.class syncPerformanceMonitorForSession:self];
     [self.performanceMonitor noteSessionStateChanged];
@@ -5056,6 +5069,7 @@ static NSString *VIMWindowsXPVMwareToolsISOPath(void) {
     return VIMWindowsVMwareToolsISOPathForGuest(@"winxp",nil);
 }
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if(item.action==@selector(toggleProgramWindows:)){item.state=self.showsProgramWindows?NSControlStateValueOn:NSControlStateValueOff;return self.supportsProgramWindows;}
     if(item.action==@selector(startAgain:)){item.state=self.task.running?NSControlStateValueOn:NSControlStateValueOff;return !self.task.running;}
     if(item.action==@selector(resetMachine:))return self.task.running&&!self.forceResetRequested;
     if(item.action==@selector(bootToUEFIFirmware:)) {
@@ -5854,7 +5868,8 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 }
 - (NSSize)windowsRequestedPixelSizeForFactor:(CGFloat)factor {
     BOOL isXP=VIMIsXPWindowsGuest(self.machine.guest);
-    return VIMRequestedWindowsGuestPixelSizeWithin(self.displayView.bounds.size, factor,
+    NSSize programs=self.fwPrograms.screenSize;
+    return VIMRequestedWindowsGuestPixelSizeWithin(programs.width>0?programs:self.displayView.bounds.size, factor,
         isXP?3840.0:5120.0, isXP?2160.0:2880.0);
 }
 - (void)syncWindowsDisplayScalingExplicit:(BOOL)explicitAction forPixelSize:(NSSize)pixels factor:(CGFloat)factor {
@@ -5926,6 +5941,33 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     // deduplicate pending work or retry a rejected request on the next resize.
     if(changed||!NSEqualSizes(pixels,self.vmwareTools.guestScreenSize))
         [self.vmwareTools requestGuestResolution:pixels];
+}
+- (BOOL)supportsProgramWindows {return self.fwPrograms&&self.task.running;}
+- (BOOL)showsProgramWindows {return self.fwPrograms.active;}
+- (NSMenu *)programMenu {return self.fwPrograms.active?[self.fwPrograms programMenuForSaving:NO]:nil;}
+// A program window stands in for the VM window.
+- (BOOL)guestWindowIsKey {return self.window.keyWindow||self.displayView.inputProxy.window.keyWindow;}
++ (void)programWindowsChangedForMachine:(VIMMachine *)machine {
+    VIMSession *session=sessions[SessionKey(machine)];if(!session.task.running)return;
+    if([machine.editableConfiguration[VIMFWProgramWindowsKey] boolValue])[session.fwPrograms show];else [session.fwPrograms showDesktop];
+}
+// The choice is kept, so the next start shows the VM the same way.
+- (IBAction)toggleProgramWindows:(id)sender {
+    if(!self.task.running||!self.fwPrograms)return;
+    BOOL show=!self.fwPrograms.active;NSError *error=nil;
+    if(![self.machine saveSettings:@{VIMFWProgramWindowsKey:@(show)} error:&error]){VIMPresentError(error,self.window);return;}
+    if(show)[self.fwPrograms show];else [self.fwPrograms showDesktop];
+}
++ (BOOL)openProgram:(NSString *)identifier machine:(VIMMachine *)machine error:(NSError **)error {
+    VIMSession *session=sessions[SessionKey(machine)];
+    if(!session.task.running) {
+        if(![self openMachine:machine error:error])return NO;
+        session=sessions[SessionKey(machine)];
+    }
+    if(session.isPaused)[session resumeMachine:nil];
+    if(session.fwPrograms){[session.fwPrograms runProgram:identifier];return YES;}
+    // A first launch may still be waiting for a check of this Mac.
+    session.waitingProgram=identifier;return YES;
 }
 - (void)syncWindowsRefreshRate {
     if(!self.machine.windowsGuest||!self.task.running)return;
@@ -6092,7 +6134,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
         // This is evaluated by the 200 ms pasteboard timer and every receive.
         // Settings changes explicitly call updateClipboardForBoot; never read
         // PendingConfiguration.plist from a removable disk in this hot path.
-        current.exchangeAllowed=^BOOL{VIMSession *session=weakSelf;return !powerOnly&&session&&session.task.running&&NSApp.active&&session.window.keyWindow&&!session.displayView.displaySleeping&&session.clipboardSharingEnabled;};
+        current.exchangeAllowed=^BOOL{VIMSession *session=weakSelf;return !powerOnly&&session&&session.task.running&&NSApp.active&&session.guestWindowIsKey&&!session.displayView.displaySleeping&&session.clipboardSharingEnabled;};
         current.displayPowerChanged=^(BOOL sleeping){if(powerOnly)[weakSelf.displayConnection requestDisplaySleeping:sleeping];};
         __weak VIMClipboardBridge *bridge=current;
         current.connectionLost=^{
@@ -6840,6 +6882,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 }
 - (NSError *)cleanUp {
     [self.fwExchange stop];self.fwExchange=nil;
+    [self.fwPrograms stop];self.fwPrograms=nil;
     self.previewSetupNotice=NO;
     [self dismissSetupNotice];
     void (^waitingCompletion)(NSError *)=self.pendingHostConnectionCompletion;

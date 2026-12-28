@@ -52,6 +52,21 @@ NS_ASSUME_NONNULL_BEGIN
 /// Lion (10.7) and newer default to Natural Scrolling inside the guest OS;
 /// Tiger/Leopard/Snow Leopard and Windows do not apply Natural Scrolling in the guest.
 @property(nonatomic) BOOL guestHasNaturalScrolling;
+/// Program windows (Fensterwerk): each completed frame goes to this handler as
+/// an immutable surface instead of the view's own layer. The surface stays
+/// unchanged until three newer frames have completed. Main thread.
+@property(nonatomic, copy, nullable) void (^programFrameHandler)(IOSurfaceRef surface);
+/// The latest surface passed to the handler.
+@property(nonatomic, readonly, nullable) IOSurfaceRef programSurface;
+/// The view in a program window that has the keyboard. It must be the first
+/// responder of its window. System shortcuts then stay with macOS.
+@property(nonatomic, weak, nullable) NSView *inputProxy;
+/// Sees keys before the guest. YES consumes the event.
+@property(nonatomic, copy, nullable) BOOL (^programKeyFilter)(NSEvent *event);
+@property(nonatomic, copy, nullable) void (^programCursorChanged)(void);
+/// Guest pixels per point in program windows, for the size of the cursor.
+@property(nonatomic) CGFloat programPixelsPerPoint;
+@property(nonatomic, readonly) NSCursor *programCursor;
 - (void)captureInput;
 - (void)releaseInputCapture;
 - (void)refreshNativeCursor;

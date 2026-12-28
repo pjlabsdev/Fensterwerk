@@ -34105,6 +34105,438 @@
           }
         }
       }
+    },
+    "fw.programs.vm-missing": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM dieses Programms ist nicht in der Bibliothek."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM of this program is not in the library."
+          }
+        }
+      }
+    },
+    "fw.programs.not-found": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Programm ist nicht mehr im Windows-Startmenü."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This program is no longer in the Windows Start menu."
+          }
+        }
+      }
+    },
+    "common.save": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "fw.programs.save-message": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellt ein kleines Mac-Programm, das %@ in „%@“ öffnet. Es lässt sich im Dock behalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates a small Mac app that opens %@ in “%@”. It can be kept in the Dock."
+          }
+        }
+      }
+    },
+    "fw.programs.foreign-app": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes Programm hat bereits diesen Namen. Bitte einen anderen wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app already has this name. Choose a different one."
+          }
+        }
+      }
+    },
+    "fw.programs.loading": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programme erscheinen, sobald Windows bereit ist"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programs appear once Windows is ready"
+          }
+        }
+      }
+    },
+    "fw.programs.none-open": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Programm geöffnet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No program open"
+          }
+        }
+      }
+    },
+    "fw.programs.open": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programm öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Program"
+          }
+        }
+      }
+    },
+    "fw.programs.save": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Mac-Programm sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as Mac App"
+          }
+        }
+      }
+    },
+    "fw.programs.desktop": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows-Desktop zeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Windows Desktop"
+          }
+        }
+      }
+    },
+    "menu.vm-settings": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VM-Einstellungen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VM Settings…"
+          }
+        }
+      }
+    },
+    "fw.programs.setup-title": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows für Programmfenster einrichten?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Windows for program windows?"
+          }
+        }
+      }
+    },
+    "fw.programs.setup-detail": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk installiert einen kleinen Helfer unter „C:\\Program Files\\Fensterwerk“. Er startet mit der Anmeldung in Windows, meldet offene Fenster an diesen Mac und verschiebt oder schließt sie. Das Netzwerk benutzt er nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk installs a small helper in “C:\\Program Files\\Fensterwerk”. It starts when you sign in to Windows, reports open windows to this Mac and moves or closes them. It does not use the network."
+          }
+        }
+      }
+    },
+    "fw.programs.setup": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einrichten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up"
+          }
+        }
+      }
+    },
+    "fw.programs.setup-failed": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows konnte nicht eingerichtet werden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows could not be set up"
+          }
+        }
+      }
+    },
+    "fw.programs.agent-silent": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Gast-Agent in Windows antwortet nicht. Bitte prüfen, ob der QEMU-Gast-Agent installiert ist und Windows fertig gestartet hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The guest agent in Windows does not respond. Check that the QEMU guest agent is installed and Windows has finished starting."
+          }
+        }
+      }
+    },
+    "fw.programs.source-missing": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pjfenster.cs fehlt in der App."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pjfenster.cs is missing from the app."
+          }
+        }
+      }
+    },
+    "fw.programs.setup-timeout": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows wurde nicht innerhalb von zwei Minuten fertig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows did not finish within two minutes."
+          }
+        }
+      }
+    },
+    "fw.programs.setup-log": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows für Programmfenster eingerichtet (Helfer in C:\\Program Files\\Fensterwerk, startet mit der Anmeldung)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows set up for program windows (helper in C:\\Program Files\\Fensterwerk, starts at sign-in)"
+          }
+        }
+      }
+    },
+    "fw.setting.programs": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Windows-Programme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows programs only"
+          }
+        }
+      }
+    },
+    "settings.show-as": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigen als:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show as:"
+          }
+        }
+      }
+    },
+    "settings.show-as-desktop": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows-Desktop"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows desktop"
+          }
+        }
+      }
+    },
+    "settings.show-as-programs": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Windows-Programme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows programs only"
+          }
+        }
+      }
+    },
+    "menu.programs-only": {
+      "comment": "VIMMenuController.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Windows-Programme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows Programs Only"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

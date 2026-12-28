@@ -1,0 +1,89 @@
+// Fensterwerk (PJ Labs): Nachrichten von pjfenster.exe pruefen und Windows-Pixel in Mac-Punkte umrechnen, fuer "Nur Windows-Programme".
+// Nur Foundation, damit Source/tests/test-fensterwerk-programme.m die Regeln ohne App und ohne VM prueft. Windows gilt dabei als fremde Quelle.
+#pragma once
+#import <Foundation/Foundation.h>
+
+static const NSInteger VIMFWProgramsVersion = 1;
+static NSString *const VIMFWProgramsPort = @"dev.pjlabs.fensterwerk.fenster";
+static const NSUInteger VIMFWProgramsLineLimit = 1 << 20, VIMFWProgramsWindowLimit = 200;
+
+/// Trennt den Datenstrom in Zeilen. Der Rest bleibt in buffer. Eine Zeile ueber der Grenze wird verworfen.
+static inline NSArray<NSData *> *VIMFWProgramsLines(NSMutableData *buffer, NSData *data) {
+    [buffer appendData:data];
+    NSMutableArray *lines = [NSMutableArray array]; NSUInteger start = 0; const char *bytes = buffer.bytes;
+    for (NSUInteger i = buffer.length - MIN(buffer.length, data.length); i < buffer.length; i++)
+        if (bytes[i] == '\n') { if (i > start) [lines addObject:[buffer subdataWithRange:NSMakeRange(start, i - start)]]; start = i + 1; }
+    [buffer replaceBytesInRange:NSMakeRange(0, start) withBytes:NULL length:0];
+    if (buffer.length > VIMFWProgramsLineLimit) buffer.length = 0;
+    return lines;
+}
+static inline BOOL VIMFWNumber(id value, long long low, long long high) {
+    return [value isKindOfClass:NSNumber.class] && [value longLongValue] >= low && [value longLongValue] <= high;
+}
+static inline NSString *VIMFWText(id value, NSUInteger limit) {
+    return [value isKindOfClass:NSString.class] ? ([value length] > limit ? [value substringToIndex:[value rangeOfComposedCharacterSequenceAtIndex:limit].location] : value) : nil;
+}
+/// Eine gepruefte Nachricht oder nil. Fensterlisten enthalten nur Fenster mit gueltigen Zahlen, jede Nummer einmal.
+static inline NSDictionary *VIMFWProgramsMessage(NSData *line) {
+    NSDictionary *m = line.length <= VIMFWProgramsLineLimit ? [NSJSONSerialization JSONObjectWithData:line options:0 error:nil] : nil;
+    if (![m isKindOfClass:NSDictionary.class] || ![m[@"t"] isKindOfClass:NSString.class]) return nil;
+    NSString *kind = m[@"t"];
+    if ([kind isEqual:@"hello"]) return VIMFWNumber(m[@"v"], 1, 1000) ? m : nil;
+    if ([kind isEqual:@"icon"]) return VIMFWText(m[@"id"], 1000) && [m[@"png"] isKindOfClass:NSString.class] ? m : nil;
+    if ([kind isEqual:@"unknown"]) return VIMFWText(m[@"id"], 1000) ? m : nil;
+    if ([kind isEqual:@"alive"] || [kind isEqual:@"left"] || [kind isEqual:@"problem"]) return m;
+    if (![m[@"list"] isKindOfClass:NSArray.class]) return nil;
+    NSMutableArray *list = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set];
+    if ([kind isEqual:@"programs"]) {
+        for (NSDictionary *p in m[@"list"]) {
+            NSString *name = [p isKindOfClass:NSDictionary.class] ? VIMFWText(p[@"n"], 200) : nil, *identifier = name ? p[@"id"] : nil;
+            if (!name.length || ![identifier isKindOfClass:NSString.class] || !identifier.length || identifier.length > 1000 || [seen containsObject:identifier] || list.count >= 2000) continue;
+            [seen addObject:identifier]; [list addObject:@{@"id": identifier, @"n": name}];
+        }
+        [list sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) { return [a[@"n"] localizedCaseInsensitiveCompare:b[@"n"]]; }];
+        return @{@"t": kind, @"list": list};
+    }
+    if (![kind isEqual:@"windows"] || !VIMFWNumber(m[@"w"], 320, 16384) || !VIMFWNumber(m[@"h"], 200, 16384)) return nil;
+    for (NSDictionary *w in m[@"list"]) {
+        if (![w isKindOfClass:NSDictionary.class] || !VIMFWNumber(w[@"id"], 1, LLONG_MAX) || [seen containsObject:w[@"id"]] || list.count >= VIMFWProgramsWindowLimit) continue;
+        BOOL small = [w[@"min"] isEqual:@1];
+        if (!VIMFWNumber(w[@"x"], -65536, 65536) || !VIMFWNumber(w[@"y"], -65536, 65536) || !VIMFWNumber(w[@"w"], small ? 0 : 1, 16384) || !VIMFWNumber(w[@"h"], small ? 0 : 1, 16384)) continue;
+        NSMutableDictionary *clean = [@{@"id": w[@"id"], @"n": VIMFWText(w[@"n"], 300) ?: @"", @"p": VIMFWText(w[@"p"], 100) ?: @""} mutableCopy];
+        for (NSString *key in @[@"x", @"y", @"w", @"h"]) clean[key] = w[key];
+        for (NSString *key in @[@"main", @"dialog", @"min", @"max", @"size", @"top"]) if ([w[key] isEqual:@1]) clean[key] = @1;
+        if (VIMFWNumber(w[@"round"], 1, 64)) clean[@"round"] = w[@"round"];
+        if (VIMFWNumber(w[@"owner"], 1, LLONG_MAX)) clean[@"owner"] = w[@"owner"];
+        [seen addObject:w[@"id"]]; [list addObject:clean];
+    }
+    NSMutableDictionary *out = [@{@"t": kind, @"w": m[@"w"], @"h": m[@"h"], @"list": list} mutableCopy];
+    if (VIMFWNumber(m[@"front"], 1, LLONG_MAX)) out[@"front"] = m[@"front"];
+    if (VIMFWNumber(m[@"moving"], 1, LLONG_MAX)) out[@"moving"] = m[@"moving"];
+    if ([m[@"secure"] isEqual:@1]) out[@"secure"] = @1;
+    return out;
+}
+
+/// Punkte des Macs je Windows-Pixel, wenn der Windows-Schirm in area liegt. Beide Achsen gleich, damit nichts verzerrt.
+static inline CGFloat VIMFWProgramsScale(NSSize guest, NSRect area) {
+    return guest.width > 0 && guest.height > 0 ? MIN(NSWidth(area) / guest.width, NSHeight(area) / guest.height) : 1;
+}
+/// Windows zaehlt von oben links, der Mac von unten links. Der Windows-Schirm beginnt oben links in area.
+static inline NSRect VIMFWProgramsFrame(NSRect pixels, NSSize guest, NSRect area) {
+    CGFloat s = VIMFWProgramsScale(guest, area);
+    return NSMakeRect(NSMinX(area) + pixels.origin.x * s, NSMaxY(area) - (pixels.origin.y + pixels.size.height) * s, pixels.size.width * s, pixels.size.height * s);
+}
+static inline NSRect VIMFWProgramsPixels(NSRect frame, NSSize guest, NSRect area) {
+    CGFloat s = VIMFWProgramsScale(guest, area);
+    return NSMakeRect(round((NSMinX(frame) - NSMinX(area)) / s), round((NSMaxY(area) - NSMaxY(frame)) / s), round(NSWidth(frame) / s), round(NSHeight(frame) / s));
+}
+/// Stelle auf dem Windows-Schirm fuer das Tablett von QEMU, 0 bis 32767. Ausserhalb gilt der Rand, damit ein Ziehen dort weiterlaeuft.
+static inline NSPoint VIMFWProgramsPointer(NSPoint point, NSSize guest, NSRect area) {
+    CGFloat s = VIMFWProgramsScale(guest, area), x = (point.x - NSMinX(area)) / s / guest.width, y = (NSMaxY(area) - point.y) / s / guest.height;
+    return NSMakePoint(floor(MAX(0, MIN(1, x)) * 32767), floor(MAX(0, MIN(1, y)) * 32767));
+}
+static inline NSRect VIMFWProgramsRect(NSDictionary *w) { return NSMakeRect([w[@"x"] doubleValue], [w[@"y"] doubleValue], [w[@"w"] doubleValue], [w[@"h"] doubleValue]); }
+
+/// Kurzbefehle, die in Programmfenstern beim Mac bleiben, damit sie sich wie Mac-Fenster verhalten: "close", "hide", "minimize" oder nil.
+static inline NSString *VIMFWProgramsShortcut(NSString *key, BOOL command, BOOL others) {
+    if (!command || others) return nil;
+    return @{@"w": @"close", @"q": @"close", @"h": @"hide", @"m": @"minimize"}[key.lowercaseString ?: @""];
+}

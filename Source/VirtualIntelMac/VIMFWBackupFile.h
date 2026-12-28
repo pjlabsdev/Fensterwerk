@@ -23,7 +23,7 @@ static inline NSSet<NSString *> *VIMFWBackupOptionalKeys(void) {
 /// Reihenfolge wie auf den Seiten der Einstellungen.
 static inline NSArray<NSString *> *VIMFWBackupKeys(void) {
     return [[@[@"Description", @"CPUCount", @"MemoryMiB", @"CPUBackend", @"X87Mode", @"PriorityExecutables", @"PassPowerStatus", @"WindowsFirmware",
-        @"WindowsGPU", @"DisplayMode", @"RetinaEnabled", @"AutoDisplayScalingEnabled", @"AutoFitEnabled", @"DisplayResolution", @"DisplayRefreshRate", @"DisplayScalingFilter", @"PassthroughOpenGLEnabled",
+        @"WindowsGPU", @"DisplayMode", @"RetinaEnabled", @"AutoDisplayScalingEnabled", @"AutoFitEnabled", @"DisplayResolution", @"DisplayRefreshRate", @"DisplayScalingFilter", @"ProgramWindowsEnabled", @"PassthroughOpenGLEnabled",
         @"DiskBus", @"NetworkMode", @"BridgeInterface", @"NetworkAdapter", @"NetworkConnected", @"NetworkIsolated"]
         arrayByAddingObjectsFromArray:VIMFWBackupForwardingKeys()] arrayByAddingObjectsFromArray:@[@"AudioEnabled", @"AudioOutputDevice", @"AudioInputDevice", @"InputReleaseShortcut", @"MouseRegionAccommodation",
         @"SharedFoldersEnabled", @"SharedFolders", @"DriveShareEnabled", @"DriveFolderName", @"TextClipboardEnabled", @"ClipboardSyncEnabled", @"ClipboardEnabled"]];
@@ -31,6 +31,7 @@ static inline NSArray<NSString *> *VIMFWBackupKeys(void) {
 static inline BOOL VIMFWBackupKeyFits(NSString *key, NSString *guest) {
     BOOL windows = VIMIsWindowsGuest(guest);
     if ([key isEqual:@"PassthroughOpenGLEnabled"]) return [guest isEqual:@"mojave"];
+    if ([key isEqual:@"ProgramWindowsEnabled"]) return [@[@"win10", @"win11"] containsObject:guest ?: @""];
     if ([key isEqual:@"ClipboardEnabled"]) return !windows;
     // Diese Schalter liest nur die Windows-Seite.
     NSSet *only = [NSSet setWithArray:@[@"PassPowerStatus", @"WindowsFirmware", @"WindowsGPU", @"DiskBus", @"AutoFitEnabled", @"AutoDisplayScalingEnabled", @"DisplayResolution", @"NetworkIsolated",

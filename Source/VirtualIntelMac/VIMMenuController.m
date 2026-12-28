@@ -140,7 +140,11 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
 - (void)buildViewMenu:(VIMSession *)session {
     NSMenu *view=self.viewMenu;[view removeAllItems];view.autoenablesItems=NO;
     NSMenuItem *full=[self add:session&&(self.activeWindow.styleMask&NSWindowStyleMaskFullScreen)?VIMLocalized(@"menu.exit-full-screen", @"Exit Full Screen"):VIMLocalized(@"menu.enter-full-screen", @"Enter Full Screen") action:@selector(toggleFullScreen:) key:@"f" to:view target:session?self.activeWindow:nil];
-    full.keyEquivalentModifierMask=NSEventModifierFlagControl|NSEventModifierFlagCommand;full.enabled=session!=nil;
+    full.keyEquivalentModifierMask=NSEventModifierFlagControl|NSEventModifierFlagCommand;full.enabled=session!=nil&&!session.showsProgramWindows;
+    NSMenuItem *programs=[self add:VIMLocalized(@"menu.programs-only", @"Windows Programs Only") action:@selector(toggleProgramWindows:) key:@"" to:view target:session];
+    programs.enabled=session.supportsProgramWindows;programs.state=session.showsProgramWindows?NSControlStateValueOn:NSControlStateValueOff;
+    NSMenuItem *open=[view addItemWithTitle:VIMLocalized(@"fw.programs.open", @"Open Program") action:nil keyEquivalent:@""];
+    open.submenu=session.programMenu;open.enabled=open.submenu!=nil;
     [view addItem:NSMenuItem.separatorItem];
     NSMenuItem *resolution=[view addItemWithTitle:VIMLocalized(@"ui.resolution", @"Resolution") action:nil keyEquivalent:@""];
     resolution.identifier=@"vim.resolution";resolution.submenu=[NSMenu new];resolution.enabled=session!=nil;

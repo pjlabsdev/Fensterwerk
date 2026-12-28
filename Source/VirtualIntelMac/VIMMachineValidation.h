@@ -104,6 +104,7 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
             @"DisplayResolution": ^BOOL(id value, NSString *guest) {
                 return [value isEqual:@""] || !NSEqualSizes(VIMFWResolution(value), NSZeroSize);
             },
+            @"ProgramWindowsEnabled": ^BOOL(id value, NSString *guest) { return [@[@"win10", @"win11"] containsObject:guest ?: @""] && ValidSettingBoolean(value); },
             @"NetworkIsolated": flag, @"DriveShareEnabled": flag, @"TextClipboardEnabled": flag,
             @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
             @"SystemManufacturer": identity(@"SystemManufacturer"), @"SystemProduct": identity(@"SystemProduct"),

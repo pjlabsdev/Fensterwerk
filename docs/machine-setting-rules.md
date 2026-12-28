@@ -42,6 +42,7 @@ All limits are inclusive. A Boolean accepts a number with value 0 or 1. An integ
 | `SharedFolders` | Array of folder dictionaries | See entry checks below. Offline paths are valid |
 | `PriorityExecutables` | Array of up to 128 executable dictionaries | See entry checks below |
 | `DisplayMode` | `retina`, `scaled`, `space` | |
+| `ProgramWindowsEnabled` | boolean | Windows 10/11 |
 | `DisplayScalingFilter` | `linear`, `nearest` | |
 | `DisplayRefreshRate` | `auto`, `60`, `75`, `90`, `120`, `144` | |
 | `RetinaEnabled`, `AutoDisplayScalingEnabled` | Boolean | |

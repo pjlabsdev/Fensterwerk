@@ -1,3 +1,4 @@
+#import "VIMFWProgramMode.h"
 #import "VIMLocalization.h"
 #import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
@@ -361,6 +362,10 @@ static NSString *VIMChosenLanguage(void) {
             [self openConfiguration:URL attempts:10];
             continue;
         }
+        if([ext isEqual:VIMFWProgramLaunchExtension]) {
+            [self openProgram:URL attempts:10];
+            continue;
+        }
         if(!URL.isFileURL||!VIMIsPackageExtension(ext)) {
             error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-vm-file", @"Choose a VM (.fewe or .vintelmac).")}];
         } else {
@@ -380,6 +385,24 @@ static NSString *VIMChosenLanguage(void) {
         return;
     }
     [VIMFWBackup openFile:URL target:nil library:self.libraryController.machines window:self.libraryController.view.window];
+}
+// A Windows program saved as a Mac app names its VM and the program.
+- (void)openProgram:(NSURL *)URL attempts:(NSUInteger)attempts {
+    NSNumber *size=nil;[URL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    NSData *data=size&&size.unsignedLongLongValue<65536?[NSData dataWithContentsOfURL:URL]:nil;
+    NSDictionary *start=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:nil]:nil;
+    if(![start isKindOfClass:NSDictionary.class])start=nil;
+    NSString *identifier=start[@"Machine"],*program=start[@"Program"];
+    VIMMachine *machine=nil;NSError *error=nil;
+    if([identifier isKindOfClass:NSString.class]&&identifier.length&&[program isKindOfClass:NSString.class]&&program.length)
+        for(VIMMachine *candidate in self.libraryController.machines)if([candidate.configuration[@"Identifier"] isEqual:identifier]){machine=candidate;break;}
+    if(!machine&&attempts) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{[self openProgram:URL attempts:attempts-1];});
+        return;
+    }
+    if(!machine)error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:2 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"fw.programs.vm-missing", @"The VM of this program is not in the library.")}];
+    else [VIMSession openProgram:program machine:machine error:&error];
+    if(error)VIMPresentError(error,nil);
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
     if (!visible) {

@@ -420,6 +420,9 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     [self commitSettings:@{sender.identifier:sender.selectedItem.representedObject}];
     dispatch_async(dispatch_get_main_queue(),^{[self render];});
 }
+- (void)programWindowsChanged:(NSPopUpButton *)sender {
+    if([self commitSettings:@{@"ProgramWindowsEnabled":@(sender.indexOfSelectedItem==1)}])[VIMSession programWindowsChangedForMachine:self.machine];
+}
 - (void)checkChanged:(NSButton *)sender {
     [self commitSettings:@{sender.identifier:sender.state==NSControlStateValueOn?@YES:@NO}];
     dispatch_async(dispatch_get_main_queue(),^{[self render];});
@@ -597,12 +600,19 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         // the resolution follows the window.
         NSPopUpButton *resolution=[self choice:@"DisplayResolution" options:@[@[@"",VIMLocalized(@"fw.pane.automatic", @"Automatic")],@[@"1280x800",@"1280 × 800"],@[@"1440x900",@"1440 × 900"],@[@"1680x1050",@"1680 × 1050"],@[@"1920x1200",@"1920 × 1200"],@[@"2560x1600",@"2560 × 1600"]] value:summary[@"DisplayResolution"]];
         resolution.enabled=stopped&&[summary[@"WindowsGPU"] isEqual:@"vga"];
-        NSGridView *grid=VIMForm(@[
+        NSMutableArray *rows=[NSMutableArray array];
+        if([@[@"win10",@"win11"] containsObject:self.machine.guest?:@""]) {
+            NSPopUpButton *shown=[self choice:@"ProgramWindowsEnabled" options:@[@[@"0",VIMLocalized(@"settings.show-as-desktop", @"Windows desktop")],@[@"1",VIMLocalized(@"settings.show-as-programs", @"Windows programs only")]] value:[c[@"ProgramWindowsEnabled"] boolValue]?@"1":@"0"];
+            shown.action=@selector(programWindowsChanged:);
+            [rows addObject:@[VIMCaption(VIMLocalized(@"settings.show-as", @"Show as:")),shown]];
+        }
+        [rows addObjectsFromArray:@[
             @[VIMCaption(VIMLocalized(@"fw.pane.gpu", @"Graphics card:")),gpu],
             @[VIMCaption(VIMLocalized(@"fw.pane.resolution", @"Resolution:")),resolution],
             @[NSGridCell.emptyContentView,[self stoppedHint]],
             @[VIMCaption(VIMLocalized(@"settings.scaling-filter", @"Scaling Filter:")),filter],
-            @[VIMCaption(VIMLocalized(@"settings.refresh-rate", @"Refresh Rate:")),refresh]]);
+            @[VIMCaption(VIMLocalized(@"settings.refresh-rate", @"Refresh Rate:")),refresh]]];
+        NSGridView *grid=VIMForm(rows);
         [filter.widthAnchor constraintEqualToConstant:VIMSettingsControl].active=YES;
         [refresh.widthAnchor constraintEqualToAnchor:filter.widthAnchor].active=YES;
         NSString *hint=liveHiDPI
