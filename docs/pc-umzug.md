@@ -23,5 +23,5 @@ Leere Felder behalten den Standard der VM. Änderungen stehen im Änderungsproto
 ## Grenzen
 
 - Windows und lizenzierte Programme können nach dem Umzug eine neue Aktivierung verlangen. Die läuft über den Hersteller. Die Kennungen sind kein Ersatz für eine Lizenzübertragung.
-- Mainboard, BIOS, Prozessor und Volume-ID werden nicht übernommen.
+- Mainboard, BIOS, Prozessor und TPM werden nicht übernommen. Volume-IDs ziehen mit der Platte um.
 - Nicht importieren lassen sich Platten mit 4096-Byte-Sektoren, Snapshots, verschlüsselte Abbilder und einzelne Partitionen.

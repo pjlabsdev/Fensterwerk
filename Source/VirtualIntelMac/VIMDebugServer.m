@@ -295,9 +295,14 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
                                                          includingPropertiesForKeys:nil
                                                                             options:NSDirectoryEnumerationSkipsHiddenFiles
                                                                               error:NULL];
-    for (NSURL *url in urls) {
-        if (![url.pathExtension.lowercaseString isEqualToString:@"vintelmac"]) continue;
-        VIMMachine *m = [VIMMachine loadURL:url error:NULL];
+    // Auch VMs, die der Nutzer von einem anderen Ort eingebunden hat, wie im Fenster der Bibliothek.
+    NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
+    for (NSURL *url in urls) [paths addObject:url.URLByResolvingSymlinksInPath.path];
+    for (id path in [NSUserDefaults.standardUserDefaults arrayForKey:@"VIMRegisteredPackages"])
+        if ([path isKindOfClass:NSString.class] && [path isAbsolutePath]) [paths addObject:[NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path];
+    for (NSString *path in paths) {
+        if (![path.pathExtension.lowercaseString isEqualToString:@"vintelmac"]) continue;
+        VIMMachine *m = [VIMMachine loadURL:[NSURL fileURLWithPath:path] error:NULL];
         if (m) [list addObject:m];
     }
     return list;

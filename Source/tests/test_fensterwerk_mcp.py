@@ -18,6 +18,7 @@ class Server(unittest.TestCase):
         config = dict({k: '' for k in IDENTITY}, CPUCount=4, MemoryMiB=4096, WindowsGPU='vga', DisplayResolution='', NetworkIsolated=True,
                       DriveShareEnabled=False, TextClipboardEnabled=False, MCPAccess='ask')
         self.vm = {'id': 'VM-1', 'name': 'Test', 'guest': 'win10', 'running': False, 'fensterwerk': config}
+        self.others = []
         self.sent, self.dialogs, self.answer = [], [], 'Einmal erlauben'
         for name, value in (('RIGHTS', self.rights), ('app_running', lambda: [m.APPS[0]]), ('debug', self.debug)):
             p = mock.patch.object(m, name, value); p.start(); self.addCleanup(p.stop)
@@ -25,7 +26,7 @@ class Server(unittest.TestCase):
 
     def debug(self, req, t=30, app=None):
         self.sent.append(req)
-        return {'ok': True, 'vms': [self.vm]} if req['op'] == 'list' else {'ok': True}
+        return {'ok': True, 'vms': [self.vm] + self.others} if req['op'] == 'list' else {'ok': True}
 
     def dialog(self, args, **kw):
         self.assertEqual(args[0], '/usr/bin/osascript'); self.dialogs.append(args[3:])
@@ -66,6 +67,15 @@ class Server(unittest.TestCase):
             self.vm['fensterwerk']['MCPAccess'] = level
             self.assertTrue(self.call('vm_set_config', einstellungen=IDENTITY)[0]); self.assertEqual(self.call('vm_config')[0], not may_read)
         self.assertEqual((self.configured(), self.dialogs), ([], []))
+
+    def test_copies_with_the_same_id_are_told_apart_by_place(self):
+        self.vm['vm_bundle'] = '/a/Test.vintelmac'; self.others = [dict(self.vm, vm_bundle='/b/Test.vintelmac')]
+        self.assertEqual([v['ort'] for v in json.loads(self.call('vm_list')[1])], ['/a/Test.vintelmac', '/b/Test.vintelmac'])
+        for query in ({}, {'vm': 'Test'}, {'vm': 'VM-1'}):
+            error, text = self.call('vm_set_config', einstellungen={'SystemSerial': 'X'}, **query); self.assertTrue(error); self.assertIn('/b/Test.vintelmac', text)
+        self.assertEqual((self.configured(), self.dialogs), ([], []))
+        self.assertFalse(self.call('vm_set_config', vm='/b/Test.vintelmac', einstellungen={'SystemSerial': 'X'})[0])
+        self.assertEqual([r['vm'] for r in self.sent if r['op'] == 'configure'], ['/b/Test.vintelmac'])
 
     def test_unknown_keys_and_older_app_are_refused_before_asking(self):
         for key in ('MCPAccess', 'DiskBus', 'SharedFolders', 'Unsinn'): self.assertTrue(self.call('vm_set_config', einstellungen={key: 'x'})[0])
