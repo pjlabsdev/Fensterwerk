@@ -41,4 +41,5 @@ Geprüft mit einer Kopie einer Windows-11-ARM-Platte aus Parallels Desktop (4 Ke
 - TPM: `swtpm` liegt beim Motor, Gerät `tpm-tis-device,ppi=off` (mit PPI lehnt der Hypervisor den Speicherbereich ab). `tpmtool` meldet TPM 2.0, bereit zum Speichern.
 - Netz: VirtIO-Treiber (NetKVM) aus virtio-win 0.1.302 per `pnputil` installiert, Adapter verbunden (Test ohne Internet). Dazu vioserial, viogpudo, viorng und Balloon.
 - Die TPM-Anbindung in der App (`VIMSession.m`) ist übersetzt, aber noch nicht in der App selbst gestartet.
-- Offen: gemeinsame Ordner, Zwischenablage, Programmfenster, Startzeit und Leerlauf.
+- Ohne VM-Test eingebaut: `Autounattend.xml` für arm64 (zweites USB-Laufwerk beim Installieren), Ordnerfreigabe und Zwischenablage über dieselben Anschlüsse wie beim x86-Windows. Die VMware-Freigabe ist bei ARM ausgeblendet.
+- Offen: all das in Windows prüfen (Freigabe braucht dort den SPICE-WebDAV-Dienst), Treiber-CD in der App, Grafikauflösung (ramfb bleibt bei 800x600, deshalb noch keine Programmfenster), Startzeit und Leerlauf.
