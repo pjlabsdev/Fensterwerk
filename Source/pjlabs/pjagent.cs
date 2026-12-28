@@ -423,7 +423,7 @@ static class Eplan {
         object c = Activator.CreateInstance(context); var set = context.GetMethod("Set");
         foreach (var a in args) set.Invoke(c, new object[] { a.Key, Convert.ToString(a.Value, System.Globalization.CultureInfo.InvariantCulture) });
         var p = new object[] { action, c }; object me = client;
-        ok = Limited(seconds * 1000, () => (bool)execute.Invoke(me, p), "EPLAN antwortet seit " + seconds + " Sekunden nicht. Vielleicht wartet dort ein Dialog.");
+        ok = Limited(seconds * 1000, () => (bool)execute.Invoke(me, p), "EPLAN antwortet seit " + seconds + " Sekunden nicht. Entweder rechnet es noch, oder dort wartet ein Dialog (zum Beispiel „Projektauswahl“ bei mehreren offenen Projekten). Mit vm_fenster_lesen nachsehen.");
         message = (string)context.GetProperty("Message").GetValue(p[1], null) ?? ""; ok = ok && (bool)context.GetProperty("Succeed").GetValue(p[1], null);
         var r = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase); foreach (DictionaryEntry e in (IDictionary)context.GetProperty("Parameters").GetValue(p[1], null)) r[(string)e.Key] = e.Value; return r;
     }
@@ -457,7 +457,7 @@ static class Eplan {
                 if (!ok || show.Count > 0 || list.Length <= 20) { var x = new Map { { "nr", at }, { "aktion", action }, { "ok", ok }, { "ms", w.ElapsedMilliseconds } }; if (!ok) x["fehler"] = fault; if (show.Count > 0) x["werte"] = show; results.Add(x); }
                 if (!ok && (!more || client == null)) break;
             }
-            r["ausgefuehrt"] = done; r["fehler_anzahl"] = bad; r["offen_geblieben"] = list.Length - at; r["ergebnisse"] = results; if (client != null) try { r["projekt"] = Project(); } catch (Exception) { }
+            r["ausgefuehrt"] = done; r["fehler_anzahl"] = bad; r["offen_geblieben"] = list.Length - at; r["ergebnisse"] = results; if (project != null) r["projekt"] = project;
         } finally { Monitor.Exit(busy); }
     }
 }
