@@ -218,6 +218,16 @@ EPJ = """<?xml version="1.0" encoding="utf-8" ?>
    <O17 A1="17/4"><P150 P1100="A" P1200="S1" P20013="Q" P20014="1"/></O17><O30 A1="30/5"/></O4></O14></EplanPxfRoot>"""
 
 
+class Turn(unittest.TestCase):
+    def test_second_claude_waits_for_the_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            vm = {'session': {'qga_socket': d + '/qga'}}
+            with m.turn(vm, 1):
+                with self.assertRaisesRegex(m.Err, 'beschäftigt'):
+                    with m.turn(vm, 0.05): pass
+            with m.turn(vm, 0): pass
+
+
 class Copy(Base):
     """Projektkopie: EPLAN und der Helfer sind Attrappen, die SQLite-Datei ist echt."""
     P = 'C:\\P\\A.elk'
