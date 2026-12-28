@@ -317,6 +317,8 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     [rows addObject:@[e, identity]];
     [rows addObject:@[e, Label(own ? [NSString stringWithFormat:@"%lu eigene Kennungen gesetzt.", (unsigned long)own] : @"Für den Umzug eines eigenen PCs: Hersteller, Modell, Seriennummern, UUID, MAC-Adresse, CPU-Modell und CPUID Leaf 1.", NO)]];
     [rows addObject:@[e, Label(@"Alle Einstellungen und das Protokoll liegen in der VM und ziehen mit um.", NO)]];
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary; NSString *ver = info[@"CFBundleShortVersionString"], *build = info[@"CFBundleVersion"];
+    [rows addObject:@[cap(@"Version:"), Label([NSString stringWithFormat:@"Fensterwerk %@%@", ver.length ? ver : @"unbekannt", build.length ? [NSString stringWithFormat:@" (Build %@)", build] : @""], NO)]];
     NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 12; g.rowSpacing = 9;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
     NSStackView *col = [NSStackView stackViewWithViews:@[Label(running ? @"Die VM läuft. Hardware und Austausch lassen sich erst nach dem Herunterfahren ändern." : @"Diese Einstellungen gelten ab dem nächsten Start der VM.", NO), g]];
