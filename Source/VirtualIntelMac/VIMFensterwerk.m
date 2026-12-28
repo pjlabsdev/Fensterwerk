@@ -281,6 +281,33 @@ static NSArray<NSString *> *SetupFiles(void) { return @[@"pjfenster.cs", @"pjaus
 }
 @end
 
+#pragma mark - Gespeicherte Ablaeufe
+@implementation VIMFWRecipes
++ (instancetype)shared { static VIMFWRecipes *s; static dispatch_once_t once; dispatch_once(&once, ^{ s = [self new]; }); return s; }
++ (NSMenu *)menuForMachine:(VIMMachine *)machine {
+    NSMenu *m = [NSMenu new]; m.autoenablesItems = NO; m.title = machine.URL.path ?: @""; m.delegate = VIMFWRecipes.shared; [VIMFWRecipes.shared menuNeedsUpdate:m]; return m;
+}
+// Claude kann jederzeit einen Ablauf speichern. Deshalb wird die Liste bei jedem Oeffnen neu gelesen.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    [menu removeAllItems];
+    NSString *path = [@"~/Library/Application Support/Fensterwerk/rezepte.json" stringByExpandingTildeInPath]; NSData *d = [NSData dataWithContentsOfFile:path];
+    id all = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+    NSArray *names = [all isKindOfClass:NSDictionary.class] ? [[all allKeys] sortedArrayUsingSelector:@selector(localizedStandardCompare:)] : @[];
+    for (NSString *name in names) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:@selector(runRecipe:) keyEquivalent:@""]; item.target = self; item.representedObject = @[name, menu.title];
+        item.enabled = [VIMFWExchange pythonAvailable]; [menu addItem:item];
+    }
+    if (!names.count) [menu addItemWithTitle:VIMLocalized(@"fw.recipes.none", @"Claude has not saved a workflow yet") action:nil keyEquivalent:@""].enabled = NO;
+}
+- (void)runRecipe:(NSMenuItem *)sender {
+    NSArray *what = sender.representedObject; NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
+    t.arguments = @[[VIMFWExchange resource:@"fensterwerk_mcp.py"], @"--ablauf", what[0], what[1]];
+    t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardOutput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice;
+    // Rueckfragen und Ergebnis zeigt das Skript selbst.
+    NSError *e = nil; if (![t launchAndReturnError:&e]) [[NSAlert alertWithError:e] runModal];
+}
+@end
+
 #pragma mark - Rechte fuer Claude
 @implementation VIMFWRights
 + (NSArray<NSArray<NSString *> *> *)all {

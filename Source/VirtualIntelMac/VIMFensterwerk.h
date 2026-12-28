@@ -57,6 +57,11 @@ NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
 + (void)runForMachine:(VIMMachine *)machine agent:(NSString *)agent window:(nullable NSWindow *)window completion:(nullable void (^)(BOOL done))completion;
 @end
 
+/// Menü der gespeicherten Abläufe. Sie laufen über den MCP-Server, aber ohne Claude, mit denselben Rechten und Rückfragen.
+@interface VIMFWRecipes : NSObject <NSMenuDelegate>
++ (NSMenu *)menuForMachine:(VIMMachine *)machine;
+@end
+
 /// Import der Platte eines eigenen PCs: Datei waehlen, pruefen, bestaetigen, kopieren.
 @interface VIMFWImport : NSObject
 @property(class, readonly) BOOL active;

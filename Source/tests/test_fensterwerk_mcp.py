@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prueft den MCP-Server ohne App, ohne VM und ohne Dialog. Aufruf: python3 Source/tests/test_fensterwerk_mcp.py"""
-import importlib.util, json, os, stat, subprocess, sys, tempfile, unittest
+import base64, gzip, importlib.util, io, json, os, stat, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -164,6 +164,43 @@ class Agent(Base):
         self.assertFalse(self.call('eplan_befehle', befehle=number, projekt='C:\\P\\A.elk')[0]); self.assertEqual([c['aktion'] for c in self.asked[0]['befehle']], ['backup', 'renumber'])
         self.call('eplan_befehle', befehle=number, projekt='C:\\P\\A.elk', sicherung=False); self.assertEqual(len(self.asked[1]['befehle']), 1)
 
+    def test_loops_are_unrolled_and_values_read_on_the_way_stay_open(self):
+        steps = [{'lies': 'Nr', 'als': 'nr'}, {'wiederhole': [{'setze': 'Feld', 'wert': '{x}-{nr}'}], 'zeilen': [{'x': 1}, {'x': 2}]}, {'wenn': {'wert': '{nr}', 'gleich': '5'}, 'dann': [{'druecke': '{knopf}'}]},
+                 {'wiederhole': [{'tasten': 'tab'}], 'solange': {'nicht': {'element': 'Ende'}}}]
+        error, text = self.call('vm_ablauf', schritte=steps); self.assertTrue(error); self.assertIn('knopf', text); self.assertEqual(self.dialogs, [])
+        self.assertFalse(self.call('vm_ablauf', schritte=steps, werte={'knopf': 'OK'})[0]); sent = self.asked[0]['schritte']
+        self.assertEqual(sent[1], {'runden': [[{'setze': 'Feld', 'wert': '1-{nr}'}], [{'setze': 'Feld', 'wert': '2-{nr}'}]]}); self.assertEqual(sent[2]['dann'], [{'druecke': 'OK'}]); self.assertEqual(sent[3]['hoechstens'], 100)
+        self.assertEqual(m.missing(steps), ['knopf'])
+
+    def test_unclear_conditions_and_loops_are_refused_before_asking(self):
+        ok = [{'tasten': 'tab'}]; deep = ok
+        for _ in range(7): deep = [{'wenn': {'element': 'A'}, 'dann': deep}]
+        for step in ({'wenn': {'element': 'A'}}, {'wenn': {'unsinn': 1}, 'dann': ok}, {'wenn': {'nicht': {}}, 'dann': ok}, {'wiederhole': ok}, {'wiederhole': ok, 'zeilen': []}, {'wiederhole': ok, 'zeilen': [{}], 'solange': {'element': 'A'}},
+                     {'text': 'a', 'als': 'b'}, {'wenn': {'element': 'A'}, 'dann': [{'unsinn': 1}]}, {'wiederhole': ok, 'zeilen': [{'a': 1}] * 2001}, deep[0]): self.assertTrue(self.call('vm_ablauf', schritte=[step])[0], step)
+        self.assertEqual((self.dialogs, self.asked), ([], []))
+
+    def test_changes_spread_over_a_loop_still_get_a_backup(self):
+        def flow(n, **extra): return [{'wiederhole': [{'eplan': dict({'befehle': [{'aktion': 'XEsSetProjectPropertyAction', 'parameter': {'PropertyId': '{id}'}}], 'projekt': 'C:\\P\\A.elk'}, **extra)}], 'zeilen': [{'id': i} for i in range(n)]}]
+        self.assertFalse(self.call('vm_ablauf', schritte=flow(21))[0]); rounds = self.asked[0]['schritte'][0]['runden']
+        self.assertEqual([len(r[0]['eplan']['befehle']) for r in rounds], [2] + [1] * 20); self.assertEqual(rounds[0][0]['eplan']['befehle'][0]['aktion'], 'backup')
+        self.assertFalse(self.call('vm_ablauf', schritte=flow(20))[0]); self.assertEqual(len(self.asked[1]['schritte'][0]['runden'][0][0]['eplan']['befehle']), 1)
+        self.assertFalse(self.call('vm_ablauf', schritte=flow(21, sicherung=False))[0]); self.assertEqual(len(self.asked[2]['schritte'][0]['runden'][0][0]['eplan']['befehle']), 1)
+        self.assertTrue(self.call('vm_ablauf', schritte=flow(21, projekt='{p}'), werte={'q': 1})[0]); self.assertEqual(len(self.asked), 3)
+
+    def test_halted_flow_goes_on_from_a_step_with_its_values(self):
+        self.reply = {'fertig': False, 'angehalten_bei': '2.runde3.1', 'grund': 'weg', 'werte': {'nr': '7'}, 'zustand': {'fenster': 'X', 'elemente': ['1 Button „OK“ @1,2']}}
+        steps = [{'lies': 'A', 'als': 'nr'}, {'text': '{nr}'}]; error, text = self.call('vm_ablauf', schritte=steps)
+        for word in ('ab_schritt=2', '"nr": "7"', 'von vorn', 'Button „OK“'): self.assertIn(word, text)
+        self.reply = {}; self.assertFalse(self.call('vm_ablauf', schritte=steps, ab_schritt=2, werte={'nr': '7'})[0]); self.assertEqual((self.asked[1]['ab_schritt'], self.asked[1]['werte']), (2, {'nr': '7'}))
+        for bad in (0, 3): self.assertTrue(self.call('vm_ablauf', schritte=steps, ab_schritt=bad)[0])
+
+    def test_recipe_from_the_menu_asks_for_values_and_keeps_the_rights(self):
+        m.save_recipe('Benennen', [{'setze': 'Name', 'wert': '{name}'}]); self.addCleanup(m.who.__setitem__, 0, 'Claude')
+        self.answer = ['=K7', 'Einmal erlauben', '']; self.assertEqual(m.run_recipe('Benennen', 'VM-1'), 0)
+        self.assertEqual(self.asked[0]['schritte'], [{'setze': 'Name', 'wert': 'K7'}]); self.assertIn('Der Ablauf „Benennen“ möchte', self.dialogs[1][0]); self.assertEqual(self.dialogs[2][0], 'gut')
+        self.answer = ['=K7', '', '']; self.assertEqual(m.run_recipe('Benennen', 'VM-1'), 1); self.assertEqual(len(self.asked), 1); self.assertEqual(self.dialogs[-1][0], 'halt')
+        self.answer = ['']; self.assertEqual(m.run_recipe('Benennen', 'VM-1'), 1); self.assertEqual(len(self.asked), 1)
+
     def test_reading_a_window_asks_nothing(self):
         self.reply = {'fenster': 'EPLAN', 'offen': ['EPLAN'], 'elemente': ['1 Button „OK“ @1,2']}
         error, text = self.call('vm_fenster_lesen'); self.assertFalse(error); self.assertIn('OK', text); self.assertEqual(self.dialogs, [])
@@ -171,6 +208,56 @@ class Agent(Base):
     def test_powershell_as_user_goes_to_the_agent(self):
         self.reply = {'ausgabe': 'hallo'}; error, text = self.call('guest_powershell', skript='1', als='benutzer')
         self.assertFalse(error); self.assertIn('hallo', text); self.assertEqual(self.asked[0]['op'], 'powershell')
+
+
+EPJ = """<?xml version="1.0" encoding="utf-8" ?>
+<EplanPxfRoot Name="Probe" Type="Project" Version="2025.0.3">
+ <O14 Build="1" A1="14/1"><P11 P10000="EPL"/>
+  <O4 A1="4/2"><P11 P11011="en_US@Motor;de_DE@Motorabgang;" P11901_29="??_??@von 2;"/><P49 P1100="A" P1200="S1" P11012="1"/>
+   <O17 A1="17/3"><S40x1201 A762="100/217.5"/><P11 P20011="Haupt@schalter"/><P144 P20013="Q" P20014="1"/><P150 P1100="A" P1200="S1" P20013="Q" P20014="1"/><S53x5 A4="1"><S54x505 A961="2"/></S53x5><S31x5 A5="Schutz"/></O17>
+   <O17 A1="17/4"><P150 P1100="A" P1200="S1" P20013="Q" P20014="1"/></O17><O30 A1="30/5"/></O4></O14></EplanPxfRoot>"""
+
+
+class Copy(Base):
+    """Projektkopie: EPLAN und der Helfer sind Attrappen, die SQLite-Datei ist echt."""
+    P = 'C:\\P\\A.elk'
+    def setUp(self):
+        super().setUp(); self.vm['running'] = True; self.vm['session'] = {'qga_socket': '/tmp/fw/qga'}; self.k = m.copy_module(); self.state, self.data, self.exports, self.gone = 'eins', EPJ.encode(), 0, []
+        m.grant(self.vm, ['lesen', 'powershell'])
+        for o, name, value in ((m, 'agent', self.agent), (self.k, 'FOLDER', os.path.join(os.path.dirname(self.rights), 'projekte'))):
+            p = mock.patch.object(o, name, value); p.start(); self.addCleanup(p.stop)
+
+    def agent(self, vm, req, t=30, wait=None):
+        if req['op'] == 'stand': return {'stand': self.state, 'geaendert': '2026-12-28 20:00:00'}
+        if req['op'] == 'eplan': self.exports += 1; return {'ausgefuehrt': 1, 'fehler_anzahl': 0, 'ergebnisse': []}
+        if req['op'] == 'datei': b = self.data[req['ab']:req['ab'] + 100]; return {'daten': base64.b64encode(gzip.compress(b)).decode(), 'laenge': len(b), 'groesse': len(self.data)}
+        self.gone.append(req['skript']); return {'ausgabe': ''}
+
+    def test_first_question_reads_the_project_and_later_ones_do_not(self):
+        error, text = self.call('eplan_daten', projekt=self.P, suche='haupt'); self.assertFalse(error, text); self.assertIn('=A+S1-Q1\t=A+S1/1\t20011\tHaupt@schalter', text)
+        self.assertIn('=A+S1-Q1\t2\t=A+S1/1', self.call('eplan_daten', projekt=self.P, sql='SELECT * FROM geraete')[1]); self.assertIn('Motorabgang', self.call('eplan_daten', projekt=self.P, sql='SELECT * FROM seiten')[1])
+        self.assertIn('100.0\t217.5', self.call('eplan_daten', projekt=self.P, sql="SELECT x, y FROM objekte WHERE id='17/3'")[1]); self.assertIn('Schutz', self.call('eplan_daten', projekt=self.P, suche='schutz')[1])
+        self.assertEqual(self.exports, 1); self.assertEqual(len(self.gone), 1); self.assertEqual(stat.S_IMODE(os.stat(self.k.place('VM-1', self.P)).st_mode), 0o600)
+
+    def test_changed_project_is_read_again_or_called_outdated(self):
+        self.call('eplan_daten', projekt=self.P, suche='Q1'); self.state = 'zwei'; self.data = EPJ.replace('P20014="1"', 'P20014="9"').encode()
+        self.assertIn('VERALTET', self.call('eplan_daten', projekt=self.P, suche='Q1', neu_lesen=False)[1]); self.assertEqual(self.exports, 1)
+        text = self.call('eplan_daten', projekt=self.P, suche='-Q')[1]; self.assertIn('-Q9', text); self.assertNotIn('-Q1', text); self.assertNotIn('ACHTUNG', text); self.assertEqual(self.exports, 2)
+        self.vm['running'] = False; self.assertIn('UNGEPRÜFT', self.call('eplan_daten', projekt=self.P, suche='-Q')[1]); self.assertEqual(self.exports, 2)
+
+    def test_broken_file_keeps_the_old_copy_and_cleans_up(self):
+        self.call('eplan_daten', projekt=self.P, suche='Q1'); self.state = 'zwei'
+        for self.data in (b'<EplanPxfRoot><O4', b'<x/>', b'<!DOCTYPE x [<!ENTITY a "b">]><EplanPxfRoot/>'): self.assertTrue(self.call('eplan_daten', projekt=self.P, suche='Q1')[0])
+        self.assertIn('-Q1', self.call('eplan_daten', projekt=self.P, suche='Q1', neu_lesen=False)[1]); self.assertEqual(os.listdir(self.k.FOLDER), [os.path.basename(self.k.place('VM-1', self.P))]); self.assertEqual(len(self.gone), 4)
+
+    def test_only_queries_reach_the_copy(self):
+        self.call('eplan_daten', projekt=self.P, suche='Q1'); before = Path(self.k.place('VM-1', self.P)).read_bytes()
+        for sql in ('DELETE FROM werte', 'DROP TABLE werte', "ATTACH '/tmp/x' AS x", 'PRAGMA user_version=5', "SELECT load_extension('x')", 'SELECT 1; SELECT 2', 'WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT count(*) FROM c'):
+            with mock.patch.object(self.k, 'SECONDS', 0.2): self.assertTrue(self.call('eplan_daten', projekt=self.P, sql=sql)[0], sql)
+        self.assertEqual(Path(self.k.place('VM-1', self.P)).read_bytes(), before); self.assertFalse(os.path.exists('/tmp/x'))
+
+    def test_search_takes_wildcards_literally(self):
+        self.call('eplan_daten', projekt=self.P, suche='Q1'); self.assertIn(' 0 Zeilen', self.call('eplan_daten', projekt=self.P, suche='%')[1]); self.assertIn(' 0 Zeilen', self.call('eplan_daten', projekt=self.P, suche="Q_'")[1])
 
 
 class Protocol(unittest.TestCase):

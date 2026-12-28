@@ -265,6 +265,10 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
         [actions addItem:NSMenuItem.separatorItem];
         VIMShowMenuImage([self add:VIMLocalized(@"menu.download-apps", @"Download Apps…") action:@selector(downloadApps:) key:@"" to:actions target:session],VIMAppsSymbolImage());
     }
+    if(session.isWindowsGuest) {
+        [actions addItem:NSMenuItem.separatorItem];
+        [actions addItemWithTitle:VIMLocalized(@"menu.recipes", @"Workflows") action:nil keyEquivalent:@""].submenu=[VIMFWRecipes menuForMachine:session.currentMachine];
+    }
     [actions addItem:NSMenuItem.separatorItem];
     NSString *configureTitle=VIMLocalized(@"library.configure", @"Configure…");
     NSMenuItem *configure=[self add:configureTitle action:session?@selector(configureMachine:):@selector(machineSettings:) key:@"" to:actions target:session?:(id)self.library];
