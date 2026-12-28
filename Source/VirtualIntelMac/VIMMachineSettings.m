@@ -14,6 +14,7 @@
 #import "VIMHostAudio.h"
 #import "VIMAlerts.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWBackup.h"
 #import "VIMDiskMaintenance.h"
 #import "VIMHostSupport.h"
 #include <fcntl.h>
@@ -84,13 +85,16 @@ static void VIMSetOpticalImageTitle(NSPopUpButton *popup,NSImage *image,NSString
 
 // Retained by the configuration controller until the native sheet is dismissed.
 // Validation keeps the editor open rather than losing the user's input.
+@interface VIMConfigurationSheet ()
+@property(weak) NSButton *saveButton;
+@end
 @implementation VIMConfigurationSheet
 - (instancetype)initWithTitle:(NSString *)title content:(NSView *)content {
     NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,420,180) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     if((self=[super initWithWindow:window])) {
         window.title=title;window.releasedWhenClosed=NO;
         NSButton *cancel=[NSButton buttonWithTitle:VIMLocalized(@"common.cancel", @"Cancel") target:self action:@selector(cancel:)];cancel.keyEquivalent=@"\e";
-        NSButton *save=[NSButton buttonWithTitle:VIMLocalized(@"common.ok", @"OK") target:self action:@selector(save:)];save.keyEquivalent=@"\r";
+        NSButton *save=[NSButton buttonWithTitle:VIMLocalized(@"common.ok", @"OK") target:self action:@selector(save:)];save.keyEquivalent=@"\r";self.saveButton=save;
         NSStackView *buttons=[NSStackView stackViewWithViews:@[cancel,save]];buttons.spacing=12;
         for(NSButton *button in @[cancel,save])[button.widthAnchor constraintGreaterThanOrEqualToConstant:80].active=YES;
         NSView *root=window.contentView;
@@ -298,6 +302,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     if(![note.userInfo[@"Identifier"] isEqual:self.machine.configuration[@"Identifier"]])return;
     NSSet *keys=note.userInfo[@"Keys"];
     NSDictionary *changes=note.userInfo[@"Changes"];
+    if(note.userInfo[@"Replaced"]){[self render];return;} // An import can also remove keys.
     // Programmatic state changes leave focus intact and do not send actions.
     for(NSString *key in keys) {
         NSButton *button=(id)self.fields[key];
@@ -1121,6 +1126,16 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSMutableArray *sections=[NSMutableArray arrayWithObject:VIMSection(VIMLocalized(@"settings.whole-vm", @"Whole VM"),@[
         VIMText(VIMLocalized(@"fw.pane.move-hint", @"All settings and the log are stored in the VM and move with it."),NO),
         [NSStackView stackViewWithViews:@[export,log]]])];
+    NSButton *save=[NSButton buttonWithTitle:VIMLocalized(@"fw.backup.save", @"Back Up Configuration…") target:self action:@selector(saveConfiguration:)];
+    NSButton *import=[NSButton buttonWithTitle:VIMLocalized(@"fw.backup.import", @"Import Configuration…") target:self action:@selector(importConfiguration:)];import.enabled=stopped;
+    NSMutableArray *commands=[NSMutableArray arrayWithObjects:save,import,nil];
+    if([VIMFWBackup canUndoForMachine:self.machine]) {
+        NSButton *undo=[NSButton buttonWithTitle:VIMLocalized(@"fw.backup.undo", @"Undo Import…") target:self action:@selector(undoImport:)];undo.enabled=stopped;
+        [commands addObject:undo];
+    }
+    [sections addObject:VIMSection(VIMLocalized(@"fw.backup.section", @"Settings only"),@[
+        VIMText(VIMLocalized(@"fw.backup.section-hint", @"A small file with the settings, without the Windows disk."),NO),
+        [NSStackView stackViewWithViews:commands]])];
     if(self.machine.windowsGuest) {
         NSMutableArray *rows=[NSMutableArray array];
         for(NSArray *entry in [self.actions identitySummary:self.renderValues?:self.machine.editableConfiguration]) {
@@ -1135,6 +1150,9 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     }
     return VIMPage(sections);
 }
+- (void)saveConfiguration:(id)sender {[VIMFWBackup saveMachine:self.machine library:@[] window:self.window];}
+- (void)importConfiguration:(id)sender {[VIMFWBackup chooseForMachine:self.machine library:@[] window:self.window];}
+- (void)undoImport:(id)sender {[VIMFWBackup undoForMachine:self.machine window:self.window];}
 - (NSView *)contentForPage {
     NSString *page=self.page;
     if([page isEqual:@"General"])return [self generalPage];

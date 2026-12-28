@@ -5,7 +5,7 @@ Fensterwerk kann einer Windows-VM die Kennungen des eigenen alten PCs geben: Her
 ## Platte übernehmen
 
 1. Vom alten PC ein Abbild der **ganzen Platte** erstellen, zum Beispiel mit Disk2vhd von Microsoft. Alle Partitionen auswählen, auch die kleine Startpartition. Ist BitLocker aktiv, den Wiederherstellungsschlüssel bereithalten.
-2. In Fensterwerk im Menü „File“ „Windows-Platte importieren…“ wählen. Möglich sind VHDX, VHD, VMDK, QCOW2 und Rohabbilder (IMG, RAW, DD).
+2. In Fensterwerk im Menü „Ablage“ „Windows-Platte importieren…“ wählen. Möglich sind VHDX, VHD, VMDK, QCOW2 und Rohabbilder (IMG, RAW, DD).
 3. Windows-Version und Anschluss der alten Platte angeben. Den Anschluss nennt `pc-kennungen.ps1` als Hinweis. Passt er nicht, findet Windows beim Start seine Platte nicht.
 
 Fensterwerk erkennt BIOS oder UEFI selbst, prüft den freien Platz, kopiert und vergleicht die Kopie mit dem Abbild. Das Abbild bleibt unverändert. Die neue VM startet nicht von allein.

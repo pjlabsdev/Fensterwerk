@@ -11,6 +11,10 @@ NSDictionary *VIMFWSummary(NSDictionary *configuration);
 /// Einstellungen, die ueber die lokale Schnittstelle (MCP) geaendert werden duerfen.
 NSSet<NSString *> *VIMFWRemoteKeys(void);
 
+/// Name einer Einstellung und lesbarer Wert, z. B. fuer Protokoll und Import. nil und NSNull stehen fuer den Standard.
+NSString *VIMFWSettingName(NSString *key);
+NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
+
 @interface VIMFWProtocol : NSObject
 + (void)machine:(NSURL *)package before:(NSDictionary *)before changes:(NSDictionary *)changes source:(nullable NSString *)source;
 + (void)machine:(NSURL *)package note:(NSString *)note;

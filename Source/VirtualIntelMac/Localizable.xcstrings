@@ -32269,6 +32269,1464 @@
           }
         }
       }
+    },
+    "fw.backup.import-title": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfiguration importieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import configuration"
+          }
+        }
+      }
+    },
+    "fw.backup.import-button": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        }
+      }
+    },
+    "fw.backup.other-system": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für das Betriebssystem dieser VM nicht verfügbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available for this VM’s operating system."
+          }
+        }
+      }
+    },
+    "fw.backup.max-cores": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac erlaubt höchstens %lu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac allows at most %lu."
+          }
+        }
+      }
+    },
+    "fw.backup.max-memory": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac erlaubt höchstens %lu MiB."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac allows at most %lu MiB."
+          }
+        }
+      }
+    },
+    "fw.backup.set-while-creating": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird beim Anlegen der neuen VM festgelegt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set when the new VM is created."
+          }
+        }
+      }
+    },
+    "fw.backup.boot-risk": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein installiertes Windows startet nach dieser Änderung womöglich nicht mehr."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An installed Windows may no longer start after this change."
+          }
+        }
+      }
+    },
+    "fw.backup.port-risk": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Port kann auf diesem Mac nur einer VM gehören."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each port can belong to only one VM on this Mac."
+          }
+        }
+      }
+    },
+    "fw.backup.new-windows-only": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Einstellungen einer Windows-VM lassen sich für eine neue VM verwenden. Eine vorhandene VM wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only settings of a Windows VM can be used for a new VM. Choose an existing VM."
+          }
+        }
+      }
+    },
+    "fw.backup.same": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM hat diese Einstellungen bereits."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM already has these settings."
+          }
+        }
+      }
+    },
+    "fw.backup.column-setting": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting"
+          }
+        }
+      }
+    },
+    "fw.backup.column-now": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bisher"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        }
+      }
+    },
+    "fw.backup.column-file": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der Datei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the file"
+          }
+        }
+      }
+    },
+    "fw.backup.folder-replaced": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ verwendet jetzt %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” now uses %@."
+          }
+        }
+      }
+    },
+    "fw.backup.folder-missing": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ fehlt auf diesem Mac (%@) und wird weggelassen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is missing on this Mac (%@) and is left out."
+          }
+        }
+      }
+    },
+    "fw.backup.choose-folder": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner wählen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Folder…"
+          }
+        }
+      }
+    },
+    "fw.backup.source": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import aus „%@“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import from “%@”"
+          }
+        }
+      }
+    },
+    "fw.backup.app-done": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App-Einstellungen wurden importiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app settings have been imported"
+          }
+        }
+      }
+    },
+    "fw.backup.app-done-detail": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache und Ansicht gelten ab dem nächsten Start von Fensterwerk."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language and view apply after the next start of Fensterwerk."
+          }
+        }
+      }
+    },
+    "fw.backup.save-title": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfiguration sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up configuration"
+          }
+        }
+      }
+    },
+    "fw.backup.scope-one": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur „%@“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only “%@”"
+          }
+        }
+      }
+    },
+    "fw.backup.scope-all": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle VMs und die App-Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All VMs and the app settings"
+          }
+        }
+      }
+    },
+    "fw.backup.all-name": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle VMs.fensterwerk"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All VMs.fensterwerk"
+          }
+        }
+      }
+    },
+    "fw.backup.with-identity": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardwarekennungen mitsichern (Hersteller, Modell, Seriennummern, UUID, MAC-Adresse)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include hardware identifiers (manufacturer, model, serial numbers, UUID, MAC address)"
+          }
+        }
+      }
+    },
+    "fw.backup.contents": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inhalt:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contents:"
+          }
+        }
+      }
+    },
+    "fw.backup.save-hint": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei enthält nur Einstellungen. Windows-Platte, Passwörter und die Rechte für Claude sind nicht enthalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file holds settings only. The Windows disk, passwords and Claude’s permissions are not included."
+          }
+        }
+      }
+    },
+    "fw.backup.choose": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine gesicherte Konfiguration wählen. Vor dem Übernehmen wird jede Änderung angezeigt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a saved configuration. You see every change before it is applied."
+          }
+        }
+      }
+    },
+    "fw.backup.no-window": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bibliothek öffnen und die Datei über das Menü „Ablage“ importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the library and import the file from the File menu."
+          }
+        }
+      }
+    },
+    "fw.backup.undo-source": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import rückgängig gemacht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import undone"
+          }
+        }
+      }
+    },
+    "fw.backup.undo-title": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzten Import rückgängig machen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo the last import?"
+          }
+        }
+      }
+    },
+    "fw.backup.undo-detail": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die beim Import geänderten Einstellungen erhalten wieder ihre vorherigen Werte. Andere Änderungen bleiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The settings changed by the import get back the values they had before it. Other changes stay."
+          }
+        }
+      }
+    },
+    "fw.backup.undo-button": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import rückgängig machen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Import"
+          }
+        }
+      }
+    },
+    "fw.backup.unwritable": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellungen enthalten einen Wert, der sich nicht sichern lässt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The settings contain a value that can’t be saved."
+          }
+        }
+      }
+    },
+    "fw.backup.size": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist leer oder größer als 4 MB."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is empty or larger than 4 MB."
+          }
+        }
+      }
+    },
+    "fw.backup.foreign": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist keine Konfigurationsdatei von Fensterwerk."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not a Fensterwerk configuration file."
+          }
+        }
+      }
+    },
+    "fw.backup.version": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei stammt aus einer anderen Version von Fensterwerk. Die App aktualisieren und erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file comes from another version of Fensterwerk. Update the app and try again."
+          }
+        }
+      }
+    },
+    "fw.backup.damaged": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist beschädigt. Es wurde nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is damaged. Nothing was changed."
+          }
+        }
+      }
+    },
+    "fw.backup.unknown-key": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Eintrag „%@“ enthält eine Einstellung, die diese Version nicht importiert: %@. Es wurde nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The entry “%@” contains a setting this version does not import: %@. Nothing was changed."
+          }
+        }
+      }
+    },
+    "fw.backup.invalid": {
+      "comment": "VIMFWBackupFile.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Eintrag „%@“ enthält einen ungültigen Wert. Es wurde nichts geändert. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The entry “%@” contains an invalid value. Nothing was changed. %@"
+          }
+        }
+      }
+    },
+    "fw.setting.x87": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gleitkomma-Genauigkeit (x87)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Floating-point accuracy (x87)"
+          }
+        }
+      }
+    },
+    "fw.setting.priority": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bevorzugte Programme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prioritized programs"
+          }
+        }
+      }
+    },
+    "fw.setting.battery": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ladezustand an die VM weitergeben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pass battery status to the VM"
+          }
+        }
+      }
+    },
+    "fw.setting.display-mode": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigemodus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display mode"
+          }
+        }
+      }
+    },
+    "fw.setting.retina": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volle Auflösung auf Retina-Bildschirmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full resolution on Retina displays"
+          }
+        }
+      }
+    },
+    "fw.setting.windows-scaling": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe der Windows-Oberfläche anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust Windows interface size"
+          }
+        }
+      }
+    },
+    "fw.setting.auto-fit": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auflösung an das Fenster anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit resolution to the window"
+          }
+        }
+      }
+    },
+    "fw.setting.refresh-rate": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildfrequenz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh rate"
+          }
+        }
+      }
+    },
+    "fw.setting.bridge": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnittstelle für die Brücke"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface for the bridge"
+          }
+        }
+      }
+    },
+    "fw.setting.network-adapter": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerkkarte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network adapter"
+          }
+        }
+      }
+    },
+    "fw.setting.network-connected": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerk verbunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network connected"
+          }
+        }
+      }
+    },
+    "fw.setting.ssh": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH von diesem Mac erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow SSH from this Mac"
+          }
+        }
+      }
+    },
+    "fw.setting.ssh-port": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port für SSH"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port for SSH"
+          }
+        }
+      }
+    },
+    "fw.setting.files": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateizugriff von diesem Mac erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow file access from this Mac"
+          }
+        }
+      }
+    },
+    "fw.setting.files-port": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port für Dateizugriff"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port for file access"
+          }
+        }
+      }
+    },
+    "fw.setting.release": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbefehl zum Lösen der Maus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut that releases the mouse"
+          }
+        }
+      }
+    },
+    "fw.setting.mouse-region": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anpassung des Mausbereichs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse region adjustment"
+          }
+        }
+      }
+    },
+    "fw.setting.folder-sharing": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordnerfreigabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder sharing"
+          }
+        }
+      }
+    },
+    "fw.setting.clipboard": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage abgleichen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync clipboard"
+          }
+        }
+      }
+    },
+    "fw.value.accurate": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "genau"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "accurate"
+          }
+        }
+      }
+    },
+    "fw.value.balanced": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ausgewogen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "balanced"
+          }
+        }
+      }
+    },
+    "fw.value.fast": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "schnell"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fast"
+          }
+        }
+      }
+    },
+    "fw.value.network-shared": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinsames Netz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared Network"
+          }
+        }
+      }
+    },
+    "fw.value.system-device": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerät laut macOS"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device chosen in macOS"
+          }
+        }
+      }
+    },
+    "vimmachine.import-running": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst die VM herunterfahren. Es wurde nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shut down the VM first. Nothing was changed."
+          }
+        }
+      }
+    },
+    "vimmachine.import-queued": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine andere Änderung wird noch gesichert. Erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another change is still being saved. Try again."
+          }
+        }
+      }
+    },
+    "vimmachine.import-invalid": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Werte passen nicht zusammen. Es wurde nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The values do not fit together. Nothing was changed."
+          }
+        }
+      }
+    },
+    "fw.backup.save": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfiguration sichern …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back Up Configuration…"
+          }
+        }
+      }
+    },
+    "fw.backup.import": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfiguration importieren …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import Configuration…"
+          }
+        }
+      }
+    },
+    "fw.backup.undo": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import rückgängig …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Import…"
+          }
+        }
+      }
+    },
+    "fw.backup.section": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings only"
+          }
+        }
+      }
+    },
+    "fw.backup.section-hint": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine kleine Datei mit den Einstellungen, ohne die Windows-Platte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A small file with the settings, without the Windows disk."
+          }
+        }
+      }
+    },
+    "fw.backup.new-ready": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Windows-Abbild für die neue VM wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Windows image for the new VM"
+          }
+        }
+      }
+    },
+    "fw.backup.new-ready-detail": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die importierten Einstellungen gelten für die VM, sobald sie angelegt ist. Beim Schließen dieses Fensters werden sie verworfen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The imported settings are applied to the VM as soon as it has been created. Closing this window discards them."
+          }
+        }
+      }
+    },
+    "fw.backup.new-source": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importierte Konfiguration"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported configuration"
+          }
+        }
+      }
+    },
+    "fw.backup.new-failed": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM wurde ohne die importierten Einstellungen angelegt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM was created without the imported settings"
+          }
+        }
+      }
+    },
+    "fw.backup.target-running": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (läuft)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (running)"
+          }
+        }
+      }
+    },
+    "fw.backup.target-new": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Windows-VM …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Windows VM…"
+          }
+        }
+      }
+    },
+    "fw.backup.app-settings": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch die App-Einstellungen importieren (Sprache, Ansicht, Installationsprogramme)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also import the app settings (language, view, installers)"
+          }
+        }
+      }
+    },
+    "fw.backup.from": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen von:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings of:"
+          }
+        }
+      }
+    },
+    "fw.backup.into": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importieren in:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import into:"
+          }
+        }
+      }
+    },
+    "fw.backup.import-hint": {
+      "comment": "VIMFWBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur angekreuzte Einstellungen werden importiert. Die vorherigen Werte bleiben erhalten, „Import rückgängig“ auf der Seite „Umzug und Sicherung“ stellt sie wieder her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Transfer & Backup” page restores them."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

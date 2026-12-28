@@ -7,6 +7,11 @@
 <key>LSHandlerRank</key><string>Alternate</string>
 <key>LSItemContentTypes</key><array><string>com.mac.virtualintelmac.machine</string></array>
 <key>LSTypeIsPackage</key><true/>
+</dict><dict>
+<key>CFBundleTypeName</key><string>Fensterwerk Configuration</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>LSHandlerRank</key><string>Owner</string>
+<key>LSItemContentTypes</key><array><string>dev.pjlabs.fensterwerk.configuration</string></array>
 </dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
 <key>UTTypeIdentifier</key><string>com.mac.virtualintelmac.machine</string>
@@ -14,6 +19,13 @@
 <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
 <key>UTTypeTagSpecification</key><dict>
 <key>public.filename-extension</key><array><string>vintelmac</string></array>
+</dict>
+</dict><dict>
+<key>UTTypeIdentifier</key><string>dev.pjlabs.fensterwerk.configuration</string>
+<key>UTTypeDescription</key><string>Fensterwerk Configuration</string>
+<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+<key>UTTypeTagSpecification</key><dict>
+<key>public.filename-extension</key><array><string>fensterwerk</string></array>
 </dict>
 </dict></array>
 <key>NSRemovableVolumesUsageDescription</key><string>Allow a USB drive you choose to be connected to a Fensterwerk virtual machine instead of this Mac.</string>

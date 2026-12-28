@@ -1,5 +1,6 @@
 #import "VIMLocalization.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWBackup.h"
 #import "AppDelegate.h"
 #import "VIMLibraryLocation.h"
 #import "VIMLibraryViewController.h"
@@ -354,6 +355,11 @@ static NSString *VIMChosenLanguage(void) {
             [VIMNewMachineWindow showWithInstaller:URL guest:nil];
             continue;
         }
+        if([ext isEqual:@"fensterwerk"]) {
+            [self.libraryController showLibrary];
+            [self openConfiguration:URL attempts:10];
+            continue;
+        }
         if(!URL.isFileURL||![ext isEqual:@"vintelmac"]) {
             error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-virtual-intel-mac-package-vintelmac", @"Choose a Fensterwerk package (.vintelmac).")}];
         } else {
@@ -364,6 +370,15 @@ static NSString *VIMChosenLanguage(void) {
         if(error)VIMPresentError(error,nil);
     }
     [self.libraryController reloadLibrary];
+}
+// A file can also launch the app. Wait for the first library scan, because the
+// import offers the VMs in it.
+- (void)openConfiguration:(NSURL *)URL attempts:(NSUInteger)attempts {
+    if(!self.libraryController.machines.count&&attempts) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{[self openConfiguration:URL attempts:attempts-1];});
+        return;
+    }
+    [VIMFWBackup openFile:URL target:nil library:self.libraryController.machines window:self.libraryController.view.window];
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
     if (!visible) {

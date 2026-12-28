@@ -65,7 +65,7 @@ static NSString *currentSource;
 + (void)machine:(NSURL *)package before:(NSDictionary *)before changes:(NSDictionary *)changes source:(NSString *)source {
     for (NSString *key in [changes.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         id old = before[key], new = changes[key];
-        if ([old isEqual:new] || ([key isEqual:@"Description"] && ![new length] && !old)) continue;
+        if ([old isEqual:new] || ([key isEqual:@"Description"] && [new isEqual:@""] && !old)) continue;
         [self append:@{@"einstellung": key, @"vorher": old ?: NSNull.null, @"nachher": new, @"quelle": source ?: currentSource ?: @"Fensterwerk"} to:package];
     }
 }
@@ -235,9 +235,19 @@ static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:
 @end
 
 #pragma mark - Einstellungsseite
-static NSString *Name(NSString *key) {
+NSString *VIMFWSettingName(NSString *key) {
     static NSDictionary *n; static dispatch_once_t once;
-    dispatch_once(&once, ^{ n = @{@"CPUCount": VIMLocalized(@"fw.setting.cpu-count", @"Processor cores"), @"MemoryMiB": VIMLocalized(@"fw.setting.memory", @"Memory (MiB)"), @"DiskBus": VIMLocalized(@"fw.setting.disk-bus", @"Disk connection"), @"WindowsGPU": VIMLocalized(@"fw.setting.gpu", @"Graphics card"),
+    dispatch_once(&once, ^{ n = @{@"CPUBackend": VIMLocalized(@"settings.cpu.backend.label", @"CPU backend"), @"X87Mode": VIMLocalized(@"fw.setting.x87", @"Floating-point accuracy (x87)"),
+        @"PriorityExecutables": VIMLocalized(@"fw.setting.priority", @"Prioritized programs"), @"PassPowerStatus": VIMLocalized(@"fw.setting.battery", @"Pass battery status to the VM"), @"WindowsFirmware": VIMLocalized(@"windows.firmware.label", @"Firmware"),
+        @"DisplayMode": VIMLocalized(@"fw.setting.display-mode", @"Display mode"), @"RetinaEnabled": VIMLocalized(@"fw.setting.retina", @"Full resolution on Retina displays"), @"AutoDisplayScalingEnabled": VIMLocalized(@"fw.setting.windows-scaling", @"Adjust Windows interface size"),
+        @"AutoFitEnabled": VIMLocalized(@"fw.setting.auto-fit", @"Fit resolution to the window"), @"DynamicResolutionEnabled": VIMLocalized(@"fw.setting.auto-fit", @"Fit resolution to the window"), @"DisplayRefreshRate": VIMLocalized(@"fw.setting.refresh-rate", @"Refresh rate"),
+        @"DisplayScalingFilter": VIMLocalized(@"menu.scaling-filter", @"Scaling Filter"), @"PassthroughOpenGLEnabled": VIMLocalized(@"settings.opengl.passthrough", @"Passthrough OpenGL"),
+        @"BridgeInterface": VIMLocalized(@"fw.setting.bridge", @"Interface for the bridge"), @"NetworkAdapter": VIMLocalized(@"fw.setting.network-adapter", @"Network adapter"), @"NetworkConnected": VIMLocalized(@"fw.setting.network-connected", @"Network connected"),
+        @"SSHEnabled": VIMLocalized(@"fw.setting.ssh", @"Allow SSH from this Mac"), @"SSHPort": VIMLocalized(@"fw.setting.ssh-port", @"Port for SSH"), @"FileSharingEnabled": VIMLocalized(@"fw.setting.files", @"Allow file access from this Mac"), @"FileSharingPort": VIMLocalized(@"fw.setting.files-port", @"Port for file access"),
+        @"AudioEnabled": VIMLocalized(@"category.sound", @"Sound"), @"AudioOutputDevice": VIMLocalized(@"category.sound-output", @"Sound Output"), @"AudioInputDevice": VIMLocalized(@"category.microphone", @"Microphone"),
+        @"InputReleaseShortcut": VIMLocalized(@"fw.setting.release", @"Shortcut that releases the mouse"), @"MouseRegionAccommodation": VIMLocalized(@"fw.setting.mouse-region", @"Mouse region adjustment"),
+        @"SharedFoldersEnabled": VIMLocalized(@"fw.setting.folder-sharing", @"Folder sharing"), @"ClipboardSyncEnabled": VIMLocalized(@"fw.setting.clipboard", @"Sync clipboard"), @"ClipboardEnabled": VIMLocalized(@"fw.setting.clipboard", @"Sync clipboard"),
+        @"CPUCount": VIMLocalized(@"fw.setting.cpu-count", @"Processor cores"), @"MemoryMiB": VIMLocalized(@"fw.setting.memory", @"Memory (MiB)"), @"DiskBus": VIMLocalized(@"fw.setting.disk-bus", @"Disk connection"), @"WindowsGPU": VIMLocalized(@"fw.setting.gpu", @"Graphics card"),
         @"DisplayResolution": VIMLocalized(@"fw.setting.resolution", @"Resolution"), @"NetworkIsolated": VIMLocalized(@"fw.setting.isolated", @"Network isolated"), @"NetworkMode": VIMLocalized(@"fw.setting.network-mode", @"Network type"), @"DriveShareEnabled": VIMLocalized(@"fw.setting.drive", @"Mac folder as drive"),
         @"DriveFolderName": VIMLocalized(@"fw.setting.drive-folder", @"Folder for the drive"), @"TextClipboardEnabled": VIMLocalized(@"fw.setting.text-clipboard", @"Clipboard for text"), @"MCPAccess": VIMLocalized(@"fw.setting.claude", @"Access for Claude"), @"Description": VIMLocalized(@"fw.setting.description", @"Description"),
         @"SharedFolders": VIMLocalized(@"fw.setting.shared-folders", @"Shared folders"), @"MACAddress": VIMLocalized(@"fw.setting.mac-address", @"MAC address"), @"SystemManufacturer": VIMLocalized(@"fw.setting.manufacturer", @"Manufacturer"), @"SystemProduct": VIMLocalized(@"fw.setting.model", @"Model"),
@@ -245,9 +255,23 @@ static NSString *Name(NSString *key) {
         @"CPUTemplate": VIMLocalized(@"fw.setting.cpu-template", @"CPU template (QEMU)"), @"CPUModel": VIMLocalized(@"fw.setting.cpu-model", @"CPU model"), @"CPUID1EAX": @"CPUID Leaf 1 EAX", @"CPUID1EBX": @"CPUID Leaf 1 EBX", @"CPUID1ECX": @"CPUID Leaf 1 ECX", @"CPUID1EDX": @"CPUID Leaf 1 EDX"}; });
     return n[key] ?: key;
 }
-static NSString *Shown(id v, NSString *key) {
+NSString *VIMFWSettingValue(id v, NSString *key) {
     if (!v || [v isEqual:NSNull.null]) return VIMLocalized(@"fw.value.default", @"Default");
-    if ([v isKindOfClass:NSNumber.class] && (CFGetTypeID((__bridge CFTypeRef)v) == CFBooleanGetTypeID() || [key hasSuffix:@"Enabled"] || [key hasSuffix:@"Isolated"])) return [v boolValue] ? VIMLocalized(@"fw.value.yes", @"yes") : VIMLocalized(@"fw.value.no", @"no");
+    static NSDictionary<NSString *, NSDictionary *> *choices; static dispatch_once_t once;
+    dispatch_once(&once, ^{ choices = @{
+        @"CPUBackend": @{@"hybrid": VIMLocalized(@"settings.cpu.backend.hybrid", @"Hybrid Hypervisor"), @"tcg": VIMLocalized(@"settings.cpu.backend.tcg", @"TCG Emulation")},
+        @"X87Mode": @{@"accurate": VIMLocalized(@"fw.value.accurate", @"accurate"), @"balanced": VIMLocalized(@"fw.value.balanced", @"balanced"), @"fast": VIMLocalized(@"fw.value.fast", @"fast")},
+        @"WindowsFirmware": @{@"bios": @"BIOS", @"uefi32": VIMLocalized(@"windows.firmware.ia32", @"32-bit UEFI"), @"uefi64": VIMLocalized(@"windows.firmware.x64", @"64-bit UEFI")},
+        @"DisplayMode": @{@"retina": VIMLocalized(@"settings.best-for-retina-display", @"Best for Retina display"), @"scaled": VIMLocalized(@"ui.scaled", @"Scaled"), @"space": VIMLocalized(@"settings.more-space", @"More Space")},
+        @"DisplayScalingFilter": @{@"linear": VIMLocalized(@"ui.linear", @"Linear"), @"nearest": VIMLocalized(@"settings.nearest-neighbor", @"Nearest Neighbor")},
+        @"DisplayRefreshRate": @{@"auto": VIMLocalized(@"settings.automatic", @"Automatic")},
+        @"NetworkMode": @{@"shared": VIMLocalized(@"fw.value.network-shared", @"Shared Network"), @"host": VIMLocalized(@"settings.host-only-network", @"Host-Only Network"), @"bridged": VIMLocalized(@"settings.bridged-network", @"Bridged Network")},
+        @"MouseRegionAccommodation": @{@"automatic": VIMLocalized(@"settings.automatic", @"Automatic"), @"on": VIMLocalized(@"settings.on", @"On"), @"off": VIMLocalized(@"settings.off", @"Off")},
+        @"InputReleaseShortcut": @{@"command-option": @"⌘⌥", @"control-option": @"⌃⌥"},
+        @"AudioOutputDevice": @{@"default": VIMLocalized(@"fw.value.system-device", @"Device chosen in macOS"), @"disabled": VIMLocalized(@"settings.off", @"Off")},
+        @"AudioInputDevice": @{@"default": VIMLocalized(@"fw.value.system-device", @"Device chosen in macOS"), @"disabled": VIMLocalized(@"settings.off", @"Off")}}; });
+    if ([v isKindOfClass:NSString.class] && choices[key][v]) return choices[key][v];
+    if ([v isKindOfClass:NSNumber.class] && (CFGetTypeID((__bridge CFTypeRef)v) == CFBooleanGetTypeID() || [key hasSuffix:@"Enabled"] || [key hasSuffix:@"Isolated"] || [@[@"NetworkConnected", @"PassPowerStatus"] containsObject:key])) return [v boolValue] ? VIMLocalized(@"fw.value.yes", @"yes") : VIMLocalized(@"fw.value.no", @"no");
     if ([v isKindOfClass:NSString.class] && ![v length]) return VIMLocalized(@"fw.value.empty", @"(empty)");
     if ([v isKindOfClass:NSArray.class]) {
         NSMutableArray *a = [NSMutableArray array];
@@ -276,7 +300,7 @@ static NSString *Shown(id v, NSString *key) {
     NSMutableArray *rows = [NSMutableArray array];
     for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) {
         NSString *value = Text(c, key, @"");
-        if (value.length || [always containsObject:key]) [rows addObject:@[Name(key), value.length ? value : VIMLocalized(@"fw.identity.default", @"VM default")]];
+        if (value.length || [always containsObject:key]) [rows addObject:@[VIMFWSettingName(key), value.length ? value : VIMLocalized(@"fw.identity.default", @"VM default")]];
     }
     return rows;
 }
@@ -297,8 +321,8 @@ static NSTextField *Note(NSString *text, CGFloat width) {
         [rows addObject:@[NSGridCell.emptyContentView, heading]];
         for (NSString *key in group[1]) {
             NSTextField *f = [NSTextField textFieldWithString:Text(c, key, @"")]; f.placeholderString = [key isEqual:@"MACAddress"] ? VIMNetworkMACAddress(@{@"Identifier": c[@"Identifier"] ?: @""}) : VIMLocalized(@"fw.identity.default", @"VM default");
-            [f.widthAnchor constraintEqualToConstant:330].active = YES; f.accessibilityLabel = Name(key); fields[key] = f;
-            [rows addObject:@[[NSTextField labelWithString:[Name(key) stringByAppendingString:@":"]], f]];
+            [f.widthAnchor constraintEqualToConstant:330].active = YES; f.accessibilityLabel = VIMFWSettingName(key); fields[key] = f;
+            [rows addObject:@[[NSTextField labelWithString:[VIMFWSettingName(key) stringByAppendingString:@":"]], f]];
             if (![key isEqual:@"CPUID1EAX"]) continue;
             // Family, Model und Stepping stehen in EAX. Die Zeile folgt der Eingabe.
             NSTextField *decoded = [NSTextField labelWithString:VIMFWCPUID1EAXSummary(f.stringValue)]; decoded.textColor = NSColor.secondaryLabelColor; decoded.font = [NSFont systemFontOfSize:11];
@@ -326,7 +350,7 @@ static NSTextField *Note(NSString *text, CGFloat width) {
             NSString *v = [fields[key].stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             BOOL mac = [key isEqual:@"MACAddress"];
             if (mac || [key isEqual:@"SystemUUID"] || VIMFWIsCPUIDKey(key)) v = v.uppercaseString;
-            if (mac ? v.length && !VIMNetworkMACAddressIsValid(v) : !VIMFWIdentityValid(key, v)) [bad addObject:Name(key)];
+            if (mac ? v.length && !VIMNetworkMACAddressIsValid(v) : !VIMFWIdentityValid(key, v)) [bad addObject:VIMFWSettingName(key)];
             else if (![v isEqual:Text(c, key, @"")]) changes[key] = v;
         }
         if (!bad.count) return !changes.count || weakSelf.commit(changes);
@@ -363,7 +387,7 @@ static NSTextField *Note(NSString *text, CGFloat width) {
         [w runModal]; return;
     }
     NSMutableString *text = [NSMutableString string];
-    for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) if (values[key]) [text appendFormat:@"%@: %@\n", Name(key), values[key]];
+    for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) if (values[key]) [text appendFormat:@"%@: %@\n", VIMFWSettingName(key), values[key]];
     if ([r[@"Hinweise"] count]) [text appendFormat:VIMLocalized(@"fw.identity.notes", @"\nNotes:\n%@"), [r[@"Hinweise"] componentsJoinedByString:@"\n"]];
     NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:VIMLocalized(@"fw.identity.from", @"Identifiers from “%@” (%@)"), [r[@"Name"] length] ? r[@"Name"] : fallback, r[@"Art"]];
     a.informativeText = text; [a addButtonWithTitle:VIMLocalized(@"fw.identity.apply", @"Use")]; [a addButtonWithTitle:VIMLocalized(@"fw.identity.save-file", @"Save as File…")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
@@ -503,7 +527,7 @@ static const void *RunningReadKey = &RunningReadKey;
         NSString *when = [[e[@"zeit"] description] stringByReplacingOccurrencesOfString:@"T" withString:@"  "];
         if (when.length > 20) when = [when substringToIndex:20];
         if (e[@"notiz"]) [t appendFormat:@"%@  %@\n    %@\n\n", when, e[@"quelle"], e[@"notiz"]];
-        else [t appendFormat:@"%@  %@\n    %@: %@ → %@\n\n", when, e[@"quelle"], Name(e[@"einstellung"]), Shown(e[@"vorher"], e[@"einstellung"]), Shown(e[@"nachher"], e[@"einstellung"])];
+        else [t appendFormat:@"%@  %@\n    %@: %@ → %@\n\n", when, e[@"quelle"], VIMFWSettingName(e[@"einstellung"]), VIMFWSettingValue(e[@"vorher"], e[@"einstellung"]), VIMFWSettingValue(e[@"nachher"], e[@"einstellung"])];
     }
     NSScrollView *scroll = [NSTextView scrollableTextView]; scroll.frame = NSMakeRect(0, 0, 560, 320); scroll.borderType = NSBezelBorder;
     NSTextView *v = scroll.documentView; v.editable = NO; v.font = [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightRegular];

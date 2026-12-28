@@ -691,6 +691,8 @@ static NSURL *InstallerDownloadDirectory(NSURL *source,NSString *library) {
 @property NSProgressIndicator *dropSpinner;
 @property NSTextField *dropStatusLabel;
 @property BOOL nameCustomized;
+@property NSDictionary *importedSettings;
+@property NSString *importedName;
 @property BOOL cpuCustomized;
 @property BOOL memoryCustomized;
 - (void)focusConfigurationEditor;
@@ -789,6 +791,15 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
     if(!creationController.transfer&&!creationController.assembly)return NO;
     creationController.resumeAfterTermination=![creationController.job[@"Phase"] isEqual:@"stopping"];
     creationController.terminationCompletion=completion;[creationController pause:nil];return YES;
+}
++ (void)showWithSettings:(NSDictionary *)settings name:(NSString *)name {
+    [self showWithInstaller:nil guest:nil];
+    if(creationController.creating||creationController.transfer||creationController.assembly){NSBeep();return;}
+    creationController.importedSettings=settings;creationController.importedName=name;
+    [creationController applyImportedHardware];
+    NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"fw.backup.new-ready", @"Choose a Windows image for the new VM");
+    alert.informativeText=VIMLocalized(@"fw.backup.new-ready-detail", @"The imported settings are applied to the VM as soon as it has been created. Closing this window discards them.");
+    VIMPresentAlert(alert,creationController.window,nil);
 }
 + (void)showWithInstaller:(NSURL *)installer guest:(NSString *)guest {
     static VIMNewMachineWindow *controller;static dispatch_once_t once;
@@ -970,6 +981,15 @@ static NSString *const VIMDevelopmentTestPassword=@"123456";
         } else [self showChoices:nil];
         [window center];
     }return self;
+}
+- (void)windowWillClose:(NSNotification *)notification {self.importedSettings=nil;self.importedName=nil;}
+// Name, cores and memory stay visible and editable before the VM exists.
+- (void)applyImportedHardware {
+    if(!self.importedSettings)return;
+    if(self.importedName.length){self.nameField.stringValue=self.importedName;self.nameCustomized=YES;}
+    NSNumber *cores=self.importedSettings[@"CPUCount"],*memory=self.importedSettings[@"MemoryMiB"];
+    if(cores){self.cpuField.integerValue=MIN(cores.integerValue,(NSInteger)self.cpuSlider.maxValue);self.cpuSlider.doubleValue=self.cpuField.doubleValue;self.cpuCustomized=YES;}
+    if(memory){self.memoryField.integerValue=MAX(1,MIN(memory.integerValue/1024,(NSInteger)self.memorySlider.maxValue));self.memorySlider.doubleValue=self.memoryField.doubleValue;self.memoryCustomized=YES;}
 }
 - (BOOL)windowShouldClose:(NSWindow *)sender {
     if(self.creating && VIMIsWindowsGuest(CreationGuests()[self.system.indexOfSelectedItem])) {
@@ -1755,6 +1775,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
             if(self.editionPopup.numberOfItems>0)[self.editionPopup selectItemAtIndex:0];
             self.nameCustomized=NO;self.cpuCustomized=NO;self.memoryCustomized=NO;self.diskCustomized=NO;
             [self applyDetectedWindowsSelectionResettingFields:YES];
+            [self applyImportedHardware];
             [self showConfigurationPage];
         });
     });
@@ -2398,6 +2419,14 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
             self.window.contentView=configuration;
             if(!machine){[self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:error.localizedDescription?:VIMLocalized(@"creation.windows-failed", @"Could not create this Windows VM.")];return;}
             [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
+            NSMutableDictionary *imported=[self.importedSettings mutableCopy];
+            [imported removeObjectsForKeys:@[@"CPUCount",@"MemoryMiB"]]; // Taken from this window.
+            NSError *importError=nil;
+            if(imported.count&&![machine replaceSettings:imported source:VIMLocalized(@"fw.backup.new-source", @"Imported configuration") error:&importError]) {
+                self.importedSettings=nil;self.importedName=nil;
+                [self presentCreationTitle:VIMLocalized(@"fw.backup.new-failed", @"The VM was created without the imported settings") detail:importError.localizedDescription];return;
+            }
+            self.importedSettings=nil;self.importedName=nil;
             NSError *launchError=nil;
             if([VIMSession openMachine:machine error:&launchError])[self close];
             else [self presentCreationTitle:VIMLocalized(@"creation.setup-failed", @"Your VM couldn’t be set up") detail:[NSString stringWithFormat:VIMLocalized(@"creation.start-failed", @"The VM was created but could not start: %@"),launchError.localizedDescription]];

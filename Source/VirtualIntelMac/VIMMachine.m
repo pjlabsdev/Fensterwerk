@@ -1145,6 +1145,72 @@ static NSDictionary *ValidatedFolderEdit(NSDictionary *settings, NSDictionary *b
     return !result.error;
 }
 
++ (BOOL)settingsValid:(NSDictionary *)settings guest:(NSString *)guest error:(NSError **)error {
+    return ValidatedSettings(settings, @{@"Guest":guest}, nil, error) != nil;
+}
+
+// The queue only adds values. An undo must also be able to remove a key, so
+// this path writes the package directly while it holds the session lock.
+- (BOOL)replaceSettings:(NSDictionary *)settings source:(NSString *)source error:(NSError **)error {
+    if (![self applyPendingChanges:error]) return NO;
+    BOOL busy = NO;
+    int session = AcquireSessionLock(self.URL, &busy, error);
+    if (session < 0) {
+        if (busy) SettingError(error, @"Busy", @"Settings", VIMLocalized(@"vimmachine.import-running", @"Shut down the VM first. Nothing was changed."));
+        return NO;
+    }
+    int edit = ConfigurationLock(self.URL, error);
+    if (edit < 0) { close(session); return NO; }
+    NSMutableDictionary *changes = [NSMutableDictionary dictionary], *before = [NSMutableDictionary dictionary];
+    @try {
+        NSDictionary *base = [self latestBase:error];
+        if (!base) return NO;
+        BOOL queued = NO;
+        if (!ReadPending(self.URL, &queued, error)) return NO;
+        if (queued) return SettingError(error, @"Queued", @"Settings", VIMLocalized(@"vimmachine.import-queued", @"Another change is still being saved. Try again."));
+        NSMutableDictionary *values = [NSMutableDictionary dictionary];
+        NSMutableSet *removed = [NSMutableSet set];
+        NSDictionary *pairs = VIMIsWindowsGuest(base[@"Guest"]) ? WindowsSettingPairs() : @{};
+        for (NSString *key in settings) {
+            if (settings[key] != NSNull.null) { values[key] = settings[key]; continue; }
+            if (![EditableSettingKeys() containsObject:key]) { UnsupportedSetting(error, key); return NO; }
+            [removed addObject:key];
+            if (pairs[key]) [removed addObject:pairs[key]];
+        }
+        NSMutableDictionary *config = [base mutableCopy];
+        [config removeObjectsForKeys:removed.allObjects];
+        NSDictionary *valid = ValidatedSettings(values, config, nil, error);
+        if (!valid) return NO;
+        [config addEntriesFromDictionary:valid];
+        if (valid[@"WindowsFirmware"]) config[@"FirmwareSource"] = [valid[@"WindowsFirmware"] isEqual:@"bios"] ? @"seabios" : @"ovmf";
+        if (!SettingsValid(config)) return SettingError(error, @"InvalidValue", @"Settings", VIMLocalized(@"vimmachine.import-invalid", @"The values do not fit together. Nothing was changed."));
+        for (NSString *key in [removed setByAddingObjectsFromArray:valid.allKeys]) {
+            if (config[key] == base[key] || [config[key] isEqual:base[key]]) continue;
+            changes[key] = config[key] ?: NSNull.null;
+            before[key] = base[key] ?: NSNull.null;
+        }
+        if (!changes.count) return YES;
+        NSData *data = WriteBase(config, self.URL, error);
+        if (!data) return NO;
+        _validatedData = data;
+        _validatedBase = [config copy];
+        _configuration = _validatedBase;
+    } @finally { close(edit); close(session); }
+
+    // One line per setting, not one for each of its two spellings.
+    NSMutableDictionary *logged = [changes mutableCopy];
+    for (NSString *key in changes) if (![VIMWindowsPreferenceKey(key) isEqual:key] && changes[VIMWindowsPreferenceKey(key)]) [logged removeObjectForKey:key];
+    [VIMFWProtocol machine:self.URL before:before changes:logged source:source];
+    // Observers read a changed value as a number or a string. A removed key is
+    // only named, and they fetch its default from the configuration.
+    NSMutableDictionary *present = [changes mutableCopy];
+    [present removeObjectsForKeys:[changes allKeysForObject:NSNull.null]];
+    NSDictionary *info = @{@"Identifier":self.configuration[@"Identifier"], @"Keys":[NSSet setWithArray:changes.allKeys],
+                           @"Changes":present, @"PublishedKeys":[NSSet setWithArray:changes.allKeys], @"Replaced":@YES};
+    [NSNotificationCenter.defaultCenter postNotificationName:VIMMachineSettingsChanged object:self userInfo:info];
+    return YES;
+}
+
 - (BOOL)saveCollectionEdit:(VIMCollectionEdit)edit error:(NSError **)error {
     VIMSettingsResult *result = [self saveEditWithResult:edit];
     if (error) *error = result.error;

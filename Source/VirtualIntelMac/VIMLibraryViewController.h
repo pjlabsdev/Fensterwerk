@@ -2,6 +2,7 @@
 @class VIMMachine;
 @interface VIMLibraryViewController : NSViewController <NSMenuItemValidation>
 @property(nonatomic, readonly) VIMMachine *selectedMachine;
+@property(readonly) NSArray<VIMMachine *> *machines;
 @property(nonatomic, readonly) BOOL compact;
 @property(nonatomic, readonly) NSString *arrangement;
 - (void)reloadLibrary;

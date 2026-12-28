@@ -7,6 +7,7 @@
 #import "VIMSymbolImages.h"
 #import "VIMToolbarAppearance.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWBackup.h"
 
 @interface VIMMenuController ()
 @property VIMLibraryViewController *library;
@@ -128,6 +129,8 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
     [self add:VIMLocalized(@"menu.import-windows-disk", @"Import Windows Disk…") action:@selector(importWindowsDisk:) key:@"" to:file target:self];
     [file addItem:NSMenuItem.separatorItem];
     [self add:VIMLocalized(@"fw.pane.export", @"Export VM…") action:@selector(exportVM:) key:@"" to:file target:self];
+    [self add:VIMLocalized(@"fw.backup.save", @"Back Up Configuration…") action:@selector(saveConfiguration:) key:@"" to:file target:self];
+    [self add:VIMLocalized(@"fw.backup.import", @"Import Configuration…") action:@selector(importConfiguration:) key:@"" to:file target:self];
     [file addItem:NSMenuItem.separatorItem];
     [self add:VIMLocalized(@"library.delete", @"Delete…") action:@selector(deleteVM:) key:@"" to:file target:self];
     [self add:VIMLocalized(@"menu.close-window", @"Close Window") action:@selector(performClose:) key:@"w" to:file target:nil];
@@ -183,6 +186,13 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
 - (void)openVM:(id)sender {[self.library showLibrary];[self.library openExistingMac:sender];}
 - (void)importWindowsDisk:(id)sender {[self.library showLibrary];[self.library importWindowsDisk:sender];}
 - (void)deleteVM:(id)sender {[self.library removeSelectedMachine:sender];}
+// Without a library or VM window in front, the library takes the sheet.
+- (NSWindow *)commandWindow {
+    if(self.machine&&self.activeWindow)return self.activeWindow;
+    [self.library showLibrary];return self.library.view.window;
+}
+- (void)saveConfiguration:(id)sender {[VIMFWBackup saveMachine:self.machine library:self.library.machines window:[self commandWindow]];}
+- (void)importConfiguration:(id)sender {[VIMFWBackup chooseForMachine:self.machine library:self.library.machines window:[self commandWindow]];}
 - (void)exportVM:(NSMenuItem *)sender {
     VIMMachine *machine=self.machine;if(!machine)return;
     self.exporter=[[VIMFWPane alloc] initWithWindow:self.activeWindow commit:^BOOL(NSDictionary *settings){return NO;} refresh:^{}];

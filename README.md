@@ -17,6 +17,7 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - Hardwarekennungen je VM für den [Umzug eines eigenen PCs](docs/pc-umzug.md)
 - Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst unter „Freigabe“
 - Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
+- Einstellungen als kleine `.fensterwerk`-Datei sichern und importieren, mit Vergleich vor dem Übernehmen und „Import rückgängig“ (Menü „Ablage“ oder „Umzug und Sicherung“)
 - Änderungsprotokoll und Export unter „Umzug und Sicherung“; das Protokoll liegt in der VM
 
 Ordner, Zwischenablage und MCP brauchen die Xcode-Befehlszeilentools. Bundle-ID: `dev.pjlabs.fensterwerk`. VMs im Format `.vintelmac` und die Bibliothek sind mit den Ursprungsprojekten kompatibel. Eine VM darf immer nur in einer App laufen.

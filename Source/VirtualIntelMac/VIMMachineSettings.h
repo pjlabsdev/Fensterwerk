@@ -4,6 +4,7 @@
 /// input is lost. The presenting controller retains it until it is dismissed.
 @interface VIMConfigurationSheet : NSWindowController
 @property(copy) BOOL (^save)(NSWindow *window);
+@property(weak, readonly) NSButton *saveButton;
 - (instancetype)initWithTitle:(NSString *)title content:(NSView *)content;
 @end
 @interface VIMMachineSettings : NSObject

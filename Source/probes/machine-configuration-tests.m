@@ -25,6 +25,43 @@ static NSURL *Fixture(NSURL *root,NSString *name) {
 #import "machine-lifecycle-tests.h"
 #import "machine-collection-tests.h"
 
+// The app target links the change log and the resolution parser with the rest
+// of VIMFensterwerk.m. The model only needs them to exist here.
+static NSUInteger loggedChanges;
+@implementation VIMFWProtocol
++ (void)machine:(NSURL *)package before:(NSDictionary *)before changes:(NSDictionary *)changes source:(NSString *)source {loggedChanges+=changes.count;}
++ (void)machine:(NSURL *)package note:(NSString *)note {}
++ (NSArray<NSDictionary *> *)entriesForMachine:(NSURL *)package {return @[];}
++ (void)performAs:(NSString *)source block:(void (NS_NOESCAPE ^)(void))block {block();}
+@end
+NSSize VIMFWResolution(id value) {return [value isEqual:@"1920x1200"]?NSMakeSize(1920,1200):NSZeroSize;}
+
+static void CheckReplacement(NSURL *root) {
+    NSURL *URL=Fixture(root,@"Import");NSError *error=nil;
+    NSURL *plist=[URL URLByAppendingPathComponent:@"Machine.plist"];
+    NSMutableDictionary *config=[[NSDictionary dictionaryWithContentsOfURL:plist] mutableCopy];
+    config[@"Guest"]=@"win10";config[@"FirmwareSource"]=@"seabios";[config writeToURL:plist atomically:YES];
+    VIMMachine *machine=[VIMMachine loadURL:URL error:&error];NSCAssert(machine,@"Windows fixture loads: %@",error);
+    NSCAssert([machine applyPendingChanges:&error],@"Migrate the name first: %@",error);
+    NSDictionary *before=machine.configuration;loggedChanges=0;
+    NSDictionary *import=@{@"CPUCount":@2,@"WindowsGPU":@"qxl",@"ClipboardSyncEnabled":@NO,@"WindowsFirmware":@"uefi64"};
+    NSCAssert([machine replaceSettings:import source:@"Import" error:&error],@"Import applies: %@",error);
+    NSCAssert([machine.configuration[@"CPUCount"] isEqual:@2]&&[machine.configuration[@"FirmwareSource"] isEqual:@"ovmf"]&&
+        [machine.configuration[@"ClipboardEnabled"] isEqual:@NO],@"Values, firmware source and both clipboard names agree");
+    NSCAssert(loggedChanges==4,@"One log line per setting: %lu",(unsigned long)loggedChanges);
+    NSCAssert([[VIMMachine loadURL:machine.URL error:nil].configuration isEqual:machine.configuration],@"The import is on disk");
+    NSDictionary *applied=machine.configuration;
+    for(NSDictionary *bad in @[@{@"CPUCount":@0},@{@"CPUCount":@3,@"WindowsGPU":@"bogus"},@{@"CPUCount":NSNull.null},@{@"Unknown":NSNull.null},@{@"Guest":@"win7"}])
+        NSCAssert(![machine replaceSettings:bad source:@"Import" error:nil]&&[[VIMMachine loadURL:machine.URL error:nil].configuration isEqual:applied],@"A bad value changes nothing: %@",bad);
+    NSURL *lock=[machine.URL URLByAppendingPathComponent:@"State/Session.lock"];
+    int fd=open(lock.fileSystemRepresentation,O_CREAT|O_RDWR,0600);NSCAssert(fd>=0&&flock(fd,LOCK_EX|LOCK_NB)==0,@"Simulate a running VM");
+    NSCAssert(![machine replaceSettings:@{@"CPUCount":@4} source:@"Import" error:nil],@"A running VM is refused");close(fd);
+    NSDictionary *undo=@{@"CPUCount":@4,@"WindowsGPU":NSNull.null,@"ClipboardSyncEnabled":NSNull.null,@"WindowsFirmware":@"bios"};
+    NSCAssert([machine replaceSettings:undo source:@"Undo" error:&error],@"Undo applies: %@",error);
+    NSMutableDictionary *restored=[machine.configuration mutableCopy];[restored removeObjectForKey:@"WindowsFirmware"];
+    NSCAssert([restored isEqual:before],@"Undo restores the previous configuration, absent keys included");
+    puts("PASS: configuration import, rejection and undo");
+}
 static void CheckModernSetupProfiles(NSURL *root) {
     for(NSString *guest in @[@"mojave",@"catalina",@"bigsur"]){
         NSCAssert([VIMAutomaticSetup supportsGuest:guest],@"Modern creation controls are supported");
@@ -405,6 +442,7 @@ int main(int argc,const char **argv) {@autoreleasepool {
     CheckModernSetupProfiles(root);
     CheckNativeBigSurDisplay(root);
     CheckBatteryPassthrough(root);
+    CheckReplacement(root);
     CheckWindowsTools();
     CheckWindowsFirmware(root);
     CheckWindowsSharingPersistence();
