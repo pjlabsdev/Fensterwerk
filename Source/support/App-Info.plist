@@ -18,6 +18,11 @@
 <key>CFBundleTypeRole</key><string>Editor</string>
 <key>LSHandlerRank</key><string>Owner</string>
 <key>LSItemContentTypes</key><array><string>dev.pjlabs.fensterwerk.configuration</string></array>
+</dict><dict>
+<key>CFBundleTypeName</key><string>Fensterwerk Backup</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>LSHandlerRank</key><string>Owner</string>
+<key>LSItemContentTypes</key><array><string>dev.pjlabs.fensterwerk.backup</string></array>
 </dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
 <key>UTTypeIdentifier</key><string>dev.pjlabs.fensterwerk.vm</string>
@@ -25,6 +30,13 @@
 <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
 <key>UTTypeTagSpecification</key><dict>
 <key>public.filename-extension</key><array><string>fewe</string></array>
+</dict>
+</dict><dict>
+<key>UTTypeIdentifier</key><string>dev.pjlabs.fensterwerk.backup</string>
+<key>UTTypeDescription</key><string>Fensterwerk Backup</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+<key>UTTypeTagSpecification</key><dict>
+<key>public.filename-extension</key><array><string>fewx</string></array>
 </dict>
 </dict><dict>
 <key>UTTypeIdentifier</key><string>com.mac.virtualintelmac.machine</string>

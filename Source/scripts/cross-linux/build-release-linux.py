@@ -819,7 +819,7 @@ def build_appkit_and_package(
     mod_cache.mkdir(parents=True, exist_ok=True)
 
     m_files = sorted(vim_src.glob("*.m"))
-    c_files = sorted(vim_src.glob("*.c"))
+    c_files = sorted(vim_src.glob("*.c")) + sorted((vim_src / "lzma").glob("*.c"))
 
     def compile_one(p: Path):
         o = obj_dir / f"{p.stem}.o"

@@ -16,6 +16,7 @@
 #import "VIMFensterwerk.h"
 #import "VIMFWAdmission.h"
 #import "VIMFWBackup.h"
+#import "VIMFWFullBackup.h"
 #import "VIMDiskMaintenance.h"
 #import "VIMHostSupport.h"
 #include <fcntl.h>
@@ -1131,6 +1132,8 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     return VIMPage(@[VIMForm(rows)]);
 }
 - (void)convertVM:(id)sender { VIMFWOfferConversion(self.machine,self.window,nil); }
+- (void)saveFullBackup:(id)sender { [VIMFWFullBackup saveMachine:self.machine window:self.window]; }
+- (void)restoreFullBackup:(id)sender { [VIMFWFullBackup chooseForWindow:self.window]; }
 - (NSView *)transferPage {
     BOOL stopped=![VIMSession isRunningMachine:self.machine];
     NSButton *export=[NSButton buttonWithTitle:VIMLocalized(@"fw.pane.export", @"Export VM…") target:self.actions action:@selector(export:)];export.enabled=stopped;
@@ -1138,6 +1141,11 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSMutableArray *sections=[NSMutableArray arrayWithObject:VIMSection(VIMLocalized(@"settings.whole-vm", @"Whole VM"),@[
         VIMText(VIMLocalized(@"fw.pane.move-hint", @"All settings and the log are stored in the VM and move with it."),NO),
         [NSStackView stackViewWithViews:@[export,log]]])];
+    NSButton *pack=[NSButton buttonWithTitle:VIMLocalized(@"fw.archive.menu-save", @"Back Up Whole VM…") target:self action:@selector(saveFullBackup:)];pack.enabled=stopped;
+    NSButton *unpack=[NSButton buttonWithTitle:VIMLocalized(@"fw.archive.menu-restore", @"Restore VM…") target:self action:@selector(restoreFullBackup:)];
+    [sections addObject:VIMSection(VIMLocalized(@"fw.archive.section", @"Compact backup"),@[
+        VIMText(VIMLocalized(@"fw.archive.section-hint", @"The whole VM in one strongly compressed .fewx file."),NO),
+        [NSStackView stackViewWithViews:@[pack,unpack]]])];
     if(VIMFWCanConvert(self.machine)) {
         NSButton *convert=[NSButton buttonWithTitle:VIMLocalized(@"fw.convert.menu", @"Convert to .fewe…") target:self action:@selector(convertVM:)];convert.enabled=stopped;
         [sections addObject:VIMSection(VIMLocalized(@"fw.convert.section", @"File format"),@[

@@ -34789,6 +34789,762 @@
           }
         }
       }
+    },
+    "fw.archive.no-space": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Laufwerk ist voll. Platz schaffen oder ein anderes Laufwerk wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The drive is full. Free up space or choose another drive."
+          }
+        }
+      }
+    },
+    "fw.archive.memory": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Arbeitsspeicher reicht nicht. Andere Programme beenden und erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is not enough memory. Quit other apps and try again."
+          }
+        }
+      }
+    },
+    "fw.archive.damaged": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sicherung ist beschädigt oder unvollständig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup is damaged or incomplete."
+          }
+        }
+      }
+    },
+    "fw.archive.newer": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Sicherung stammt von einer neueren Fensterwerk-Version. Zuerst Fensterwerk aktualisieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A newer version of Fensterwerk created this backup. Update Fensterwerk first."
+          }
+        }
+      }
+    },
+    "fw.archive.changed": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM hat sich während der Sicherung verändert. Herunterfahren und erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM changed during the backup. Shut it down and try again."
+          }
+        }
+      }
+    },
+    "fw.archive.unsupported": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ in der VM lässt sich nicht sichern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” in the VM can’t be backed up."
+          }
+        }
+      }
+    },
+    "fw.archive.exists": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dort gibt es schon eine Datei mit diesem Namen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A file with this name already exists there."
+          }
+        }
+      }
+    },
+    "fw.archive.read-failed": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ lässt sich nicht lesen. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can’t be read. %@"
+          }
+        }
+      }
+    },
+    "fw.archive.write-failed": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ lässt sich nicht schreiben. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can’t be written. %@"
+          }
+        }
+      }
+    },
+    "fw.archive.cancelling": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird abgebrochen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling …"
+          }
+        }
+      }
+    },
+    "fw.archive.progress": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %d %%"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %d %%"
+          }
+        }
+      }
+    },
+    "fw.archive.remaining": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", noch etwa %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", about %@ left"
+          }
+        }
+      }
+    },
+    "fw.archive.busy": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine andere Sicherung läuft noch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another backup is still running"
+          }
+        }
+      }
+    },
+    "fw.archive.busy-detail": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten, bis sie fertig ist, oder sie abbrechen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait until it has finished or cancel it."
+          }
+        }
+      }
+    },
+    "fw.archive.failed": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM ließ sich nicht sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM could not be backed up"
+          }
+        }
+      }
+    },
+    "fw.archive.running": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst die VM herunterfahren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shut down the VM first."
+          }
+        }
+      }
+    },
+    "fw.archive.save-button": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back Up"
+          }
+        }
+      }
+    },
+    "fw.archive.save-message": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichert die ganze VM mit Windows-Platte, Einstellungen und Hardwarekennungen in einer stark komprimierten Datei. Das kann dauern. Ein externes Laufwerk geht auch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the whole VM with its Windows disk, settings and hardware identifiers in one strongly compressed file. This can take a while. An external drive works too."
+          }
+        }
+      }
+    },
+    "fw.archive.inside": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einen Ort außerhalb der VM wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a place outside the VM."
+          }
+        }
+      }
+    },
+    "fw.archive.log": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganze VM gesichert (.fewx)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole VM backed up (.fewx)"
+          }
+        }
+      }
+    },
+    "fw.archive.saving": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wird gesichert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up “%@”"
+          }
+        }
+      }
+    },
+    "fw.archive.estimating": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe wird geschätzt …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimating the size …"
+          }
+        }
+      }
+    },
+    "fw.archive.tight": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Platz reicht vielleicht nicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The space may not be enough"
+          }
+        }
+      }
+    },
+    "fw.archive.tight-detail": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sicherung braucht bis zu etwa %@, frei sind %@. Wird das Laufwerk voll, bricht die Sicherung ab, und die halbe Datei wird gelöscht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup will need up to about %@, %@ are free. If the drive gets full, the backup stops and the unfinished file is deleted."
+          }
+        }
+      }
+    },
+    "fw.archive.anyway": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back Up Anyway"
+          }
+        }
+      }
+    },
+    "fw.archive.packing": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komprimieren …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compressing …"
+          }
+        }
+      }
+    },
+    "fw.archive.checking": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking …"
+          }
+        }
+      }
+    },
+    "fw.archive.done": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM ist gesichert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM is backed up"
+          }
+        }
+      }
+    },
+    "fw.archive.done-detail": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus %@ wurden %@. Die Datei wurde vollständig zurückgelesen und ist in Ordnung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ became %@. The file was read back completely and is intact."
+          }
+        }
+      }
+    },
+    "fw.archive.reveal": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Finder zeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "fw.archive.choose": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine VM-Sicherung (.fewx) wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a VM backup (.fewx)."
+          }
+        }
+      }
+    },
+    "fw.archive.restore-failed": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sicherung ließ sich nicht wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup could not be restored"
+          }
+        }
+      }
+    },
+    "fw.archive.restore-button": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        }
+      }
+    },
+    "fw.archive.restore-message": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stellt „%@“ als neue VM (.fewe) wieder her, sie braucht etwa %@. Die Sicherung bleibt erhalten. Die wiederhergestellte VM und das Original nicht gleichzeitig betreiben, sie haben dieselben Kennungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores “%@” as a new VM (.fewe) that needs about %@. The backup stays. Don’t run the restored VM and the original at the same time, they have the same identifiers."
+          }
+        }
+      }
+    },
+    "fw.archive.restore-space": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM braucht %@, frei sind %@. Platz schaffen oder ein anderes Laufwerk wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM needs %@, %@ are free. Free up space or choose another drive."
+          }
+        }
+      }
+    },
+    "fw.archive.restoring": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wird wiederhergestellt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring “%@”"
+          }
+        }
+      }
+    },
+    "fw.archive.unpacking": {
+      "comment": "VIMFWFullBackup.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entpacken …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpacking …"
+          }
+        }
+      }
+    },
+    "fw.archive.menu-save": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganze VM sichern …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back Up Whole VM…"
+          }
+        }
+      }
+    },
+    "fw.archive.menu-restore": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VM wiederherstellen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore VM…"
+          }
+        }
+      }
+    },
+    "fw.archive.section": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kompakte Sicherung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact backup"
+          }
+        }
+      }
+    },
+    "fw.archive.section-hint": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ganze VM in einer stark komprimierten .fewx-Datei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The whole VM in one strongly compressed .fewx file."
+          }
+        }
+      }
+    },
+    "machine.backup-external-disk": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Platte der VM liegt außerhalb ihres Pakets. Nur eine VM mit eigener Platte lässt sich als .fewx sichern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM’s disk is outside its package. Only a VM with its own disk can be backed up as a .fewx file."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

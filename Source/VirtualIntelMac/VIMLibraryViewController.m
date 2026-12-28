@@ -1,3 +1,4 @@
+#import "VIMFWFullBackup.h"
 #import "VIMLocalization.h"
 #import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
@@ -401,6 +402,7 @@ static NSImage *VIMWindowsWallpaper(void) {
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
         if(VIMIsPackageExtension(ext))return NSDragOperationLink;
+        if([ext isEqual:VIMFWArchiveExtension])return NSDragOperationCopy;
         if([@[@"iso",@"wim",@"esd"] containsObject:ext])return NSDragOperationCopy;
     }
     return NSDragOperationNone;
@@ -414,6 +416,7 @@ static NSImage *VIMWindowsWallpaper(void) {
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
         if(VIMIsPackageExtension(ext)){[self registerPackageURL:URL];accepted=YES;}
+        else if([ext isEqual:VIMFWArchiveExtension]){[VIMFWFullBackup restoreFile:URL window:self.view.window];accepted=YES;break;}
         else if([@[@"iso",@"wim",@"esd"] containsObject:ext]){[VIMNewMachineWindow showWithInstaller:URL guest:nil];accepted=YES;break;}
     }
     return accepted;

@@ -1,0 +1,4 @@
+LZMA SDK 23.01 (Source/VirtualIntelMac/lzma), https://www.7-zip.org/sdk.html
+
+LZMA SDK is written and placed in the public domain by Igor Pavlov.
+The files are unmodified copies from the C folder of 7-Zip 23.01.

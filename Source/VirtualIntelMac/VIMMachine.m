@@ -1286,6 +1286,15 @@ static NSDictionary *ValidatedFolderEdit(NSDictionary *settings, NSDictionary *b
 }
 
 // The layout is the same, so this only renames the package on its own volume.
+- (int)lockForBackup:(NSError **)error {
+    if (![self applyPendingChanges:error]) return -1;
+    BOOL busy = NO; int session = AcquireSessionLock(self.URL, &busy, error); if (session < 0) return -1;
+    NSDictionary *base = [self latestBase:error];
+    if (base && [base[@"DiskExternal"] isEqual:@YES]) Fail(error, VIMLocalized(@"machine.backup-external-disk", @"The VM’s disk is outside its package. Only a VM with its own disk can be backed up as a .fewx file."));
+    else if (base && base[@"InstallerMedia"]) Fail(error, VIMLocalized(@"machine.convert-installing", @"Finish the installation first. The VM still uses installation files from this Mac."));
+    else if (base) return session;
+    close(session); return -1;
+}
 - (BOOL)convertToPortablePackage:(NSError **)error {
     if ([self.URL.pathExtension.lowercaseString isEqual:VIMPackageExtension]) return YES;
     if (![self applyPendingChanges:error]) return NO;

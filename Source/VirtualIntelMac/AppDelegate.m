@@ -3,6 +3,7 @@
 #import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
 #import "VIMFWBackup.h"
+#import "VIMFWFullBackup.h"
 #import "AppDelegate.h"
 #import "VIMLibraryLocation.h"
 #import "VIMLibraryViewController.h"
@@ -360,6 +361,11 @@ static NSString *VIMChosenLanguage(void) {
         if([ext isEqual:@"fensterwerk"]) {
             [self.libraryController showLibrary];
             [self openConfiguration:URL attempts:10];
+            continue;
+        }
+        if([ext isEqual:VIMFWArchiveExtension]) {
+            [self.libraryController showLibrary];
+            [VIMFWFullBackup restoreFile:URL window:self.libraryController.view.window];
             continue;
         }
         if([ext isEqual:VIMFWProgramLaunchExtension]) {

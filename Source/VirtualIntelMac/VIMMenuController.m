@@ -9,6 +9,7 @@
 #import "VIMFensterwerk.h"
 #import "VIMFWAdmission.h"
 #import "VIMFWBackup.h"
+#import "VIMFWFullBackup.h"
 
 @interface VIMMenuController ()
 @property VIMLibraryViewController *library;
@@ -131,6 +132,8 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
     [file addItem:NSMenuItem.separatorItem];
     [self add:VIMLocalized(@"fw.pane.export", @"Export VM…") action:@selector(exportVM:) key:@"" to:file target:self];
     [self add:VIMLocalized(@"fw.convert.menu", @"Convert to .fewe…") action:@selector(convertVM:) key:@"" to:file target:self];
+    [self add:VIMLocalized(@"fw.archive.menu-save", @"Back Up Whole VM…") action:@selector(saveFullBackup:) key:@"" to:file target:self];
+    [self add:VIMLocalized(@"fw.archive.menu-restore", @"Restore VM…") action:@selector(restoreFullBackup:) key:@"" to:file target:self];
     [self add:VIMLocalized(@"fw.backup.save", @"Back Up Configuration…") action:@selector(saveConfiguration:) key:@"" to:file target:self];
     [self add:VIMLocalized(@"fw.backup.import", @"Import Configuration…") action:@selector(importConfiguration:) key:@"" to:file target:self];
     [file addItem:NSMenuItem.separatorItem];
@@ -202,6 +205,8 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
 - (void)saveConfiguration:(id)sender {[VIMFWBackup saveMachine:self.machine library:self.library.machines window:[self commandWindow]];}
 - (void)importConfiguration:(id)sender {[VIMFWBackup chooseForMachine:self.machine library:self.library.machines window:[self commandWindow]];}
 - (void)convertVM:(id)sender {if(self.machine)VIMFWOfferConversion(self.machine,[self commandWindow],nil);}
+- (void)saveFullBackup:(id)sender {[VIMFWFullBackup saveMachine:self.machine window:[self commandWindow]];}
+- (void)restoreFullBackup:(id)sender {[VIMFWFullBackup chooseForWindow:[self commandWindow]];}
 - (void)exportVM:(NSMenuItem *)sender {
     VIMMachine *machine=self.machine;if(!machine)return;
     self.exporter=[[VIMFWPane alloc] initWithWindow:self.activeWindow commit:^BOOL(NSDictionary *settings){return NO;} refresh:^{}];
@@ -293,7 +298,7 @@ static void VIMShowMenuImage(NSMenuItem *item,NSImage *image) {
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     if(item.action==@selector(toggleCompactToolbar:)){item.state=VIMCompactToolbarEnabled()?NSControlStateValueOn:NSControlStateValueOff;return YES;}
     if(item.action==@selector(toggleToolbarShown:)){item.title=self.activeWindow.toolbar.visible?VIMLocalized(@"menu.hide-toolbar", @"Hide Toolbar"):VIMLocalized(@"menu.show-toolbar", @"Show Toolbar");return self.activeWindow.toolbar!=nil;}
-    if(item.action==@selector(exportVM:))return self.machine&&![VIMSession isRunningMachine:self.machine];
+    if(item.action==@selector(exportVM:)||item.action==@selector(saveFullBackup:))return self.machine&&![VIMSession isRunningMachine:self.machine];
     if(item.action==@selector(convertVM:)){item.hidden=self.machine&&!VIMFWCanConvert(self.machine);return self.machine&&![VIMSession isRunningMachine:self.machine];}
     if(item.action==@selector(deleteVM:))return self.activeWindow==self.library.view.window&&[self.library validateMenuItem:[self item:item forCommand:@"removeSelectedMachine:"]];
     if(item.action==@selector(controlSelectedVM:)) {
