@@ -1388,7 +1388,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
                                                   backing:NSBackingStoreBuffered
                                                     defer:NO];
     panel.title = [NSString stringWithFormat:VIMPerfText(@"%@ — Performance Monitor", @"“%@” 性能监控器"),
-                   machine.name ?: @"ChimeraVM"];
+                   machine.name ?: @"Fensterwerk"];
     panel.minSize = NSMakeSize(700, 650);
     panel.releasedWhenClosed = NO;
     panel.hidesOnDeactivate = NO;
@@ -1441,7 +1441,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     if (machine) {
         self.machine = machine;
         self.window.title = [NSString stringWithFormat:VIMPerfText(@"%@ — Performance Monitor", @"“%@” 性能监控器"),
-                             machine.name ?: @"ChimeraVM"];
+                             machine.name ?: @"Fensterwerk"];
         [self.window setFrameAutosaveName:[NSString stringWithFormat:@"PerfMonitor-%@",
                                            machine.configuration[@"Identifier"] ?: (machine.name ?: @"VM")]];
         self.lastIsHVDBT = ![VIMCPUBackend(machine.configuration) isEqualToString:@"tcg"];
@@ -1532,7 +1532,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     [root addSubview:header];
 
     self.statusDot = [[VIMStatusDotView alloc] initWithFrame:NSZeroRect];
-    self.vmTitleLabel = VIMMakeLabel(self.machine.name ?: @"ChimeraVM", 15.0, NSFontWeightBold, NSColor.labelColor, NO);
+    self.vmTitleLabel = VIMMakeLabel(self.machine.name ?: @"Fensterwerk", 15.0, NSFontWeightBold, NSColor.labelColor, NO);
     self.vmMetaLabel = VIMMakeLabel(@"", 11.0, NSFontWeightRegular, NSColor.secondaryLabelColor, YES);
 
     self.rateControl = [NSSegmentedControl segmentedControlWithLabels:@[@"0.5s", @"1s", @"2s"]
@@ -2399,7 +2399,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
         if (!line.length) continue;
         if ([line containsString:@"Bundled runtime:"] ||
             [line containsString:@"Development override runtime:"] ||
-            [line containsString:@"[ChimeraVM] Memory ordering:"]) {
+            [line containsString:@"[Fensterwerk] Memory ordering:"]) {
             // New boot section inside session.log — reset per-boot live counters cleanly.
             self.hvdbtTakenOver = NO;
             [self.hvdbtJoinedCPUs removeAllObjects];
@@ -2537,7 +2537,7 @@ static NSHashTable<VIMPerformanceMonitorController *> *sLiveMonitors;
     }
 
     // Update header status
-    self.vmTitleLabel.stringValue = self.machine.name ?: @"ChimeraVM";
+    self.vmTitleLabel.stringValue = self.machine.name ?: @"Fensterwerk";
     self.statusDot.dotColor = !running ? NSColor.systemGrayColor : (vmPaused ? NSColor.systemOrangeColor : NSColor.systemGreenColor);
 
     // Sample QEMU process kernel rusage + task info

@@ -28,7 +28,7 @@ def main():
 
     print("=== [L1] Mach-O Architecture, Dylib Closure & Forbidden Framework Audit ===", flush=True)
     machos = [
-        app / "Contents/MacOS/ChimeraVM",
+        app / "Contents/MacOS/Fensterwerk",
         rt / "bin/qemu-system-x86_64",
         rt / "bin/qemu-img",
         *sorted(p for p in (rt / "lib").glob("*.dylib") if not p.is_symlink()),
@@ -92,9 +92,9 @@ def main():
         if not req.is_file():
             fail(f"Missing bundle asset: {req}")
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if info.get("CFBundleExecutable") != "ChimeraVM":
+    if info.get("CFBundleExecutable") != "Fensterwerk":
         fail(f"Unexpected CFBundleExecutable: {info.get('CFBundleExecutable')}")
-    if info.get("CFBundleIdentifier") != "com.aotianneo.chimeravm":
+    if info.get("CFBundleIdentifier") != "dev.pjlabs.fensterwerk":
         fail(f"Unexpected CFBundleIdentifier: {info.get('CFBundleIdentifier')}")
     expected_sha = subprocess.check_output(
         ["git", "-c", "safe.directory=*", "-C", str(args.repo.resolve()), "rev-parse", "--short=8", "HEAD"],
@@ -105,7 +105,7 @@ def main():
     icd = json.loads((rt / "aero-runtime/share/vulkan/icd.d/MoltenVK_icd.json").read_text())
     if icd["ICD"]["library_path"] != "../../../lib/libMoltenVK.dylib":
         fail(f"Unexpected MoltenVK ICD path: {icd}")
-    subprocess.run(["unzip", "-tq", str(dist / "ChimeraVM-arm64.zip")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["unzip", "-tq", str(dist / "Fensterwerk-arm64.zip")], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=dist, check=True)
     print("PASS [L2]: CodeResources, Hypervisor entitlement, assets, zip & SHA256SUMS verified.", flush=True)
 

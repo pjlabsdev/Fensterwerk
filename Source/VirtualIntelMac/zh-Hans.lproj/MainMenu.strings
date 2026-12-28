@@ -1,14 +1,14 @@
 /* Main Menu */
 "AYu-sK-qS6.title" = "主菜单";
 
-/* ChimeraVM */
-"1Xt-HY-uBw.title" = "ChimeraVM";
+/* Fensterwerk */
+"1Xt-HY-uBw.title" = "Fensterwerk";
 
-/* ChimeraVM */
-"uQy-DD-JDr.title" = "ChimeraVM";
+/* Fensterwerk */
+"uQy-DD-JDr.title" = "Fensterwerk";
 
-/* About ChimeraVM */
-"5kV-Vb-QxS.title" = "关于ChimeraVM";
+/* About Fensterwerk */
+"5kV-Vb-QxS.title" = "关于Fensterwerk";
 
 /* Preferences… */
 "BOF-NM-1cW.title" = "偏好设置…";
@@ -19,8 +19,8 @@
 /* Services */
 "hz9-B4-Xy5.title" = "服务";
 
-/* Hide ChimeraVM */
-"Olw-nP-bQN.title" = "隐藏ChimeraVM";
+/* Hide Fensterwerk */
+"Olw-nP-bQN.title" = "隐藏Fensterwerk";
 
 /* Hide Others */
 "Vdr-fp-XzO.title" = "隐藏其他";
@@ -28,8 +28,8 @@
 /* Show All */
 "Kd2-mp-pUS.title" = "全部显示";
 
-/* Quit ChimeraVM */
-"4sb-4s-VLi.title" = "退出ChimeraVM";
+/* Quit Fensterwerk */
+"4sb-4s-VLi.title" = "退出Fensterwerk";
 
 /* File */
 "dMs-cI-mzQ.title" = "文件";
@@ -370,5 +370,5 @@
 /* Help */
 "F2S-fz-NVQ.title" = "帮助";
 
-/* ChimeraVM Help */
-"FKE-Sm-Kum.title" = "ChimeraVM帮助";
+/* Fensterwerk Help */
+"FKE-Sm-Kum.title" = "Fensterwerk帮助";

@@ -1,31 +1,32 @@
-# ChimeraVM
+<img src="docs/bilder/symbol.png" width="128" alt="Fensterwerk-Symbol">
 
-Run x86 and x86-64 Windows (`XP`, `Vista`, `7`, `8`, `10`, `11`, `Server`) on Apple Silicon Macs with a native macOS app. ChimeraVM uses its own bundle identifier (`com.aotianneo.chimeravm`) so it can be installed alongside upstream `Virtual Intel Mac.app` while sharing the existing `.vintelmac` VM library.
+# Fensterwerk
 
-## Performance at a Glance
+Windows-Programme für Intel-PCs auf Macs mit Apple-Chip. Eine native macOS-App von PJ Labs.
 
-![ChimeraVM Geekbench 7 Benchmarks vs. Intel Core i9-12900K and Native Apple M5 Pro](docs/benchmarks.svg)
+*Run x86 and x86-64 Windows on Apple Silicon Macs. A PJ Labs fork, documentation in German.*
 
-## Low-Latency Input & VSync
+## Herkunft
 
-`usb-tablet` supports 1000 Hz polling. `VIMInputCoalescer` uses a 4 ms minimum interval for pointer motion, independent of display refresh. When the guest enables SVGA IRQ `0x100`, a visible, focused VM keeps hardware VSync at the host refresh rate even between drags. Unfocused, occluded and minimized windows throttle VSync to save power.
+Fensterwerk ist ein Fork von [ChimeraVM (AotianNeo)](https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon), das auf [Virtual Intel Mac (nfzerox)](https://github.com/nfzerox/VirtualIntelMacOnAppleSilicon) aufbaut. Die technische Grundlage stammt von dort. Fensterwerk steht in keiner Verbindung zu den Ursprungsprojekten; Fehler bitte hier melden, nicht dort.
 
-For experimental high-Hz VSync on Windows 10/11 x64, use [the patcher](Source/tools/patch-vm3dmp-hwvsync.py) on a supported stock `vm3dmp.sys`, then test-sign and install the patched driver in the guest. See [setup and verification](docs/win11-vsync.md) before changing the driver.
+Derzeit unterscheidet sich Fensterwerk nur in Name, Symbol und Bundle-ID (`dev.pjlabs.fensterwerk`). VMs im Format `.vintelmac` und die Bibliothek sind mit den Ursprungsprojekten kompatibel. Eine VM darf immer nur in einer App laufen.
 
-## Download the Latest Build
+## Bauen
 
-Every push automatically builds the latest macOS Apple Silicon app in GitHub Actions:
+Nötig sind ein Mac mit Apple-Chip, Xcode 26 oder neuer und ein unverändertes ChimeraVM-Paket vom Stand `267b7c7e`, aus dem die QEMU-Laufzeit übernommen wird:
 
-1. Open the [**Actions**](https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon/actions) tab.
-2. Click the latest green workflow run.
-3. Download **`ChimeraVM-arm64`** under **Artifacts** (contains `ChimeraVM-arm64.zip`, `ChimeraVM-arm64.dmg`, and `SHA256SUMS`).
+```
+Source/scripts/pjlabs/app-bauen.sh ChimeraVM-arm64.zip /Applications
+```
 
-Tagged releases are also available on the [**Releases**](https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon/releases) page.
+## Zweige
 
-## Troubleshooting & Support
+- `fensterwerk`: unsere Fassung
+- `main`: unveränderter Stand des Ursprungsprojekts
 
-This is a toy project. We strongly recommend using it together with an AI Agent backed by a frontier model (such as **Gemini 4 Neon**). ChimeraVM already includes built-in local debug ports designed specifically for AI Agents — if you hit a bug, crash, or setup issue, simply point your AI coding agent at this repository and let it inspect, diagnose, fix, or rebuild the app for you.
+Nach einer Übernahme aus dem Ursprungsprojekt `Source/scripts/pjlabs/umbenennen.py` ausführen.
 
-## License & Attribution
+## Lizenz
 
-Derived from [`nfzerox/VirtualIntelMacOnAppleSilicon`](https://github.com/nfzerox/VirtualIntelMacOnAppleSilicon) under the [MIT License](LICENSE). See also companion fork [`HongyuS/VirtualAeroGlassOnAppleSilicon`](https://github.com/HongyuS/VirtualAeroGlassOnAppleSilicon).
+[MIT](LICENSE) für den App-Code, Copyright (c) 2026 nfzerox und Mitwirkende. Mitgelieferte Teile wie QEMU (GPL-2.0) haben eigene Lizenzen, siehe `Source/vendor/licenses`. Die ursprüngliche Beschreibung steht in [docs/README-ursprung.md](docs/README-ursprung.md).

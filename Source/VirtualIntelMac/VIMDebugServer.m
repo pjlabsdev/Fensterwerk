@@ -82,9 +82,9 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
         return nil;
     }
     _listenFD = -1;
-    _queue = dispatch_queue_create("com.aotianneo.chimeravm.debug-server", DISPATCH_QUEUE_SERIAL);
+    _queue = dispatch_queue_create("dev.pjlabs.fensterwerk.debug-server", DISPATCH_QUEUE_SERIAL);
     NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
-    NSURL *root = [caches URLByAppendingPathComponent:@"com.aotianneo.chimeravm/debug" isDirectory:YES];
+    NSURL *root = [caches URLByAppendingPathComponent:@"dev.pjlabs.fensterwerk/debug" isDirectory:YES];
     _debugDirectoryPath = root.path;
     _sessionsDirectoryPath = [root URLByAppendingPathComponent:@"sessions" isDirectory:YES].path;
     _socketPath = [root URLByAppendingPathComponent:@"debug.sock"].path;

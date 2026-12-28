@@ -125,7 +125,7 @@
         backing:NSBackingStoreBuffered defer:NO];
     self.window.releasedWhenClosed = NO;
     self.libraryController = [VIMLibraryViewController new];
-    self.window.title = VIMLocalized(@"app.virtual-intel-mac-library", @"ChimeraVM Library");
+    self.window.title = VIMLocalized(@"app.virtual-intel-mac-library", @"Fensterwerk Library");
     self.window.excludedFromWindowsMenu=YES;
     self.window.collectionBehavior=(self.window.collectionBehavior&~(NSWindowCollectionBehaviorFullScreenPrimary|NSWindowCollectionBehaviorFullScreenAuxiliary))|NSWindowCollectionBehaviorFullScreenNone;
     self.window.contentViewController = self.libraryController;
@@ -142,7 +142,7 @@
     NSMenuItem *settings=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"app.settings", @"Settings…") action:@selector(showSettings:) keyEquivalent:@","];
     settings.target=self;[appMenu insertItem:settings atIndex:MIN(2,appMenu.numberOfItems)];
     NSMenu *help = [[NSMenu alloc] initWithTitle:VIMLocalized(@"app.help", @"Help")];
-    [help addItemWithTitle:VIMLocalized(@"app.virtual-intel-mac-project", @"ChimeraVM Project") action:@selector(visitProject:) keyEquivalent:@""].target = self;
+    [help addItemWithTitle:VIMLocalized(@"app.virtual-intel-mac-project", @"Fensterwerk Project") action:@selector(visitProject:) keyEquivalent:@""].target = self;
     [help addItemWithTitle:VIMLocalized(@"app.get-help-from-community", @"Get Help from Community") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
     [help addItemWithTitle:VIMLocalized(@"app.report-an-issue", @"Report an Issue…") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
     NSMenuItem *helpItem = nil;
@@ -275,8 +275,8 @@
     }
     int translated=0;size_t translatedSize=sizeof(translated);
     if(sysctlbyname("sysctl.proc_translated",&translated,&translatedSize,NULL,0)==0&&translated) {
-        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.turn-off-rosetta-for-virtual-intel-mac", @"Turn off Rosetta for ChimeraVM");
-        alert.informativeText=VIMLocalized(@"app.virtual-intel-mac-needs-to-run-natively-on-this-apple", @"ChimeraVM needs to run natively on this Apple silicon Mac. Quit the app, select it in Finder, and choose File → Get Info. Turn off “Open using Rosetta”, then open the app again.");
+        NSAlert *alert=[NSAlert new];alert.messageText=VIMLocalized(@"app.turn-off-rosetta-for-virtual-intel-mac", @"Turn off Rosetta for Fensterwerk");
+        alert.informativeText=VIMLocalized(@"app.virtual-intel-mac-needs-to-run-natively-on-this-apple", @"Fensterwerk needs to run natively on this Apple silicon Mac. Quit the app, select it in Finder, and choose File → Get Info. Turn off “Open using Rosetta”, then open the app again.");
         [alert addButtonWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder")];[alert addButtonWithTitle:VIMLocalized(@"app.not-now", @"Not Now")];
         VIMPresentAlert(alert,NSApp.mainWindow,^(NSModalResponse response){if(response==NSAlertFirstButtonReturn)[NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[NSBundle.mainBundle.bundleURL]];});
     }
@@ -337,7 +337,7 @@
             continue;
         }
         if(!URL.isFileURL||![ext isEqual:@"vintelmac"]) {
-            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-virtual-intel-mac-package-vintelmac", @"Choose a ChimeraVM package (.vintelmac).")}];
+            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-virtual-intel-mac-package-vintelmac", @"Choose a Fensterwerk package (.vintelmac).")}];
         } else {
             [self.libraryController registerPackageURL:URL];
             VIMMachine *machine=[VIMMachine loadURL:URL error:&error];
@@ -400,7 +400,7 @@
         NSViewController *general=[NSViewController new];general.view=[[VIMSettingsPage alloc] initWithFrame:NSMakeRect(0,0,640,330)];
         self.libraryLocationPopup=[NSPopUpButton new];self.libraryLocationPopup.target=self;
         self.libraryLocationPopup.action=@selector(libraryLocationChanged:);self.libraryLocationPopup.autoenablesItems=NO;
-        self.libraryLocationPopup.accessibilityLabel=VIMLocalized(@"app.virtual-macs-folder", @"ChimeraVM folder");
+        self.libraryLocationPopup.accessibilityLabel=VIMLocalized(@"app.virtual-macs-folder", @"Fensterwerk folder");
         [self.libraryLocationPopup.widthAnchor constraintEqualToConstant:400].active=YES;
         self.libraryLocationPopup.cell.lineBreakMode=NSLineBreakByTruncatingMiddle;[self refreshLibraryLocationPopup];
         NSButton *showLibrary=[NSButton buttonWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") target:self action:@selector(revealLibrary:)];
@@ -409,7 +409,7 @@
         NSStackView *libraryActions=[NSStackView stackViewWithViews:@[showLibrary,downloads]];libraryActions.spacing=12;
         NSButton *diagnostics=[NSButton buttonWithTitle:VIMLocalized(@"app.export-diagnostics", @"Export Diagnostics…") target:self action:@selector(exportDiagnostics:)];
         NSStackView *library=[NSStackView stackViewWithViews:@[self.libraryLocationPopup,libraryActions,explanation]];library.orientation=NSUserInterfaceLayoutOrientationVertical;library.alignment=NSLayoutAttributeLeading;library.spacing=8;
-        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"ChimeraVM folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
+        NSGridView *grid=[NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"app.virtual-macs-folder-2", @"Fensterwerk folder:")],library],@[[NSTextField labelWithString:VIMLocalized(@"app.support", @"Support:")],diagnostics]]];
         grid.columnSpacing=14;grid.rowSpacing=24;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:0].width=150;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;
         for(NSInteger row=0;row<2;row++)[grid rowAtIndex:row].yPlacement=NSGridCellPlacementTop;
         [grid rowAtIndex:1].yPlacement=NSGridCellPlacementCenter;
@@ -461,8 +461,8 @@
     [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/nfzerox"] range:[credits.string rangeOfString:@"nfzerox"]];
     [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/samhenrigold"] range:[credits.string rangeOfString:@"Sam Henri Gold"]];
     for(NSArray *developer in developers)[credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:developer[1]] range:[credits.string rangeOfString:developer[0]]];
-    [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon"] range:[credits.string rangeOfString:VIMLocalized(@"app.project-on-github", @"Project on GitHub")]];
-    [NSApp orderFrontStandardAboutPanelWithOptions:@{NSAboutPanelOptionApplicationName:VIMLocalized(@"app.name", @"ChimeraVM"),NSAboutPanelOptionCredits:credits}];
+    [credits addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk"] range:[credits.string rangeOfString:VIMLocalized(@"app.project-on-github", @"Project on GitHub")]];
+    [NSApp orderFrontStandardAboutPanelWithOptions:@{NSAboutPanelOptionApplicationName:VIMLocalized(@"app.name", @"Fensterwerk"),NSAboutPanelOptionCredits:credits}];
 }
 - (void)revealLibrary:(id)sender {[NSWorkspace.sharedWorkspace openURL:VIMLibraryLocation.rootURL];}
 - (void)revealDownloads:(id)sender {
@@ -473,10 +473,10 @@
     [NSWorkspace.sharedWorkspace openURL:URL];
 }
 - (void)visitProject:(id)sender {
-    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon"]];
+    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk"]];
 }
 - (void)reportIssue:(id)sender {
-    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon/issues?q=is%3Aissue"]];
+    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk/issues?q=is%3Aissue"]];
 }
 
 

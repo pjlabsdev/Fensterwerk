@@ -35,9 +35,9 @@ int main(void) {
             NSCAssert(VIMHostUpdateNoticeForGuest((NSOperatingSystemVersion){29,0,0},guest),@"future gate");
         }
         NSCAssert([VIMHostUpdateNoticeForGuest((NSOperatingSystemVersion){28,0,0},@"mojave") isEqual:
-            @"ChimeraVM requires an update for macOS 28."],@"28 gate");
+            @"Fensterwerk requires an update for macOS 28."],@"28 gate");
         NSCAssert([VIMHostUpdateNoticeForGuest((NSOperatingSystemVersion){28,1,2},@"bigsur") isEqual:
-            @"ChimeraVM requires an update for macOS 28.1.2."],@"full version");
+            @"Fensterwerk requires an update for macOS 28.1.2."],@"full version");
         puts("PASS: host compatibility is scoped to PVG-backed guests");
         for(NSString *guest in @[@"mavericks",@"yosemite",@"highsierra",@"mojave",@"catalina"])
             for(NSNumber *selected in @[@NO,@YES])

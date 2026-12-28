@@ -263,13 +263,13 @@ NS_INLINE NSData *VIMXPBuildWinntSifDataForISO(NSString *isoPath, BOOL *outMerge
     setKey(@"GuiUnattended", @"TimeZone", VIMXPHostTimeZoneIndex(), NO);
 
     setKey(@"UserData", @"FullName", @"\"User\"", NO);
-    setKey(@"UserData", @"OrgName", @"\"ChimeraVM\"", NO);
+    setKey(@"UserData", @"OrgName", @"\"Fensterwerk\"", NO);
     setKey(@"UserData", @"ComputerName", @"*", NO);
 
     setKey(@"Networking", @"InstallDefaultComponents", @"Yes", NO);
     setKey(@"Identification", @"JoinWorkgroup", @"WORKGROUP", NO);
 
-    NSMutableString *out = [NSMutableString stringWithString:@"; ChimeraVM automatic WINNT.SIF answer file\r\n"];
+    NSMutableString *out = [NSMutableString stringWithString:@"; Fensterwerk automatic WINNT.SIF answer file\r\n"];
     for (NSString *sec in secOrder) {
         NSArray<NSMutableArray<NSString *> *> *rows = secEntries[sec.lowercaseString];
         if (!rows.count) continue;

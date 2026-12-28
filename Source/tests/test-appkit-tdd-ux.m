@@ -815,7 +815,7 @@ int main(void) { @autoreleasepool {
             // Set up top menu bar with VIMMenuController
             NSMenu *mainMenu = [NSMenu new];
             NSArray *menuIds = @[@"vim.app", @"vim.file", @"vim.edit", @"vim.view", @"vim.window", @"vim.help"];
-            NSArray *menuTitles = @[@"ChimeraVM", @"File", @"Edit", @"View", @"Window", @"Help"];
+            NSArray *menuTitles = @[@"Fensterwerk", @"File", @"Edit", @"View", @"Window", @"Help"];
             for (NSUInteger i = 0; i < menuIds.count; i++) {
                 NSMenuItem *mi = [[NSMenuItem alloc] initWithTitle:menuTitles[i] action:nil keyEquivalent:@""];
                 mi.identifier = menuIds[i];

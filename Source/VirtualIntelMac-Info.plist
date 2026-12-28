@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>NSRemovableVolumesUsageDescription</key><string>Allow a USB drive you choose to be connected to a ChimeraVM virtual machine instead of this Mac.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Allow a USB drive you choose to be connected to a Fensterwerk virtual machine instead of this Mac.</string>
     <key>CFBundleDocumentTypes</key><array><dict>
-        <key>CFBundleTypeName</key><string>ChimeraVM Machine</string>
+        <key>CFBundleTypeName</key><string>Fensterwerk Machine</string>
         <key>CFBundleTypeRole</key><string>Editor</string>
         <key>LSHandlerRank</key><string>Alternate</string>
         <key>LSItemContentTypes</key><array><string>com.mac.virtualintelmac.machine</string></array>
@@ -11,7 +11,7 @@
     </dict></array>
     <key>UTExportedTypeDeclarations</key><array><dict>
         <key>UTTypeIdentifier</key><string>com.mac.virtualintelmac.machine</string>
-        <key>UTTypeDescription</key><string>ChimeraVM Machine</string>
+        <key>UTTypeDescription</key><string>Fensterwerk Machine</string>
         <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
         <key>UTTypeTagSpecification</key><dict>
             <key>public.filename-extension</key><array><string>vintelmac</string></array>

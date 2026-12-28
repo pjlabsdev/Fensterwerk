@@ -1,4 +1,4 @@
-name: Build ChimeraVM (Apple Silicon via Linux Cross-Build)
+name: Build Fensterwerk (Apple Silicon via Linux Cross-Build)
 
 on:
   push:
@@ -145,7 +145,7 @@ jobs:
             --aero-runtime "$GITHUB_WORKSPACE/.cross-build/aero-runtime" \
             --swift-cache "$GITHUB_WORKSPACE/.cross-build/cross-cache/swift-cache" \
             --work "/tmp/cb/work" \
-            --output-app "/tmp/cb/out/ChimeraVM.app" \
+            --output-app "/tmp/cb/out/Fensterwerk.app" \
             --dist "$GITHUB_WORKSPACE/.cross-build/dist" \
             --jobs "$(nproc)" \
             ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 Source/scripts/cross-linux/verify-linux.py \
-            --app "/tmp/cb/out/ChimeraVM.app" \
+            --app "/tmp/cb/out/Fensterwerk.app" \
             --dist "$GITHUB_WORKSPACE/.cross-build/dist" \
             --repo "$GITHUB_WORKSPACE" \
             --work "/tmp/cb/work"
@@ -163,8 +163,8 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ChimeraVM-arm64
+          name: Fensterwerk-arm64
           path: |
-            .cross-build/dist/ChimeraVM-arm64.zip
-            .cross-build/dist/ChimeraVM-arm64.dmg
+            .cross-build/dist/Fensterwerk-arm64.zip
+            .cross-build/dist/Fensterwerk-arm64.dmg
             .cross-build/dist/SHA256SUMS

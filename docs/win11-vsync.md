@@ -1,6 +1,6 @@
 # Windows 10/11 Hardware VSync
 
-Stock `vm3dmp.sys` does not enable ChimeraVM's host VSync interrupt (`SVGA_IRQFLAG_HOST_VSYNC`, `0x100`). Instead, it falls back to `KeSetTimerEx` (~15.6 ms, roughly 64 Hz) even on higher-refresh displays. Raising Windows timer resolution with `timeBeginPeriod(1)` or `NtSetTimerResolution` does not fix this (~63.9–64.5 Hz measured on a 75 Hz display).
+Stock `vm3dmp.sys` does not enable Fensterwerk's host VSync interrupt (`SVGA_IRQFLAG_HOST_VSYNC`, `0x100`). Instead, it falls back to `KeSetTimerEx` (~15.6 ms, roughly 64 Hz) even on higher-refresh displays. Raising Windows timer resolution with `timeBeginPeriod(1)` or `NtSetTimerResolution` does not fix this (~63.9–64.5 Hz measured on a 75 Hz display).
 
 [patch-vm3dmp-hwvsync.py](../Source/tools/patch-vm3dmp-hwvsync.py) patches a supported `vm3dmp.sys` to lock guest VBlank to the host display refresh rate.
 
@@ -14,7 +14,7 @@ Stock `vm3dmp.sys` does not enable ChimeraVM's host VSync interrupt (`SVGA_IRQFL
 
 ## Setup
 
-1. Set ChimeraVM's refresh rate to **Auto**.
+1. Set Fensterwerk's refresh rate to **Auto**.
 2. In the Windows guest, run `sc.exe qc vm3dmp` to find the active driver path, then copy `vm3dmp.sys` to your Mac.
 3. From the repository root, verify the binary and generate a patched, self-signed copy:
 

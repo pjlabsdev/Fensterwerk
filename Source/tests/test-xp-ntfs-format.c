@@ -613,7 +613,7 @@ static void verify_disk_size(uint64_t disk_bytes, const char *label, const char 
     /* 11. Optional QCOW2 sparse conversion check (for 64 GiB) */
     if (test_qcow2_convert) {
         const char *qimg_paths[] = {
-            "/Applications/ChimeraVM.app/Contents/Resources/Runtime/bin/qemu-img",
+            "/Applications/Fensterwerk.app/Contents/Resources/Runtime/bin/qemu-img",
             "/opt/homebrew/bin/qemu-img",
             "/usr/local/bin/qemu-img",
             "/opt/homebrew/share/android-commandlinetools/emulator/qemu-img",

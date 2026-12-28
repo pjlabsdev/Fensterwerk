@@ -60,12 +60,12 @@ def main():
 
     defaults = {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleExecutable": "ChimeraVM",
+        "CFBundleExecutable": "Fensterwerk",
         "CFBundleIconFile": "AppIcon",
         "CFBundleIconName": "AppIcon",
-        "CFBundleIdentifier": cfg.get("PRODUCT_BUNDLE_IDENTIFIER", "com.aotianneo.chimeravm"),
+        "CFBundleIdentifier": cfg.get("PRODUCT_BUNDLE_IDENTIFIER", "dev.pjlabs.fensterwerk"),
         "CFBundleInfoDictionaryVersion": "6.0",
-        "CFBundleName": "ChimeraVM",
+        "CFBundleName": "Fensterwerk",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": git_sha or cfg.get("MARKETING_VERSION", "git"),
         "CFBundleVersion": git_build or cfg.get("CURRENT_PROJECT_VERSION", "1"),

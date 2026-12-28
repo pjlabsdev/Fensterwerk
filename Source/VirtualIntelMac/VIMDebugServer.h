@@ -6,8 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
  * Always-on local debug socket (0700 dir / 0600 AF_UNIX NDJSON) and per-session
  * discovery JSON publisher for AI agents and scripts.
  *
- * Discovery directory: ~/Library/Caches/com.aotianneo.chimeravm/debug/sessions/<id>.json
- * Control socket:      ~/Library/Caches/com.aotianneo.chimeravm/debug/debug.sock
+ * Discovery directory: ~/Library/Caches/dev.pjlabs.fensterwerk/debug/sessions/<id>.json
+ * Control socket:      ~/Library/Caches/dev.pjlabs.fensterwerk/debug/debug.sock
  *
  * Supported NDJSON operations (1 JSON line in -> 1 JSON line out):
  *   {"op":"list"}

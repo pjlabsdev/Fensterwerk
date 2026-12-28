@@ -36,7 +36,7 @@ static NSError *VIMQMPTransportError(NSString *message) {
         _guestAgent=guestAgent;
         dispatch_queue_attr_t attr=guestAgent?DISPATCH_QUEUE_SERIAL:
             dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0);
-        _queue=dispatch_queue_create(guestAgent?"com.aotianneo.chimeravm.guest-agent":"com.aotianneo.chimeravm.control",attr);
+        _queue=dispatch_queue_create(guestAgent?"dev.pjlabs.fensterwerk.guest-agent":"dev.pjlabs.fensterwerk.control",attr);
     }
     return self;
 }
