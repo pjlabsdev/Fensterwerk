@@ -155,8 +155,8 @@ static NSString *VIMChosenLanguage(void) {
     NSMenuItem *settings=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"app.settings", @"Settings…") action:@selector(showSettings:) keyEquivalent:@","];
     settings.target=self;[appMenu insertItem:settings atIndex:MIN(2,appMenu.numberOfItems)];
     NSMenu *help = [[NSMenu alloc] initWithTitle:VIMLocalized(@"app.help", @"Help")];
-    [help addItemWithTitle:VIMLocalized(@"app.virtual-intel-mac-project", @"Fensterwerk Project") action:@selector(visitProject:) keyEquivalent:@""].target = self;
-    [help addItemWithTitle:VIMLocalized(@"app.get-help-from-community", @"Get Help from Community") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
+    [help addItemWithTitle:VIMLocalized(@"app.manual", @"Manual") action:@selector(showManual:) keyEquivalent:@"?"].target = self;
+    [help addItemWithTitle:VIMLocalized(@"app.export-diagnostics", @"Export Diagnostics…") action:@selector(exportDiagnostics:) keyEquivalent:@""].target = self;
     [help addItemWithTitle:VIMLocalized(@"app.report-an-issue", @"Report an Issue…") action:@selector(reportIssue:) keyEquivalent:@""].target = self;
     NSMenuItem *helpItem = nil;
     for (NSMenuItem *item in NSApp.mainMenu.itemArray) if (item.submenu == NSApp.helpMenu) helpItem = item;
@@ -245,9 +245,14 @@ static NSString *VIMChosenLanguage(void) {
                 [VIMMachineSettings showForMachine:machine window:nil completion:nil];
                 NSUInteger paneIndex=[arguments indexOfObject:@"--configuration-pane"];
                 NSString *pane=paneIndex!=NSNotFound&&paneIndex+1<arguments.count?arguments[paneIndex+1]:nil;
-                if(pane)[VIMMachineSettings showForMachine:machine section:[@[@"File Sharing",@"Remote Login",@"Clipboard"] containsObject:pane]?@"Sharing":([pane isEqual:@"General"]?@"General":@"Hardware") category:pane window:nil];
+                if(pane)[VIMMachineSettings showForMachine:machine page:pane window:nil];
                 if([arguments containsObject:@"--configuration-cycle-check"])
                     [VIMMachineSettings checkPaneCyclingForMachine:machine completion:^(BOOL passed){NSLog(@"Configuration pane cycling: %@ (21 transitions, outgoing table layout and sidebar elasticity)",passed?@"PASS":@"FAIL");}];
+                NSUInteger pagesIndex=[arguments indexOfObject:@"--configuration-pages"];
+                if(pagesIndex!=NSNotFound&&pagesIndex+1<arguments.count&&[arguments[pagesIndex+1] isAbsolutePath])
+                    [VIMMachineSettings capturePagesForMachine:machine toDirectory:[NSURL fileURLWithPath:arguments[pagesIndex+1] isDirectory:YES] completion:^(NSError *failure){
+                        NSLog(@"Settings pages: %@",failure.localizedDescription?:@"captured");[NSApp terminate:nil];
+                    }];
                 NSUInteger captureIndex=[arguments indexOfObject:@"--configuration-capture"];
                 if(captureIndex!=NSNotFound&&captureIndex+1<arguments.count&&[arguments[captureIndex+1] isAbsolutePath]) {
                     NSURL *destination=[NSURL fileURLWithPath:arguments[captureIndex+1]];
@@ -488,7 +493,7 @@ static NSString *VIMChosenLanguage(void) {
 - (void)changeGuestInstaller:(NSButton *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:@"VIMUseGuestInstaller"];
 }
-- (void)exportDiagnostics:(id)sender {[VIMDiagnostics exportFromWindow:self.settingsWindow];}
+- (void)exportDiagnostics:(id)sender {[VIMDiagnostics exportFromWindow:self.settingsWindow.visible?self.settingsWindow:NSApp.mainWindow?:self.window];}
 - (void)showAbout:(id)sender {
     NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];paragraph.alignment=NSTextAlignmentCenter;paragraph.paragraphSpacing=5;
     NSArray *developers=@[@[@"Damon Lu",@"https://github.com/WhatDamon"],
@@ -516,8 +521,8 @@ static NSString *VIMChosenLanguage(void) {
     }
     [NSWorkspace.sharedWorkspace openURL:URL];
 }
-- (void)visitProject:(id)sender {
-    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk"]];
+- (void)showManual:(id)sender {
+    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk#readme"]];
 }
 - (void)reportIssue:(id)sender {
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/pjlabsdev/Fensterwerk/issues?q=is%3Aissue"]];

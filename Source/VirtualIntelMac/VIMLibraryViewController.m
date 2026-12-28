@@ -4,6 +4,7 @@
 #import "VIMLibraryLocation.h"
 #import "VIMMachine.h"
 #import "VIMSession.h"
+#import "VIMSymbolImages.h"
 #import "VIMMachineSettings.h"
 #import "VIMNewMachineWindow.h"
 #import "VIMPlayButton.h"
@@ -656,26 +657,27 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     }
     BOOL selectedRunning=[VIMSession isRunningMachine:self.selected];
     BOOL selectedPaused=selectedRunning&&[VIMSession isPausedMachine:self.selected];
-    [menu addItemWithTitle:selectedRunning?VIMLocalized(@"ui.show", @"Show"):VIMLocalized(@"library.start", @"Start") action:@selector(startMachine:) keyEquivalent:@""].target=self;
-    if(selectedRunning) {
-        NSMenuItem *pauseItem=[menu addItemWithTitle:selectedPaused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause") action:@selector(togglePauseSelectedMachine:) keyEquivalent:@""];
-        pauseItem.target=self;
-        pauseItem.image=[NSImage imageWithSystemSymbolName:selectedPaused?@"play.fill":@"pause.fill" accessibilityDescription:pauseItem.title];
-    }
-    if(!selectedRunning&&[VIMSession machineSupportsFirmwareBootMenu:self.selected]) {
-        NSString *fwTitle=[VIMSession machineSupportsSeaBIOSBootMenu:self.selected]?
+    // Same names, symbols and order as the VM menu in the menu bar.
+    void (^add)(NSString *,NSString *,SEL)=^(NSString *command,NSString *title,SEL action){
+        NSMenuItem *item=[menu addItemWithTitle:title action:action keyEquivalent:@""];item.target=self;item.image=VIMCommandImage(command,title);
+    };
+    if(!selectedRunning)add(@"start",VIMLocalized(@"library.start", @"Start"),@selector(startMachine:));
+    else add(selectedPaused?@"resume":@"pause",selectedPaused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause"),@selector(togglePauseSelectedMachine:));
+    if(!selectedRunning&&[VIMSession machineSupportsFirmwareBootMenu:self.selected])
+        add(@"firmware",[VIMSession machineSupportsSeaBIOSBootMenu:self.selected]?
             VIMLocalized(@"menu.start-to-bios-boot-menu", @"Start to BIOS Boot Menu"):
-            VIMLocalized(@"menu.start-to-uefi-firmware", @"Start to UEFI Firmware");
-        [menu addItemWithTitle:fwTitle action:@selector(startMachineToUEFIFirmware:) keyEquivalent:@""].target=self;
-    }
-    [menu addItemWithTitle:VIMLocalized(@"library.open-window", @"Open Window") action:@selector(openMachineWindow:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"session.performance-monitor", @"Performance Monitor") action:@selector(showSelectedPerformanceMonitor:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"library.configure", @"Configure…") action:@selector(machineSettings:) keyEquivalent:@""].target=self;
+            VIMLocalized(@"menu.start-to-uefi-firmware", @"Start to UEFI Firmware"),@selector(startMachineToUEFIFirmware:));
+    add(@"show",VIMLocalized(@"library.open-window", @"Open Window"),@selector(openMachineWindow:));
+    add(@"performance",VIMLocalized(@"session.performance-monitor", @"Performance Monitor"),@selector(showSelectedPerformanceMonitor:));
+    add(@"configure",VIMLocalized(@"library.configure", @"Configure…"),@selector(machineSettings:));
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:VIMLocalized(@"library.rename", @"Rename…") action:@selector(renameMachine:) keyEquivalent:@""].target=self;
-    [menu addItemWithTitle:VIMLocalized(@"app.show-in-finder", @"Show in Finder") action:@selector(revealMachine:) keyEquivalent:@""].target=self;
+    add(@"rename",VIMLocalized(@"library.rename", @"Rename…"),@selector(renameMachine:));
+    add(@"reveal",VIMLocalized(@"app.show-in-finder", @"Show in Finder"),@selector(revealMachine:));
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:VIMLocalized(@"library.delete", @"Delete…") action:@selector(removeSelectedMachine:) keyEquivalent:@""].target=self;
+    add(@"delete",VIMLocalized(@"library.delete", @"Delete…"),@selector(removeSelectedMachine:));
+}
+- (void)tableViewSelectionDidChange:(NSNotification *)notification {
+    [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibrarySelectionChanged" object:self];
 }
 - (void)revealMachine:(id)sender {if(self.selected)[NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[self.selected.URL]];}
 - (void)openMachineWindow:(id)sender {
@@ -773,9 +775,11 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         BOOL running=self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class]&&[VIMSession isRunningMachine:self.selected];
         BOOL paused=running&&[VIMSession isPausedMachine:self.selected];
         item.title=paused?VIMLocalized(@"menu.resume", @"Resume"):VIMLocalized(@"menu.pause", @"Pause");
-        item.image=[NSImage imageWithSystemSymbolName:paused?@"play.fill":@"pause.fill" accessibilityDescription:item.title];
+        item.image=VIMCommandImage(paused?@"resume":@"pause",item.title);
         return running;
     }
+    if(item.action==@selector(startMachine:))return self.selected!=nil&&![VIMSession isRunningMachine:self.selected];
+    if(item.action==@selector(machineSettings:))return self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class];
     if(item.action==@selector(removeSelectedMachine:))return self.selected!=nil&&![VIMSession isRunningMachine:self.selected];
     if(item.action==@selector(showSelectedPerformanceMonitor:))return self.selected!=nil&&![self.selected isKindOfClass:VIMUnavailableMac.class];
     return YES;

@@ -62,7 +62,7 @@ Launch the app with --trace-usb-storage for up to 256 BOT/UAS metadata events
 plus up to 64 BOT USB failures per attachment; no file data is logged.
 Use DIRECTORY --network-link on|off for an explicit virtual cable experiment.
 Use DIRECTORY --network-details for the production connection addresses and menu.
-Use DIRECTORY --configure Network|Sound|"File Sharing"|"Remote Login" to show/capture its real settings.
+Use DIRECTORY --configure General|System|Display|Storage|Network|Sound|Input|Sharing|Claude|Transfer to show/capture its real settings.
 Use DIRECTORY --inspect cpu|pci|devices|memory-map|media|network|interrupts|phy|link-history|registers|serial for a read-only emulator report.
 Serial inspects configuration registers only, never UART data or status/FIFOs.
 Use DIRECTORY --opengl-pirq-f-route status|BYTE for an explicit research-only

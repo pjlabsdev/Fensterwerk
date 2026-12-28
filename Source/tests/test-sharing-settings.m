@@ -200,8 +200,7 @@ static void CaptureError(NSError *error, NSWindow *window) {
 - (void)render;
 - (void)controlTextDidBeginEditing:(NSNotification *)notification;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
-@property(copy) NSString *section;
-@property NSInteger hardwareIndex;
+@property(copy) NSString *page;
 @property(readonly) VIMMachine *machine;
 @property(readonly) NSDictionary *fields;
 @property(readonly) NSTextField *feedback;
@@ -338,8 +337,7 @@ static BOOL CheckMacClipboard(void) {
         session.machine = machine;
         sessions[SessionKey(machine)] = session;
         editor = [[SharingEditor alloc] initWithMachine:machine];
-        editor.section = @"Sharing";
-        editor.hardwareIndex = 2;
+        editor.page = @"Sharing";
         [editor render];
         RuleTrace trace = {0};
         activeTrace = &trace;
@@ -530,8 +528,7 @@ static BOOL RunCase(SEL action, EntryPoint entry, BOOL drag, BOOL legacy, BOOL w
         RuleTrace trace = {0};
         activeTrace = &trace;
         editor = [[SharingEditor alloc] initWithMachine:machine];
-        editor.section = fit ? @"Hardware" : @"Sharing";
-        editor.hardwareIndex = fit ? 1 : clip ? 2 : 0;
+        editor.page = fit ? @"Display" : @"Sharing";
         [editor render];
         editor.renders = 0;
         SEL buttonAction = add ? @selector(addWindowsSharedFolder:) :
@@ -663,8 +660,7 @@ static BOOL CheckRejectedMemoryField(void) {
         NSCAssert([machine saveSettings:@{@"MemoryMiB":@2048} error:nil], @"Set pending memory");
         NSDictionary *before = fixture.snapshot;
         editor = [[SharingEditor alloc] initWithMachine:machine];
-        editor.section = @"Hardware";
-        editor.hardwareIndex = 0;
+        editor.page = @"System";
         [editor render];
         NSTextField *memory = editor.fields[@"MemoryMiB"];
         BOOL ok = memory.integerValue == 2048;
@@ -693,8 +689,7 @@ static BOOL CheckDelayedNotification(void) {
                                                                              legacyOnly:YES locked:YES];
     VIMMachine *machine = fixture.machine, *background = [VIMMachine loadURL:machine.URL error:nil];
     SharingEditor *editor = [[SharingEditor alloc] initWithMachine:machine];
-    editor.section = @"Sharing";
-    editor.hardwareIndex = 2;
+    editor.page = @"Sharing";
     [editor render];
     NSMutableArray *deliveries = [NSMutableArray array];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
@@ -847,8 +842,7 @@ static BOOL CheckFolderRecovery(SEL action, FolderFault fault) {
             }
         };
         editor = [[SharingEditor alloc] initWithMachine:machine];
-        editor.section = @"Sharing";
-        editor.hardwareIndex = 0;
+        editor.page = @"Sharing";
         [editor render];
         alerts = [NSMutableArray array];
         chosenFolder = fixture.addURL;
@@ -947,8 +941,7 @@ static BOOL CheckPersistenceWarning(VIMSettingsState outcome) {
     session.machine = machine;
     sessions[SessionKey(machine)] = session;
     SharingEditor *editor = [[SharingEditor alloc] initWithMachine:machine];
-    editor.section = @"Sharing";
-    editor.hardwareIndex = 2;
+    editor.page = @"Sharing";
     [editor render];
     __block NSUInteger notifications = 0;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;

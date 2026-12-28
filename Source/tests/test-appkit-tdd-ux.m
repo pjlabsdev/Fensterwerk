@@ -413,7 +413,7 @@ static BOOL SendHelloWithFD(int sock, int memfd) {
 // Exercise the existing Settings window without displaying it or opening a VM.
 @interface VIMConfigurationWindow : NSWindowController
 - (instancetype)initWithMachine:(VIMMachine *)machine;
-- (void)selectSection:(NSToolbarItem *)sender;
+- (void)showPage:(NSString *)name;
 - (void)sessionStateChanged:(NSNotification *)notification;
 @property(readonly) VIMMachine *machine;
 @property(readonly) NSTextField *feedback;
@@ -444,7 +444,7 @@ static void CheckPreferenceNotifications(void) {
         VIMConfigurationWindow *editor = [[VIMConfigurationWindow alloc] initWithMachine:reader];
         VIMConfigurationWindow *sibling = [[VIMConfigurationWindow alloc] initWithMachine:other.machine];
         for (VIMConfigurationWindow *window in @[editor, sibling])
-            [window selectSection:[[NSToolbarItem alloc] initWithItemIdentifier:@"Sharing"]];
+            [window showPage:@"Sharing"];
         NSButton *button = editor.fields[@"SharedFoldersEnabled"];
         NSButton *untouched = sibling.fields[@"SharedFoldersEnabled"];
         CHECK(button.state && untouched.state, "Both editors begin with sharing enabled");
@@ -474,11 +474,11 @@ static void CheckQueuedSettingsInEditor(void) {
         NSDictionary *queue = @{@"Settings":@{@"Description":@"Queued description", @"CPUCount":@0}};
         CHECK([queue writeToURL:pending atomically:YES], "Seed a mixed queue");
         VIMConfigurationWindow *editor = [[VIMConfigurationWindow alloc] initWithMachine:machine];
-        for (NSString *section in @[@"General", @"Sharing"]) {
-            [editor selectSection:[[NSToolbarItem alloc] initWithItemIdentifier:section]];
+        for (NSString *page in @[@"General", @"Sharing"]) {
+            [editor showPage:page];
             CHECK(!editor.feedback.hidden && [editor.feedback.stringValue containsString:@"CPUCount"],
-                  "Show the blocked setting in %@", section);
-            if ([section isEqual:@"General"])
+                  "Show the blocked setting in %@", page);
+            if ([page isEqual:@"General"])
                 CHECK([editor.descriptionEditor.string isEqual:@"Queued description"], "Display the independent valid group");
         }
         CHECK([fixture.snapshot[@"Pending"] isEqual:queue], "Moving between panes must not change the queue");

@@ -11,6 +11,11 @@ static inline NSString *VIMLocalizedLabel(NSString *identifier) {
     dispatch_once(&once, ^{ labels = @{
         @"General": VIMLocalized(@"category.general", @"General"),
         @"Hardware": VIMLocalized(@"category.hardware", @"Hardware"),
+        @"System": VIMLocalized(@"category.system", @"System"),
+        @"Display": VIMLocalized(@"category.display", @"Display"),
+        @"Storage": VIMLocalized(@"category.storage", @"Storage"),
+        @"Input": VIMLocalized(@"category.input", @"Input"),
+        @"Transfer": VIMLocalized(@"category.transfer", @"Transfer & Backup"),
         @"Sharing": VIMLocalized(@"category.sharing", @"Sharing"),
         @"CPU & Memory": VIMLocalized(@"category.cpu-memory", @"CPU & Memory"),
         @"Graphics": VIMLocalized(@"category.graphics", @"Graphics"),

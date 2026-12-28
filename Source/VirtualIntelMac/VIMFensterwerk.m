@@ -1,6 +1,7 @@
 #import "VIMFensterwerk.h"
 #import "VIMLocalization.h"
 #import "VIMMachine.h"
+#import "VIMMachineSettings.h"
 #import "VIMNetworkDefaults.h"
 #import "VIMSession.h"
 #import "VIMQMPConnection.h"
@@ -226,7 +227,7 @@ static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:
             importing = NO; [NSProcessInfo.processInfo endActivity:activity];
             if (a.window.sheetParent) [window endSheet:a.window returnCode:NSModalResponseStop];
             if (m) [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibraryChanged" object:nil];
-            if (m) [self tell:VIMLocalized(@"fw.disk.done", @"The disk has been imported") detail:VIMLocalized(@"fw.disk.done-detail", @"The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Fensterwerk” page of its settings.") window:window];
+            if (m) [self tell:VIMLocalized(@"fw.disk.done", @"The disk has been imported") detail:VIMLocalized(@"fw.disk.done-detail", @"The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Transfer & Backup” page of its settings.") window:window];
             else if (!progress.cancelled) [self tell:VIMLocalized(@"fw.disk.failed", @"The import failed") detail:e.localizedDescription window:window];
         });
     });
@@ -256,86 +257,49 @@ static NSString *Shown(id v, NSString *key) {
     return [v description];
 }
 @interface VIMFWPane ()
-@property VIMMachine *machine; @property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *); @property(copy) void (^refresh)(void);
+@property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *); @property(copy) void (^refresh)(void);
 @property NSDictionary<NSString *, NSTextField *> *identityFields;
 @property id identityObserver;
+@property VIMConfigurationSheet *identitySheet;
 @end
 @implementation VIMFWPane
-static NSTextField *Label(NSString *s, BOOL heading) {
-    NSTextField *l = [NSTextField wrappingLabelWithString:s]; l.selectable = NO;
-    l.font = [NSFont systemFontOfSize:heading ? 13 : 11 weight:heading ? NSFontWeightSemibold : NSFontWeightRegular];
-    l.textColor = heading ? NSColor.labelColor : NSColor.secondaryLabelColor; return l;
+- (instancetype)initWithWindow:(NSWindow *)window commit:(BOOL (^)(NSDictionary *))commit refresh:(void (^)(void))refresh {
+    if ((self = [super init])) { self.window = window; self.commit = commit; self.refresh = refresh; }
+    return self;
 }
-- (NSPopUpButton *)popup:(NSString *)key options:(NSArray<NSArray<NSString *> *> *)options value:(NSString *)value enabled:(BOOL)enabled {
-    NSPopUpButton *b = [NSPopUpButton new]; b.identifier = key; b.target = self; b.action = @selector(choose:); b.enabled = enabled;
-    BOOL found = NO;
-    for (NSArray *o in options) { [b addItemWithTitle:o[1]]; b.lastItem.representedObject = o[0]; if ([o[0] isEqual:value]) { [b selectItem:b.lastItem]; found = YES; } }
-    if (!found && value.length) { [b addItemWithTitle:value]; b.lastItem.representedObject = value; [b selectItem:b.lastItem]; }
-    [b.widthAnchor constraintEqualToConstant:330].active = YES; return b;
+- (NSString *)rightsSummary {
+    NSUInteger always = [VIMFWRights kindsForMachine:self.machine.configuration[@"Identifier"]].count;
+    return always ? [NSString stringWithFormat:VIMLocalized(@"fw.pane.rights-count", @"%lu of %lu permissions without asking."), (unsigned long)always, (unsigned long)VIMFWRights.all.count] : nil;
 }
-- (NSButton *)check:(NSString *)key title:(NSString *)title on:(BOOL)on enabled:(BOOL)enabled {
-    NSButton *b = [NSButton checkboxWithTitle:title target:self action:@selector(toggle:)]; b.identifier = key;
-    b.state = on ? NSControlStateValueOn : NSControlStateValueOff; b.enabled = enabled; return b;
+- (NSArray<NSArray<NSString *> *> *)identitySummary:(NSDictionary *)c {
+    NSSet *always = [NSSet setWithArray:@[@"SystemManufacturer", @"SystemProduct", @"SystemSerial"]];
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSString *key in [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"]) {
+        NSString *value = Text(c, key, @"");
+        if (value.length || [always containsObject:key]) [rows addObject:@[Name(key), value.length ? value : VIMLocalized(@"fw.identity.default", @"VM default")]];
+    }
+    return rows;
 }
-- (void)choose:(NSPopUpButton *)b { self.commit(@{b.identifier: b.selectedItem.representedObject}); }
-- (void)toggle:(NSButton *)b { self.commit(@{b.identifier: b.state == NSControlStateValueOn ? @YES : @NO}); }
-
-+ (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)c running:(BOOL)running window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *))commit refresh:(void (^)(void))refresh {
-    VIMFWPane *p = [VIMFWPane new]; p.machine = machine; p.window = window; p.commit = commit; p.refresh = refresh;
-    NSDictionary *s = VIMFWSummary(c); BOOL off = !running, vga = [s[@"WindowsGPU"] isEqual:@"vga"], shared = [s[@"NetworkMode"] isEqual:@"shared"];
-    NSTextField *(^cap)(NSString *) = ^(NSString *t) { return [NSTextField labelWithString:t]; };
-    NSMutableArray *folders = [NSMutableArray array];
-    for (NSDictionary *f in c[@"SharedFolders"] ?: @[]) [folders addObject:@[f[@"Name"], [NSString stringWithFormat:@"%@%@", f[@"Name"], [f[@"ReadOnly"] boolValue] ? VIMLocalized(@"fw.value.read-only", @" (read only)") : @""]]];
-    if (!folders.count) [folders addObject:@[@"", VIMLocalized(@"fw.value.no-folder", @"No folder set")]];
-    NSView *e = NSGridCell.emptyContentView;
-    NSMutableArray *rows = [NSMutableArray arrayWithArray:@[
-        @[cap(VIMLocalized(@"fw.pane.disk-bus", @"Disk connection:")), [p popup:@"DiskBus" options:@[@[@"ahci", VIMLocalized(@"fw.pane.ahci", @"SATA (AHCI), default")], @[@"nvme", @"NVMe"], @[@"virtio", @"VirtIO"]] value:s[@"DiskBus"] enabled:off]],
-        @[e, Label(VIMLocalized(@"fw.pane.disk-bus-hint", @"Change this only if Windows loads the matching driver at startup."), NO)],
-        @[cap(VIMLocalized(@"fw.pane.gpu", @"Graphics card:")), [p popup:@"WindowsGPU" options:@[@[@"vmware-svga", VIMLocalized(@"fw.pane.svga", @"VMware SVGA with 3D, default")], @[@"vga", VIMLocalized(@"fw.pane.vga", @"Standard VGA")]] value:s[@"WindowsGPU"] enabled:off]],
-        @[cap(VIMLocalized(@"fw.pane.resolution", @"Resolution:")), [p popup:@"DisplayResolution" options:@[@[@"", VIMLocalized(@"fw.pane.automatic", @"Automatic")], @[@"1280x800", @"1280 × 800"], @[@"1440x900", @"1440 × 900"], @[@"1680x1050", @"1680 × 1050"], @[@"1920x1200", @"1920 × 1200"], @[@"2560x1600", @"2560 × 1600"]] value:s[@"DisplayResolution"] enabled:off && vga]],
-        @[cap(VIMLocalized(@"fw.pane.network", @"Network:")), [p check:@"NetworkIsolated" title:VIMLocalized(@"fw.pane.isolate", @"Isolate: no access to the Mac, home network or internet") on:[s[@"NetworkIsolated"] boolValue] enabled:off && shared]],
-        @[cap(VIMLocalized(@"fw.pane.exchange", @"Exchange:")), [p check:@"DriveShareEnabled" title:VIMLocalized(@"fw.pane.drive", @"Mac folder as a drive in Windows") on:[s[@"DriveShareEnabled"] boolValue] enabled:off]],
-        @[e, [p popup:@"DriveFolderName" options:folders value:s[@"DriveFolder"][@"Name"] ?: @"" enabled:off && [s[@"DriveFolder"] count]]],
-        @[e, [p check:@"TextClipboardEnabled" title:VIMLocalized(@"fw.setting.text-clipboard", @"Clipboard for text") on:[s[@"TextClipboardEnabled"] boolValue] enabled:off]]]];
-    NSString *problem = [VIMFWExchange wantedForConfiguration:c] ? [VIMFWExchange problemForConfiguration:c] : nil;
-    NSTextField *hint = Label(problem ?: VIMLocalized(@"fw.pane.exchange-hint", @"Needs the SPICE WebDAV service in Windows (UTM guest tools). Claude can set up the rest: “Set up sharing in Windows.”"), NO);
-    if (problem) hint.textColor = NSColor.systemRedColor;
-    [rows addObjectsFromArray:@[@[e, hint],
-        @[cap(@"Claude (MCP):"), [p popup:@"MCPAccess" options:@[@[@"off", VIMLocalized(@"fw.pane.access-off", @"No access")], @[@"read", VIMLocalized(@"fw.pane.access-read", @"View only")], @[@"ask", VIMLocalized(@"fw.pane.access-ask", @"Control, asking on the Mac")]] value:s[@"MCPAccess"] enabled:YES]]]];
-    NSButton *copy = [NSButton buttonWithTitle:VIMLocalized(@"fw.pane.copy-mcp", @"Copy MCP Entry") target:p action:@selector(copyMCP:)];
-    NSButton *rights = [NSButton buttonWithTitle:VIMLocalized(@"fw.pane.rights", @"Permissions…") target:p action:@selector(editRights:)]; rights.enabled = [s[@"MCPAccess"] isEqual:@"ask"];
-    NSStackView *mcp = [NSStackView stackViewWithViews:@[rights, copy]]; mcp.spacing = 8;
-    [rows addObject:@[e, mcp]];
-    NSUInteger always = rights.enabled ? [VIMFWRights kindsForMachine:machine.configuration[@"Identifier"]].count : 0;
-    if (always) [rows addObject:@[e, Label([NSString stringWithFormat:VIMLocalized(@"fw.pane.rights-count", @"%lu of %lu permissions without asking."), (unsigned long)always, (unsigned long)VIMFWRights.all.count], NO)]];
-    NSButton *export = [NSButton buttonWithTitle:VIMLocalized(@"fw.pane.export", @"Export VM…") target:p action:@selector(export:)]; export.enabled = off;
-    NSButton *log = [NSButton buttonWithTitle:VIMLocalized(@"fw.pane.log", @"Change Log…") target:p action:@selector(showProtocol:)];
-    NSStackView *buttons = [NSStackView stackViewWithViews:@[export, log]]; buttons.spacing = 8;
-    [rows addObject:@[cap(VIMLocalized(@"fw.pane.move", @"Move:")), buttons]];
-    NSUInteger own = 0; for (NSString *key in VIMFWIdentityKeys()) if ([s[key] length]) own++;
-    NSButton *identity = [NSButton buttonWithTitle:VIMLocalized(@"fw.pane.identity", @"Hardware Identifiers…") target:p action:@selector(editIdentity:)];
-    identity.enabled = off && [machine.guest hasPrefix:@"win"];
-    [rows addObject:@[e, identity]];
-    [rows addObject:@[e, Label(own ? [NSString stringWithFormat:VIMLocalized(@"fw.pane.identity-count", @"%lu custom identifiers set."), (unsigned long)own] : VIMLocalized(@"fw.pane.identity-hint", @"For moving a PC you own: manufacturer, model, serial numbers, UUID, MAC address, CPU model and CPUID leaf 1."), NO)]];
-    [rows addObject:@[e, Label(VIMLocalized(@"fw.pane.move-hint", @"All settings and the log are stored in the VM and move with it."), NO)]];
-    NSDictionary *info = NSBundle.mainBundle.infoDictionary; NSString *ver = info[@"CFBundleShortVersionString"], *build = info[@"CFBundleVersion"];
-    [rows addObject:@[cap(VIMLocalized(@"fw.pane.version", @"Version:")), Label([NSString stringWithFormat:@"Fensterwerk %@%@", ver.length ? ver : VIMLocalized(@"fw.pane.unknown", @"unknown"), build.length ? [NSString stringWithFormat:@" (Build %@)", build] : @""], NO)]];
-    NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 12; g.rowSpacing = 9;
-    [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
-    NSStackView *col = [NSStackView stackViewWithViews:@[Label(running ? VIMLocalized(@"fw.pane.running", @"The VM is running. Shut it down to change hardware and sharing.") : VIMLocalized(@"fw.pane.next-start", @"These settings apply from the next start of the VM."), NO), g]];
-    col.orientation = NSUserInterfaceLayoutOrientationVertical; col.alignment = NSLayoutAttributeLeading; col.spacing = 14;
-    objc_setAssociatedObject(col, _cmd, p, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    return col;
+static NSTextField *Note(NSString *text, CGFloat width) {
+    NSTextField *l = [NSTextField wrappingLabelWithString:text]; l.selectable = NO; l.font = [NSFont systemFontOfSize:11]; l.textColor = NSColor.secondaryLabelColor;
+    [l.widthAnchor constraintEqualToConstant:width].active = YES; return l;
 }
 - (void)editIdentity:(id)sender {
+    if (self.window.attachedSheet) return;
     NSDictionary *c = self.machine.editableConfiguration;
     NSArray *keys = [VIMFWIdentityKeys() arrayByAddingObject:@"MACAddress"];
+    NSArray *groups = @[@[VIMLocalized(@"fw.identity.group-pc", @"Computer"), @[@"SystemManufacturer", @"SystemProduct", @"SystemSerial", @"SystemUUID"]],
+        @[VIMLocalized(@"fw.identity.group-devices", @"Disk and network"), @[@"DiskSerial", @"MACAddress"]],
+        @[VIMLocalized(@"fw.identity.group-cpu", @"Processor"), @[@"CPUTemplate", @"CPUModel", @"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"]]];
     NSMutableDictionary<NSString *, NSTextField *> *fields = [NSMutableDictionary dictionary]; NSMutableArray *rows = [NSMutableArray array];
-    for (NSString *key in keys) {
-        NSTextField *f = [NSTextField textFieldWithString:Text(c, key, @"")]; f.placeholderString = [key isEqual:@"MACAddress"] ? VIMNetworkMACAddress(@{@"Identifier": c[@"Identifier"] ?: @""}) : VIMLocalized(@"fw.identity.default", @"VM default");
-        [f.widthAnchor constraintEqualToConstant:290].active = YES; fields[key] = f;
-        [rows addObject:@[[NSTextField labelWithString:[Name(key) stringByAppendingString:@":"]], f]];
-        if ([key isEqual:@"CPUID1EAX"]) {
+    for (NSArray *group in groups) {
+        NSTextField *heading = [NSTextField labelWithString:group[0]]; heading.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+        [rows addObject:@[NSGridCell.emptyContentView, heading]];
+        for (NSString *key in group[1]) {
+            NSTextField *f = [NSTextField textFieldWithString:Text(c, key, @"")]; f.placeholderString = [key isEqual:@"MACAddress"] ? VIMNetworkMACAddress(@{@"Identifier": c[@"Identifier"] ?: @""}) : VIMLocalized(@"fw.identity.default", @"VM default");
+            [f.widthAnchor constraintEqualToConstant:330].active = YES; f.accessibilityLabel = Name(key); fields[key] = f;
+            [rows addObject:@[[NSTextField labelWithString:[Name(key) stringByAppendingString:@":"]], f]];
+            if (![key isEqual:@"CPUID1EAX"]) continue;
             // Family, Model und Stepping stehen in EAX. Die Zeile folgt der Eingabe.
             NSTextField *decoded = [NSTextField labelWithString:VIMFWCPUID1EAXSummary(f.stringValue)]; decoded.textColor = NSColor.secondaryLabelColor; decoded.font = [NSFont systemFontOfSize:11];
             f.toolTip = VIMLocalized(@"fw.identity.eax-tip", @"Hex value from CPUID leaf 1, exactly 8 digits. The VM passes its family, model and stepping to Windows.");
@@ -350,17 +314,13 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     NSStackView *sources = [NSStackView stackViewWithViews:@[[NSButton buttonWithTitle:VIMLocalized(@"fw.identity.load", @"Load from File…") target:self action:@selector(loadIdentity:)],
                                                             [NSButton buttonWithTitle:VIMLocalized(@"fw.identity.read-other", @"Read from Another VM…") target:self action:@selector(readOtherVM:)],
                                                             [NSButton buttonWithTitle:VIMLocalized(@"fw.identity.read-running-button", @"Read from Running VM…") target:self action:@selector(readRunningVM:)]]]; sources.spacing = 8;
-    [rows addObject:@[NSGridCell.emptyContentView, sources]];
-    NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 10; g.rowSpacing = 8;
+    NSGridView *g = [NSGridView gridViewWithViews:rows]; g.columnSpacing = 12; g.rowSpacing = 8; g.rowAlignment = NSGridRowAlignmentFirstBaseline;
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
-    g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
-    NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.identity.title", @"Hardware identifiers");
-    a.informativeText = VIMLocalized(@"fw.identity.detail", @"The file is created by pc-kennungen.ps1 on the old PC. Empty fields keep the VM default. Windows and programs may ask to be activated again after a change. The CPU template is a QEMU CPU model as in UTM (for example Skylake-Client): name, family, model, stepping and instruction sets follow it. From CPUID leaf 1 the VM uses family, model and stepping from EAX and the instruction set bits from ECX and EDX (SSE, AVX, AES and so on); EBX belongs to the VM.");
-    a.accessoryView = g; [a addButtonWithTitle:VIMLocalized(@"fw.save", @"Save")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
-    [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
-        self.identityFields = nil;
-        if (self.identityObserver) { [NSNotificationCenter.defaultCenter removeObserver:self.identityObserver]; self.identityObserver = nil; }
-        if (r != NSAlertFirstButtonReturn) return;
+    NSStackView *content = [NSStackView stackViewWithViews:@[Note(VIMLocalized(@"fw.identity.detail", @"Empty fields keep the VM default. Windows and programs may ask to be activated again after a change. pc-kennungen.ps1 creates the file for “Load from File” on the old PC."), 560), sources, g]];
+    content.orientation = NSUserInterfaceLayoutOrientationVertical; content.alignment = NSLayoutAttributeLeading; content.spacing = 16;
+    VIMConfigurationSheet *sheet = [[VIMConfigurationSheet alloc] initWithTitle:VIMLocalized(@"fw.identity.title", @"Hardware identifiers") content:content];
+    __weak typeof(self) weakSelf = self;
+    sheet.save = ^BOOL(NSWindow *window) {
         NSMutableDictionary *changes = [NSMutableDictionary dictionary]; NSMutableArray *bad = [NSMutableArray array];
         for (NSString *key in keys) {
             NSString *v = [fields[key].stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -369,14 +329,15 @@ static NSTextField *Label(NSString *s, BOOL heading) {
             if (mac ? v.length && !VIMNetworkMACAddressIsValid(v) : !VIMFWIdentityValid(key, v)) [bad addObject:Name(key)];
             else if (![v isEqual:Text(c, key, @"")]) changes[key] = v;
         }
-        if (bad.count) {
-            // Erst nach dem Schliessen dieses Blatts, sonst zeigt macOS das naechste nicht an.
-            dispatch_async(dispatch_get_main_queue(), ^{
-                NSAlert *w = [NSAlert new]; w.messageText = VIMLocalized(@"fw.identity.nothing-saved", @"Nothing was saved");
-                w.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.identity.invalid", @"Invalid: %@. Use at most 64 characters without accents. The CPU template must be a QEMU CPU model of the runtime (for example Skylake-Client, Haswell, Westmere). The disk serial number holds at most 20 characters because SATA, NVMe and VirtIO transfer no more, the CPU model at most 48. CPUID fields are exactly 8 hex digits."), [bad componentsJoinedByString:@", "]];
-                [w beginSheetModalForWindow:self.window completionHandler:nil];
-            });
-        } else if (changes.count) self.commit(changes);
+        if (!bad.count) return !changes.count || weakSelf.commit(changes);
+        NSAlert *w = [NSAlert new]; w.messageText = VIMLocalized(@"fw.identity.nothing-saved", @"Nothing was saved");
+        w.informativeText = [NSString stringWithFormat:VIMLocalized(@"fw.identity.invalid", @"Invalid: %@. Use at most 64 characters without accents. The CPU template must be a QEMU CPU model of the runtime (for example Skylake-Client, Haswell, Westmere). The disk serial number holds at most 20 characters because SATA, NVMe and VirtIO transfer no more, the CPU model at most 48. CPUID fields are exactly 8 hex digits."), [bad componentsJoinedByString:@", "]];
+        [w beginSheetModalForWindow:window completionHandler:nil]; return NO;
+    };
+    self.identitySheet = sheet;
+    [self.window beginSheet:sheet.window completionHandler:^(NSModalResponse r) {
+        self.identityFields = nil; self.identitySheet = nil;
+        if (self.identityObserver) { [NSNotificationCenter.defaultCenter removeObserver:self.identityObserver]; self.identityObserver = nil; }
     }];
 }
 /// Liest die Kennungen aus der Konfiguration einer UTM- oder VMware-VM. Die VM muss nicht laufen, ihre Platte bleibt unberührt.

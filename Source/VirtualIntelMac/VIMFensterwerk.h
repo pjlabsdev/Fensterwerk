@@ -36,8 +36,18 @@ NSSet<NSString *> *VIMFWRemoteKeys(void);
 + (void)chooseForWindow:(NSWindow *)window;
 @end
 
+/// Befehle der Seiten „Claude“ und „Umzug und Sicherung“, auch fuer die Menueleiste.
 @interface VIMFWPane : NSObject
-+ (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)values running:(BOOL)running
-                    window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;
+@property VIMMachine *machine;
+- (instancetype)initWithWindow:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;
+/// Zeile mit der Zahl der Rechte ohne Rueckfrage, oder nil.
+- (nullable NSString *)rightsSummary;
+/// Name und Wert der gesetzten Kennungen, dazu immer Hersteller, Modell und Seriennummer.
+- (NSArray<NSArray<NSString *> *> *)identitySummary:(NSDictionary *)configuration;
+- (void)editRights:(nullable id)sender;
+- (void)copyMCP:(nullable id)sender;
+- (void)export:(nullable id)sender;
+- (void)showProtocol:(nullable id)sender;
+- (void)editIdentity:(nullable id)sender;
 @end
 NS_ASSUME_NONNULL_END

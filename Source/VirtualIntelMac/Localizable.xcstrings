@@ -1045,24 +1045,6 @@
         }
       }
     },
-    "app.get-help-from-community": {
-      "comment": "AppDelegate.m: Get Help from Community",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hilfe aus der Community"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Get Help from Community"
-          }
-        }
-      }
-    },
     "app.help": {
       "comment": "AppDelegate.m: Help",
       "extractionState": "manual",
@@ -1472,24 +1454,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fensterwerk needs to run natively on this Apple silicon Mac. Quit the app, select it in Finder, and choose File → Get Info. Turn off “Open using Rosetta”, then open the app again."
-          }
-        }
-      }
-    },
-    "app.virtual-intel-mac-project": {
-      "comment": "AppDelegate.m: Virtual Intel Mac Project",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fensterwerk-Projekt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fensterwerk Project"
           }
         }
       }
@@ -10632,24 +10596,6 @@
         }
       }
     },
-    "library.remove.named": {
-      "comment": "File menu; argument is the user-provided virtual machine name.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ entfernen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove “%@”"
-          }
-        }
-      }
-    },
     "library.rename": {
       "comment": "VIMLibraryViewController.m: Rename…",
       "extractionState": "manual",
@@ -11809,13 +11755,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopp …"
+            "value": "Ausschalten …"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop…"
+            "value": "Power Off…"
           }
         }
       }
@@ -14192,24 +14138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow the installer’s onscreen instructions and select Macintosh HD as the destination."
-          }
-        }
-      }
-    },
-    "session.force-stop": {
-      "comment": "VIMSession.m: Force Stop…",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopp erzwingen …"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Force Stop…"
           }
         }
       }
@@ -18012,44 +17940,8 @@
         }
       }
     },
-    "settings.changes-take-effect-the-next-time-the-virtual-mac-starts": {
-      "comment": "VIMMachineSettings.m: Changes take effect the next time the virtual Mac starts.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt ab dem nächsten Start der VM."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes take effect the next time the VM starts."
-          }
-        }
-      }
-    },
     "settings.changes-take-effect-the-next-time-this-mac-starts": {
       "comment": "VIMMachineSettings.m: Changes take effect the next time this Mac starts.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt ab dem nächsten Start dieser VM."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes take effect the next time this VM starts."
-          }
-        }
-      }
-    },
-    "settings.changes-take-effect-the-next-time-this-virtual-mac-starts": {
-      "comment": "VIMMachineSettings.m: Changes take effect the next time this virtual Mac starts.",
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -18080,24 +17972,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose Image…"
-          }
-        }
-      }
-    },
-    "settings.click-inside-this-mac-to-use-its-mouse-and-mac": {
-      "comment": "VIMMachineSettings.m: Click inside this Mac to use its mouse and Mac keyboard. Press Command–Option to release them.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In diese VM klicken, um Maus und Mac-Tastatur darin zu nutzen. Command-Option gibt sie wieder frei."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click inside this VM to use its mouse and Mac keyboard. Press Command–Option to release them."
           }
         }
       }
@@ -18134,24 +18008,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connect Image…"
-          }
-        }
-      }
-    },
-    "settings.connect-iso-cdr-toast-or-unencrypted-dmg-images-disconnect-a": {
-      "comment": "VIMMachineSettings.m: Connect ISO, CDR, Toast or unencrypted DMG images. Disconnect a drive’s current image before replacing it.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ISO-, CDR-, Toast- oder unverschlüsselte DMG-Abbilder verbinden. Vor dem Wechsel das aktuelle Abbild des Laufwerks trennen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect ISO, CDR, Toast or unencrypted DMG images. Disconnect a drive’s current image before replacing it."
           }
         }
       }
@@ -18264,42 +18120,6 @@
         }
       }
     },
-    "settings.cpu.auto-tier3-aot": {
-      "comment": "VIMMachineSettings.m: Automatically optimize AOT cache (Tier-3 LLVM) when shut down, idle, and plugged in",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AOT-Cache automatisch optimieren (Tier-3 LLVM), wenn die VM aus, der Mac unbenutzt und am Netzteil ist"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatically optimize AOT cache (Tier-3 LLVM) when shut down, idle, and plugged in"
-          }
-        }
-      }
-    },
-    "settings.cpu.auto-tier3-aot.caption": {
-      "comment": "VIMMachineSettings.m: Runs at background priority on Priority Executables and their companion/imported DLLs. Stops immediately if the VM launches, power is unplugged, or you resume using your Mac.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bearbeitet mit niedriger Priorität die bevorzugten Programme und ihre DLLs. Endet sofort, wenn die VM startet, das Netzteil abgezogen oder der Mac wieder benutzt wird."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runs at background priority on Priority Executables and their companion/imported DLLs. Stops immediately if the VM launches, power is unplugged, or you resume using your Mac."
-          }
-        }
-      }
-    },
     "settings.cpu.backend.hvf": {
       "extractionState": "manual",
       "localizations": {
@@ -18368,24 +18188,6 @@
         }
       }
     },
-    "settings.cpu.tier3-hot-prompts": {
-      "comment": "VIMMachineSettings.m: Suggest Tier-3 LLVM boost from Performance Monitor icon for sustained high-CPU apps",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tier-3-LLVM-Beschleunigung über das Symbol der Leistungsanzeige vorschlagen, wenn Programme dauerhaft viel CPU brauchen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suggest Tier-3 LLVM boost from Performance Monitor icon for sustained high-CPU apps"
-          }
-        }
-      }
-    },
     "settings.description": {
       "comment": "VIMMachineSettings.m: Description:",
       "extractionState": "manual",
@@ -18418,42 +18220,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disconnected"
-          }
-        }
-      }
-    },
-    "settings.disk-capacity-disk-file-space-on-this-mac": {
-      "comment": "VIMMachineSettings.m: Disk capacity: %@\nDisk file space on this Mac: %@",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plattengröße: %@\nPlatz der Plattendatei auf diesem Mac: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disk capacity: %@\nDisk file space on this Mac: %@"
-          }
-        }
-      }
-    },
-    "settings.disk-capacity-is-set-when-the-mac-is-created-the": {
-      "comment": "VIMMachineSettings.m: Disk capacity is set when the Mac is created. The disk grows on demand up to that capacity.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Plattengröße wird beim Anlegen der VM festgelegt. Die Platte wächst bei Bedarf bis zu dieser Größe."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disk capacity is set when the VM is created. The disk grows on demand up to that capacity."
           }
         }
       }
@@ -18692,24 +18458,6 @@
         }
       }
     },
-    "settings.hardware-categories": {
-      "comment": "VIMMachineSettings.m: Hardware categories",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardwarebereiche"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardware categories"
-          }
-        }
-      }
-    },
     "settings.host-only-network": {
       "comment": "VIMMachineSettings.m: Host-Only Network",
       "extractionState": "manual",
@@ -18724,24 +18472,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Host-Only Network"
-          }
-        }
-      }
-    },
-    "settings.inside-the-virtual-mac-also-allow-access-in-system-preferences": {
-      "comment": "VIMMachineSettings.m: Inside the virtual Mac, also allow access in System Preferences → Security & Privacy → Privacy → Microphone.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In der VM zusätzlich unter „Systemeinstellungen“ → „Sicherheit“ → „Privatsphäre“ → „Mikrofon“ den Zugriff erlauben."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inside the VM, also allow access in System Preferences → Security & Privacy → Privacy → Microphone."
           }
         }
       }
@@ -18814,24 +18544,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location:"
-          }
-        }
-      }
-    },
-    "settings.mac": {
-      "comment": "VIMMachineSettings.m: MAC:",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MAC:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MAC:"
           }
         }
       }
@@ -18922,24 +18634,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "More Space"
-          }
-        }
-      }
-    },
-    "settings.mouse-keyboard": {
-      "comment": "VIMMachineSettings.m: Mouse & Keyboard:",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maus und Tastatur:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mouse & Keyboard:"
           }
         }
       }
@@ -19375,24 +19069,6 @@
         }
       }
     },
-    "settings.resolution-changes-take-effect-the-next-time-this-mac-starts": {
-      "comment": "VIMMachineSettings.m: Resolution changes take effect the next time this Mac starts. The scaling filter applies immediately.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Auflösung gilt ab dem nächsten Start dieser VM. Der Skalierungsfilter gilt sofort."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolution changes take effect the next time this VM starts. The scaling filter applies immediately."
-          }
-        }
-      }
-    },
     "settings.restart-to-change-the-bridge-interface": {
       "comment": "VIMMachineSettings.m: Restart to change the bridge interface",
       "extractionState": "manual",
@@ -19533,24 +19209,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared Network (Recommended)"
-          }
-        }
-      }
-    },
-    "settings.sharing-categories": {
-      "comment": "VIMMachineSettings.m: Sharing categories",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freigabebereiche"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing categories"
           }
         }
       }
@@ -19717,60 +19375,6 @@
         }
       }
     },
-    "settings.this-mac": {
-      "comment": "VIMMachineSettings.m: This Mac",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Mac"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac"
-          }
-        }
-      }
-    },
-    "settings.this-mac-has-lu-logical-processors-and-llu-gb-of": {
-      "comment": "VIMMachineSettings.m: This Mac has %lu logical processors and %llu GB of memory. Leave resources available for other apps.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Mac hat %lu logische Prozessoren und %llu GB Arbeitsspeicher. Für andere Apps etwas übrig lassen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac has %lu logical processors and %llu GB of memory. Leave resources available for other apps."
-          }
-        }
-      }
-    },
-    "settings.this-mac-s-access": {
-      "comment": "VIMMachineSettings.m: This Mac’s Access…",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zugriff dieses Macs …"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac’s Access…"
-          }
-        }
-      }
-    },
     "settings.total-size": {
       "comment": "VIMMachineSettings.m: Total size\n%@",
       "extractionState": "manual",
@@ -19911,78 +19515,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uses the built-in guest tools. Start the VM and sign in first."
-          }
-        }
-      }
-    },
-    "settings.virtual-mac": {
-      "comment": "VIMMachineSettings.m: Virtual Mac",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "VM"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "VM"
-          }
-        }
-      }
-    },
-    "settings.virtual-mac-s-access": {
-      "comment": "VIMMachineSettings.m: Virtual Mac’s Access…",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zugriff der VM …"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "VM’s Access…"
-          }
-        }
-      }
-    },
-    "settings.vmware-shared-folders": {
-      "comment": "VIMMachineSettings.m: Shared Folders",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinsame Ordner"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared Folders"
-          }
-        }
-      }
-    },
-    "settings.which-mac-to-connect-to": {
-      "comment": "VIMMachineSettings.m: Which Mac to connect to",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ziel der Verbindung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Which Mac to connect to"
           }
         }
       }
@@ -25457,13 +24989,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt der VM eine virtuelle ACPI-Batterie mit Netzteil, die dem Zustand dieses Macs folgt. Gilt ab dem nächsten Start dieser VM."
+            "value": "Zeigt der VM eine virtuelle ACPI-Batterie mit Netzteil, die dem Zustand dieses Macs folgt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exposes a virtual ACPI battery and AC adapter mirroring your Mac’s power status. Changes take effect the next time this VM starts."
+            "value": "Exposes a virtual ACPI battery and AC adapter mirroring your Mac’s power status."
           }
         }
       }
@@ -26571,13 +26103,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die neue VM ist aus. Vor dem ersten Start lassen sich in ihren Einstellungen auf der Seite „Fensterwerk“ die Hardwarekennungen des alten PCs laden."
+            "value": "Die neue VM ist aus. Vor dem ersten Start lassen sich in ihren Einstellungen auf der Seite „Umzug und Sicherung“ die Hardwarekennungen des alten PCs laden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Fensterwerk” page of its settings."
+            "value": "The new VM is off. Before starting it for the first time, you can load the old PC’s hardware identifiers on the “Transfer & Backup” page of its settings."
           }
         }
       }
@@ -27086,24 +26618,6 @@
         }
       }
     },
-    "fw.pane.disk-bus": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plattenanschluss:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disk connection:"
-          }
-        }
-      }
-    },
     "fw.pane.ahci": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -27230,24 +26744,6 @@
         }
       }
     },
-    "fw.pane.network": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Netzwerk:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Network:"
-          }
-        }
-      }
-    },
     "fw.pane.isolate": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -27262,24 +26758,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Isolate: no access to the Mac, home network or internet"
-          }
-        }
-      }
-    },
-    "fw.pane.exchange": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Austausch:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exchange:"
           }
         }
       }
@@ -27464,78 +26942,6 @@
         }
       }
     },
-    "fw.pane.move": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Umziehen:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move:"
-          }
-        }
-      }
-    },
-    "fw.pane.identity": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardwarekennungen …"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardware Identifiers…"
-          }
-        }
-      }
-    },
-    "fw.pane.identity-count": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lu eigene Kennungen gesetzt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lu custom identifiers set."
-          }
-        }
-      }
-    },
-    "fw.pane.identity-hint": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für den Umzug eines eigenen PCs: Hersteller, Modell, Seriennummern, UUID, MAC-Adresse, CPU-Modell und CPUID Leaf 1."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For moving a PC you own: manufacturer, model, serial numbers, UUID, MAC address, CPU model and CPUID leaf 1."
-          }
-        }
-      }
-    },
     "fw.pane.move-hint": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -27550,78 +26956,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "All settings and the log are stored in the VM and move with it."
-          }
-        }
-      }
-    },
-    "fw.pane.version": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version:"
-          }
-        }
-      }
-    },
-    "fw.pane.unknown": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unbekannt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unknown"
-          }
-        }
-      }
-    },
-    "fw.pane.running": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die VM läuft. Hardware und Austausch lassen sich erst nach dem Herunterfahren ändern."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The VM is running. Shut it down to change hardware and sharing."
-          }
-        }
-      }
-    },
-    "fw.pane.next-start": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Einstellungen gelten ab dem nächsten Start der VM."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "These settings apply from the next start of the VM."
           }
         }
       }
@@ -27741,13 +27075,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Die CPU-Vorlage ist ein QEMU-CPU-Modell wie in UTM (zum Beispiel Skylake-Client): Name, Family, Model, Stepping und Befehlssätze folgen ihm. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX sowie die Befehlssatz-Bits aus ECX und EDX (SSE, AVX, AES und so weiter); EBX gehört zur VM."
+            "value": "Leere Felder behalten die Vorgabe der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Die Datei für „Aus Datei laden“ erzeugt pc-kennungen.ps1 auf dem alten PC."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file is created by pc-kennungen.ps1 on the old PC. Empty fields keep the VM default. Windows and programs may ask to be activated again after a change. The CPU template is a QEMU CPU model as in UTM (for example Skylake-Client): name, family, model, stepping and instruction sets follow it. From CPUID leaf 1 the VM uses family, model and stepping from EAX and the instruction set bits from ECX and EDX (SSE, AVX, AES and so on); EBX belongs to the VM."
+            "value": "Empty fields keep the VM default. Windows and programs may ask to be activated again after a change. pc-kennungen.ps1 creates the file for “Load from File” on the old PC."
           }
         }
       }
@@ -29325,13 +28659,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "IDE passt zu allen gekauften XP-CDs. AHCI (ICH9) nur wählen, wenn in XP Treiber für ICH7 bis ICH10 installiert sind (zum Beispiel Integral Edition). Gilt ab dem nächsten Start."
+            "value": "IDE passt zu allen gekauften XP-CDs. AHCI (ICH9) nur wählen, wenn in XP Treiber für ICH7 bis ICH10 installiert sind (zum Beispiel Integral Edition)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition). Changes apply on next start."
+            "value": "IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition)."
           }
         }
       }
@@ -32590,6 +31924,348 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connect"
+          }
+        }
+      }
+    },
+    "category.system": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        }
+      }
+    },
+    "category.display": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeige"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        }
+      }
+    },
+    "category.storage": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicher"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
+          }
+        }
+      }
+    },
+    "category.input": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        }
+      }
+    },
+    "category.transfer": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umzug und Sicherung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer & Backup"
+          }
+        }
+      }
+    },
+    "settings.next-start": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt ab dem nächsten Start."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies from the next start."
+          }
+        }
+      }
+    },
+    "settings.shut-down-to-change": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Ändern die VM herunterfahren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shut down the VM to change this."
+          }
+        }
+      }
+    },
+    "settings.exchange-without-tools": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne VMware Tools"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without VMware Tools"
+          }
+        }
+      }
+    },
+    "settings.claude-access": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugriff:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access:"
+          }
+        }
+      }
+    },
+    "settings.claude-connection": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection:"
+          }
+        }
+      }
+    },
+    "settings.claude-connection-hint": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Eintrag in die MCP-Konfiguration der Claude-App einfügen. Er ist für alle VMs gleich."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the entry into the MCP configuration of the Claude app. It is the same for all VMs."
+          }
+        }
+      }
+    },
+    "settings.whole-vm": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganze VM"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole VM"
+          }
+        }
+      }
+    },
+    "settings.edit": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit…"
+          }
+        }
+      }
+    },
+    "settings.identity-purpose": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für den Umzug eines eigenen PCs in eine VM."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For moving a PC you own into a VM."
+          }
+        }
+      }
+    },
+    "settings.pages": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seiten der Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings pages"
+          }
+        }
+      }
+    },
+    "fw.identity.group-pc": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer"
+          }
+        }
+      }
+    },
+    "fw.identity.group-devices": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platte und Netzwerk"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk and network"
+          }
+        }
+      }
+    },
+    "fw.identity.group-cpu": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prozessor"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processor"
+          }
+        }
+      }
+    },
+    "app.manual": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anleitung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
           }
         }
       }

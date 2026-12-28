@@ -968,9 +968,9 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         NSString *fwRestartTitle=self.supportsSeaBIOSBootMenu?
             VIMLocalized(@"menu.restart-to-bios-boot-menu", @"Restart to BIOS Boot Menu…"):
             VIMLocalized(@"menu.restart-to-uefi-firmware", @"Restart to UEFI Firmware…");
-        NSArray *titles=@[VIMLocalized(@"menu.shut-down", @"Shut Down"),VIMLocalized(@"menu.reset", @"Reset…"),fwRestartTitle,VIMLocalized(@"session.force-stop", @"Force Stop…")];
-        NSArray *actions=@[NSStringFromSelector(@selector(shutdown:)),NSStringFromSelector(@selector(resetMachine:)),NSStringFromSelector(@selector(bootToUEFIFirmware:)),NSStringFromSelector(@selector(forceStop:))];
-        for(NSUInteger i=0;i<titles.count;i++){NSMenuItem *item=[[NSMenuItem alloc] initWithTitle:titles[i] action:NSSelectorFromString(actions[i]) keyEquivalent:@""];item.target=self;if(item.action==@selector(bootToUEFIFirmware:))item.hidden=!self.supportsFirmwareBootMenu;[menu addItem:item];}
+        NSArray *titles=@[VIMLocalized(@"menu.shut-down", @"Shut Down"),VIMLocalized(@"menu.stop", @"Power Off…"),VIMLocalized(@"menu.reset", @"Reset…"),fwRestartTitle],*commands=@[@"shutdown",@"stop",@"reset",@"firmware"];
+        NSArray *actions=@[NSStringFromSelector(@selector(shutdown:)),NSStringFromSelector(@selector(forceStop:)),NSStringFromSelector(@selector(resetMachine:)),NSStringFromSelector(@selector(bootToUEFIFirmware:))];
+        for(NSUInteger i=0;i<titles.count;i++){NSMenuItem *item=[[NSMenuItem alloc] initWithTitle:titles[i] action:NSSelectorFromString(actions[i]) keyEquivalent:@""];item.target=self;item.image=VIMCommandImage(commands[i],titles[i]);if(item.action==@selector(bootToUEFIFirmware:))item.hidden=!self.supportsFirmwareBootMenu;[menu addItem:item];}
         if([self supportsRelativeMouse]) {
             [menu addItem:NSMenuItem.separatorItem];
             NSMenuItem *relativeMouse=[[NSMenuItem alloc] initWithTitle:VIMLocalized(@"session.relative-mouse-for-games", @"Relative Mouse (for Games)") action:@selector(toggleRelativeMouse:) keyEquivalent:@"m"];
@@ -1297,6 +1297,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     for(VIMSession *session in sessions.allValues)if(session.task.running||session.networkStarting)return YES;
     return NO;
 }
+- (VIMMachine *)currentMachine {return self.machine;}
++ (VIMSession *)sessionForMachine:(VIMMachine *)machine {return sessions[SessionKey(machine)];}
 + (BOOL)isRunningMachine:(VIMMachine *)machine {
     return sessions[SessionKey(machine)].task.running;
 }
@@ -3200,8 +3202,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     }
     if([command[@"Action"] isEqual:@"configuration"]) {
         NSString *pane=command[@"Pane"];
-        if(![@[@"General",@"Graphics",@"Network",@"Sound",@"File Sharing",@"Remote Login",@"Clipboard"] containsObject:pane]){finish(@{@"Error":@"Choose a supported configuration pane."});return;}
-        [VIMMachineSettings showForMachine:self.machine section:[@[@"File Sharing",@"Remote Login",@"Clipboard"] containsObject:pane]?@"Sharing":([pane isEqual:@"General"]?@"General":@"Hardware") category:pane window:self.window];
+        if(![@[@"General",@"System",@"Display",@"Storage",@"Network",@"Sound",@"Input",@"Sharing",@"Claude",@"Transfer",@"Graphics",@"File Sharing",@"Remote Login",@"Clipboard"] containsObject:pane]){finish(@{@"Error":@"Choose a supported configuration pane."});return;}
+        [VIMMachineSettings showForMachine:self.machine page:pane window:self.window];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,200*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
             NSError *error=nil;BOOL saved=[VIMMachineSettings captureForMachine:self.machine toURL:[NSURL fileURLWithPath:[self.diagnosticDirectory stringByAppendingPathComponent:@"Configuration.png"]] error:&error];
             finish(error?@{@"Error":error.localizedDescription}:@{@"Captured":@(saved)});
@@ -5561,7 +5563,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 - (void)toggleAutoFitResolution:(id)sender {
     if(self.machine.windowsGuest)[self commitSharingEdit:VIMSharingPreferenceEdit(@"AutoFitEnabled",nil)];
 }
-- (void)showOpticalSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"CD/DVD" window:self.window];}
+- (void)showOpticalSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"CD/DVD" window:self.window];}
 - (void)copyGuestIPAddress:(NSMenuItem *)sender {
     // The menu may have stayed open through a network change. Never copy a
     // stale address or a non-address represented object from another action.
@@ -6049,7 +6051,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
         }];
     }];
 }
-- (void)showNetworkSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"Network" window:self.window];}
+- (void)showNetworkSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"Network" window:self.window];}
 - (void)updateClipboardForBoot:(NSString *)boot {
     [self updateBridgeForBoot:boot displayPowerOnly:YES];
     [self updateBridgeForBoot:boot displayPowerOnly:NO];
@@ -6190,8 +6192,8 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
         [NSURLQueryItem queryItemWithName:@"vm" value:[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@""]];
     [NSWorkspace.sharedWorkspace openURL:URL.URL];
 }
-- (void)showCPUSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"CPU & Memory" window:self.window];}
-- (void)showDiskSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"Hard Disk" window:self.window];}
+- (void)showCPUSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"CPU & Memory" window:self.window];}
+- (void)showDiskSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"Hard Disk" window:self.window];}
 + (void)chooseOpticalMediaForMachine:(VIMMachine *)machine window:(NSWindow *)window {
     [self chooseImageForMachine:machine slot:NSNotFound window:window];
 }
@@ -6514,11 +6516,11 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
         startDownload([NSURL URLWithString:fallbackURL],fallbackName);
     }
 }
-- (void)showSoundSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"Sound" window:self.window];}
+- (void)showSoundSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"Sound" window:self.window];}
 - (void)showMicrophoneSettings:(id)sender {[VIMMachineSettings requestMicrophoneAccessFromWindow:self.window];}
-- (void)showSharingSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Sharing" category:@"File Sharing" window:self.window];}
-- (void)showSSHSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Options" category:@"Remote Login" window:self.window];}
-- (void)showKeyboardSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine section:@"Hardware" category:@"Mouse & Keyboard" window:self.window];}
+- (void)showSharingSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"File Sharing" window:self.window];}
+- (void)showSSHSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"Remote Login" window:self.window];}
+- (void)showKeyboardSettings:(id)sender {[VIMMachineSettings showForMachine:self.machine page:@"Mouse & Keyboard" window:self.window];}
 - (void)takeScreenshot:(id)sender {
     NSSavePanel *panel=[NSSavePanel savePanel];panel.allowedContentTypes=@[UTTypePNG];panel.nameFieldStringValue=[self.machine.name stringByAppendingString:@".png"];
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){

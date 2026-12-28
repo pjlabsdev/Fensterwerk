@@ -13,7 +13,7 @@
 #import "VIMNewMachineWindow.h"
 
 @interface NSWindowController (DiskSettingsLocalizationProbe)
-- (NSView *)hardware;
+- (NSView *)storagePage;
 - (void)render;
 @end
 
@@ -270,15 +270,14 @@ int main(int argc, const char *argv[]) {
             }
             NSWindowController *settings = [[NSClassFromString(@"VIMConfigurationWindow") alloc] initWithWindow:nil];
             [settings setValue:alpha forKey:@"machine"];
-            [settings setValue:@5 forKey:@"hardwareIndex"];
-            NSView *diskPane = [settings hardware];
+            NSView *diskPane = [settings storagePage];
             NSButton *reclaim = MaintenanceButton(diskPane, -1), *compress = MaintenanceButton(diskPane, 1);
             Check([reclaim.title isEqual:german ? @"Platz freigeben …" : @"Reclaim Space…"], @"Disk space reclamation action was not localized");
             Check([compress.title isEqual:german ? @"Komprimieren …" : @"Compress…"], @"Disk compression action was not localized");
             Check(reclaim.enabled && compress.enabled, @"Localization changed disk maintenance availability");
             settings.window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,640,400)
                 styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-            [settings setValue:@"General" forKey:@"section"];
+            [settings setValue:@"General" forKey:@"page"];
             [settings render];[settings.window.contentView layoutSubtreeIfNeeded];
             NSView *storageBar=StorageBar(settings.window.contentView);
             Check(storageBar&&storageBar.clipsToBounds&&storageBar.layer.masksToBounds&&storageBar.layer.cornerRadius==4,

@@ -10,14 +10,14 @@ Windows-Programme für Intel-PCs auf Macs mit Apple-Chip. Eine native macOS-App 
 
 Fensterwerk ist ein Fork von [ChimeraVM (AotianNeo)](https://github.com/AotianNeo/VirtualIntelMacOnAppleSilicon), das auf [Virtual Intel Mac (nfzerox)](https://github.com/nfzerox/VirtualIntelMacOnAppleSilicon) aufbaut. Die technische Grundlage stammt von dort. Fensterwerk steht in keiner Verbindung zu den Ursprungsprojekten; Fehler bitte hier melden, nicht dort.
 
-Eigene Ergänzungen, einstellbar je VM auf der Seite „Fensterwerk“:
+Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 
-- Plattenanschluss (SATA, NVMe, VirtIO), Grafikkarte und feste Auflösung
-- Netz abschotten
+- Plattenanschluss (SATA, NVMe, VirtIO) unter „Speicher“, Grafikkarte und feste Auflösung unter „Anzeige“
+- Netz abschotten unter „Netzwerk“
 - Hardwarekennungen je VM für den [Umzug eines eigenen PCs](docs/pc-umzug.md)
-- Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst
-- Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM („Rechte…“)
-- Änderungsprotokoll und Export; beides liegt in der VM
+- Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst unter „Freigabe“
+- Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
+- Änderungsprotokoll und Export unter „Umzug und Sicherung“; das Protokoll liegt in der VM
 
 Ordner, Zwischenablage und MCP brauchen die Xcode-Befehlszeilentools. Bundle-ID: `dev.pjlabs.fensterwerk`. VMs im Format `.vintelmac` und die Bibliothek sind mit den Ursprungsprojekten kompatibel. Eine VM darf immer nur in einer App laufen.
 

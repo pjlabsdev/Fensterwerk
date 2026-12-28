@@ -26,6 +26,9 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 
 @interface VIMSession : NSWindowController <NSMenuItemValidation>
 @property(nonatomic, readonly) NSString *machineIdentifier;
+@property(nonatomic, readonly) VIMMachine *currentMachine;
+/// The open session of a VM, running or stopped, or nil.
++ (nullable VIMSession *)sessionForMachine:(VIMMachine *)machine;
 @property(nonatomic, readonly) BOOL retinaEnabled;
 @property(nonatomic, readonly) NSString *displayMode;
 @property(nonatomic, readonly) BOOL supportsRetinaDisplay;
