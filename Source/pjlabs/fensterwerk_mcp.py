@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Fensterwerk-MCP (PJ Labs): MCP-Server (stdio) fuer Fensterwerk- und ChimeraVM-Maschinen.
 Nutzt nur lokale Unix-Sockets: ChimeraVM-Debug, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
-Ohne Rueckfrage: Liste, Status, Start, Pause/Weiter, Bildschirmfoto. Alles andere fragt per macOS-Dialog."""
+Ohne Rueckfrage: Liste, Status, Start, Pause/Weiter, Bildschirmfoto. Alles andere fragt per macOS-Dialog,
+ausser der Nutzer hat das Recht fuer diese VM dauerhaft erteilt."""
 import base64, json, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 # (Name, Pfad, Bundle-ID); Fensterwerk zuerst, ChimeraVM nur, wenn es gerade laeuft oder allein installiert ist
 APPS = [(n, os.path.expanduser(p), b) for n, p, b in (('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk'),
                                                        ('ChimeraVM', '~/Applications/ChimeraVM.app', 'com.aotianneo.chimeravm'))]
 MAXW, OUTMAX = 1440, 60000
-grants, shots = {}, {}
+shots = {}
 READ = {'vm_status', 'vm_screenshot', 'vm_config', 'vm_protocol'}  # genügt „Nur ansehen“
 current = ['']
 
@@ -91,19 +92,49 @@ def agent_ok(vm):
     except Err: return False
 
 # ---------- Rueckfrage ----------
+# Dauerhafte Rechte gelten nur auf diesem Mac und je VM. Sie liegen bewusst nicht im VM-Paket.
+# Vergeben kann sie nur der Nutzer: hier im Dialog oder in Fensterwerk unter "Rechte...".
+RIGHTS = os.path.expanduser('~/Library/Application Support/Fensterwerk/mcp-rechte.json')
+KINDS = {'bedienen': 'Maus und Tastatur bedienen', 'lesen': 'Dateien in Windows lesen', 'schreiben': 'Dateien in Windows schreiben',
+         'powershell': 'PowerShell mit vollen Systemrechten ausführen', 'einstellen': 'Einstellungen der VM ändern',
+         'einrichten': 'Windows für den Austausch einrichten', 'aus': 'Windows herunterfahren'}
+
+def rights():
+    try:
+        fd = os.open(RIGHTS, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd) as f:
+            st = os.fstat(f.fileno())
+            if st.st_uid != os.getuid() or st.st_mode & 0o022: return {}
+            d = json.load(f)
+        return {k: [x for x in v if x in KINDS] for k, v in d.items() if isinstance(v, list)} if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+
+def grant(vm, kind):
+    d = rights(); d[vm['id']] = sorted(set(d.get(vm['id'], [])) | {kind})
+    os.makedirs(os.path.dirname(RIGHTS), mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(RIGHTS))
+    with os.fdopen(fd, 'w') as f: json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, RIGHTS)
+    try: debug({'op': 'note', 'vm': vm['id'], 'text': 'Recht für Claude dauerhaft erteilt: ' + KINDS[kind]})
+    except Err: pass
+
 SCRIPT = '''on run argv
- set r to display dialog (item 1 of argv) with title "Fensterwerk-MCP" buttons {"Ablehnen", "15 Minuten erlauben", "Einmal erlauben"} default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
+ set b to {"Ablehnen", "Einmal erlauben"}
+ if (item 2 of argv) is "1" then set b to {"Ablehnen", "Immer erlauben", "Einmal erlauben"}
+ set r to display dialog (item 1 of argv) with title "Fensterwerk: Claude" buttons b default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
  if gave up of r then return "timeout"
  return button returned of r
 end run'''
 
 def confirm(vm, kind, what, detail=''):
-    key = (vm['id'], kind)
-    if grants.get(key, 0) > time.time(): return
+    """kind aus KINDS darf dauerhaft erlaubt werden, alles andere fragt jedes Mal."""
+    if kind in rights().get(vm['id'], []): return
     if len(detail) > 1200: detail = detail[:800] + '\n\n[... %d Zeichen ausgelassen ...]\n\n' % (len(detail) - 1100) + detail[-300:]
-    p = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, 'Claude möchte in der VM „%s“:\n\n%s%s' % (vm['name'], what, '\n\n' + detail if detail else '')], capture_output=True, text=True)
+    msg = 'Claude möchte in der VM „%s“:\n\n%s%s' % (vm['name'], what, '\n\n' + detail if detail else '')
+    if kind in KINDS: msg += '\n\n„Immer erlauben“ gilt für: %s. Widerrufen in Fensterwerk unter „Rechte…“.' % KINDS[kind]
+    p = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, msg, '1' if kind in KINDS else '0'], capture_output=True, text=True)
     a = p.stdout.strip()
-    if a == '15 Minuten erlauben': grants[key] = time.time() + 900
+    if a == 'Immer erlauben' and kind in KINDS: grant(vm, kind)
     elif a != 'Einmal erlauben':
         raise Err('Nicht ausgeführt: ' + ('keine Antwort auf die Rückfrage innerhalb von 90 Sekunden.' if a == 'timeout' else 'am Mac abgelehnt.') + ' Nicht auf anderem Weg erneut versuchen.')
 
@@ -182,14 +213,15 @@ def fw(v):
     if 'fensterwerk' not in v: raise Err('Diese Funktion gibt es nur in Fensterwerk ab 0.2.')
     return v['fensterwerk']
 
-def t_config(a): v = find(a.get('vm')); return text(dict(fw(v), name=v['name'], laeuft=bool(v.get('running'))))
+def t_config(a): v = find(a.get('vm')); return text(dict(fw(v), ohne_rueckfrage=[KINDS[k] for k in rights().get(v['id'], [])], name=v['name'], laeuft=bool(v.get('running'))))
 
 def t_set(a):
     v = find(a.get('vm')); c = fw(v); s = a['einstellungen']
     if not isinstance(s, dict) or not s: raise Err('einstellungen muss ein Objekt mit mindestens einem Wert sein.')
     bad = [k for k in s if k not in LABEL]
     if bad: raise Err('Nicht änderbar: %s. Erlaubt: %s' % (', '.join(bad), ', '.join(LABEL)))
-    confirm(v, 'einstellen', 'diese Einstellungen der VM ändern:', '\n'.join('%s: %s → %s' % (LABEL[k], c.get(k, '–'), x) for k, x in s.items()))
+    # Das Netz zu öffnen fragt immer, auch bei dauerhaftem Recht.
+    confirm(v, 'netz' if s.get('NetworkIsolated', True) is not True else 'einstellen', 'diese Einstellungen der VM ändern:', '\n'.join('%s: %s → %s' % (LABEL[k], c.get(k, '–'), x) for k, x in s.items()))
     r = debug({'op': 'configure', 'vm': v['id'], 'settings': s}, app=next(x for x in app_running() if x[0] == 'Fensterwerk'))
     return text('Gespeichert.' + (' Gilt ab dem nächsten Start der VM.' if v.get('running') or r.get('pending') else ''))
 
@@ -341,7 +373,7 @@ VM = {'vm': {'type': 'string', 'description': 'Name oder ID der VM. Kann entfall
 S = lambda d: {'type': 'string', 'description': d}
 N = lambda d: {'type': 'number', 'description': d}
 def T(fn, desc, props=None, req=(), ro=False, destr=False): return (fn, {'description': desc, 'inputSchema': {'type': 'object', 'properties': dict(VM, **(props or {})), 'required': list(req)}, 'annotations': {'readOnlyHint': ro, 'destructiveHint': destr, 'openWorldHint': False}})
-ASK = ' Der Nutzer bestätigt am Mac in einem Dialog.'
+ASK = ' Der Nutzer bestätigt am Mac in einem Dialog, außer er hat das Recht dauerhaft erteilt.'
 TOOLS = {
  'vm_list': T(t_list, 'Listet alle virtuellen Maschinen (Fensterwerk, ChimeraVM) und ob sie laufen.', ro=True),
  'vm_status': T(t_status, 'Zustand einer VM: läuft/pausiert, Windows-Version, freier Speicher.', ro=True),

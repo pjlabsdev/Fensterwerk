@@ -421,7 +421,8 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     return [VIMFWPane viewForMachine:self.machine values:self.renderValues?:self.machine.editableConfiguration
         running:[VIMSession isRunningMachine:self.machine] window:self.window commit:^BOOL(NSDictionary *settings){
             BOOL ok=[weakSelf commitSettings:settings];
-            dispatch_async(dispatch_get_main_queue(),^{[weakSelf render];});return ok;}];
+            dispatch_async(dispatch_get_main_queue(),^{[weakSelf render];});return ok;}
+        refresh:^{dispatch_async(dispatch_get_main_queue(),^{[weakSelf render];});}];
 }
 - (NSView *)storageOverview {
     NSString *(^bytes)(uint64_t)=^NSString *(uint64_t value){return self.sizesReady?[NSByteCountFormatter stringFromByteCount:value countStyle:NSByteCountFormatterCountStyleFile]:VIMLocalized(@"settings.calculating", @"Calculating…");};
@@ -1225,7 +1226,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     self.sidebar.delegate=nil;self.sidebar.dataSource=nil;self.sidebar=nil;
     BOOL hasRestore=[self.section isEqual:@"Hardware"]&&[@[@0,@1,@3,@4,@7] containsObject:@(self.hardwareIndex)];
     BOOL fensterwerk=[self.section isEqual:@"Fensterwerk"];
-    CGFloat height=fensterwerk?500:[self.section isEqual:@"General"]?380:([self.section isEqual:@"Hardware"]?390:490);
+    CGFloat height=fensterwerk?520:[self.section isEqual:@"General"]?380:([self.section isEqual:@"Hardware"]?390:490);
     // All panes share one width; long popup titles must not resize the window.
     CGFloat width=660;
     NSRect frame=self.window.frame;CGFloat top=NSMaxY(frame);[self.window setContentSize:NSMakeSize(width,height)];frame=self.window.frame;frame.origin.y=top-NSHeight(frame);[self.window setFrame:frame display:YES];

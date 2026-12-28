@@ -121,6 +121,43 @@ static NSString *currentSource;
 - (void)dealloc { [self stop]; }
 @end
 
+#pragma mark - Rechte fuer Claude
+// Dieselbe Datei liest der MCP-Server vor jeder Aktion. Nicht im VM-Paket, damit ein Export keine Rechte mitbringt.
+@interface VIMFWRights : NSObject
+@property(class, readonly) NSArray<NSArray<NSString *> *> *all;
+@property(class, readonly) NSURL *file;
+@property(class, readonly) NSDictionary *stored;
+@end
+@implementation VIMFWRights
++ (NSArray<NSArray<NSString *> *> *)all {
+    return @[@[@"bedienen", @"Maus und Tastatur bedienen"], @[@"lesen", @"Dateien in Windows lesen"], @[@"schreiben", @"Dateien in Windows schreiben"],
+        @[@"powershell", @"PowerShell mit vollen Systemrechten ausführen"], @[@"einstellen", @"Einstellungen der VM ändern"],
+        @[@"einrichten", @"Windows für den Austausch einrichten"], @[@"aus", @"Windows herunterfahren"]];
+}
++ (NSURL *)file {
+    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
+    return [support URLByAppendingPathComponent:@"Fensterwerk/mcp-rechte.json"];
+}
++ (NSDictionary *)stored {
+    NSData *d = [NSData dataWithContentsOfURL:self.file];
+    id o = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+    return [o isKindOfClass:NSDictionary.class] ? o : @{};
+}
++ (NSArray<NSString *> *)kindsForMachine:(NSString *)identifier {
+    NSArray *v = identifier ? self.stored[identifier] : nil; NSMutableArray *out = [NSMutableArray array];
+    if ([v isKindOfClass:NSArray.class]) for (NSArray *k in self.all) if ([v containsObject:k[0]]) [out addObject:k[0]];
+    return out;
+}
++ (BOOL)setKinds:(NSArray *)kinds forMachine:(NSString *)identifier error:(NSError **)error {
+    NSMutableDictionary *d = [self.stored mutableCopy]; d[identifier] = kinds.count ? kinds : nil;
+    NSURL *f = self.file;
+    if (![NSFileManager.defaultManager createDirectoryAtURL:f.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error]) return NO;
+    NSData *j = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:error];
+    if (!j || ![j writeToURL:f options:NSDataWritingAtomic error:error]) return NO;
+    return [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0600} ofItemAtPath:f.path error:error];
+}
+@end
+
 #pragma mark - Einstellungsseite
 static NSString *Name(NSString *key) {
     static NSDictionary *n; static dispatch_once_t once;
@@ -142,7 +179,7 @@ static NSString *Shown(id v, NSString *key) {
     return [v description];
 }
 @interface VIMFWPane ()
-@property VIMMachine *machine; @property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *);
+@property VIMMachine *machine; @property(weak) NSWindow *window; @property(copy) BOOL (^commit)(NSDictionary *); @property(copy) void (^refresh)(void);
 @end
 @implementation VIMFWPane
 static NSTextField *Label(NSString *s, BOOL heading) {
@@ -164,8 +201,8 @@ static NSTextField *Label(NSString *s, BOOL heading) {
 - (void)choose:(NSPopUpButton *)b { self.commit(@{b.identifier: b.selectedItem.representedObject}); }
 - (void)toggle:(NSButton *)b { self.commit(@{b.identifier: b.state == NSControlStateValueOn ? @YES : @NO}); }
 
-+ (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)c running:(BOOL)running window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *))commit {
-    VIMFWPane *p = [VIMFWPane new]; p.machine = machine; p.window = window; p.commit = commit;
++ (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)c running:(BOOL)running window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *))commit refresh:(void (^)(void))refresh {
+    VIMFWPane *p = [VIMFWPane new]; p.machine = machine; p.window = window; p.commit = commit; p.refresh = refresh;
     NSDictionary *s = VIMFWSummary(c); BOOL off = !running, vga = [s[@"WindowsGPU"] isEqual:@"vga"], shared = [s[@"NetworkMode"] isEqual:@"shared"];
     NSTextField *(^cap)(NSString *) = ^(NSString *t) { return [NSTextField labelWithString:t]; };
     NSMutableArray *folders = [NSMutableArray array];
@@ -187,7 +224,11 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     [rows addObjectsFromArray:@[@[e, hint],
         @[cap(@"Claude (MCP):"), [p popup:@"MCPAccess" options:@[@[@"off", @"Kein Zugriff"], @[@"read", @"Nur ansehen"], @[@"ask", @"Steuern, mit Rückfrage am Mac"]] value:s[@"MCPAccess"] enabled:YES]]]];
     NSButton *copy = [NSButton buttonWithTitle:@"MCP-Eintrag kopieren" target:p action:@selector(copyMCP:)];
-    [rows addObject:@[e, copy]];
+    NSButton *rights = [NSButton buttonWithTitle:@"Rechte…" target:p action:@selector(editRights:)]; rights.enabled = [s[@"MCPAccess"] isEqual:@"ask"];
+    NSStackView *mcp = [NSStackView stackViewWithViews:@[rights, copy]]; mcp.spacing = 8;
+    [rows addObject:@[e, mcp]];
+    NSUInteger always = rights.enabled ? [VIMFWRights kindsForMachine:machine.configuration[@"Identifier"]].count : 0;
+    if (always) [rows addObject:@[e, Label([NSString stringWithFormat:@"%lu von %lu Rechten ohne Rückfrage.", (unsigned long)always, (unsigned long)VIMFWRights.all.count], NO)]];
     NSButton *export = [NSButton buttonWithTitle:@"VM exportieren…" target:p action:@selector(export:)]; export.enabled = off;
     NSButton *log = [NSButton buttonWithTitle:@"Änderungsprotokoll…" target:p action:@selector(showProtocol:)];
     NSStackView *buttons = [NSStackView stackViewWithViews:@[export, log]]; buttons.spacing = 8;
@@ -199,6 +240,30 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     col.orientation = NSUserInterfaceLayoutOrientationVertical; col.alignment = NSLayoutAttributeLeading; col.spacing = 14;
     objc_setAssociatedObject(col, _cmd, p, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return col;
+}
+- (void)editRights:(id)sender {
+    NSString *identifier = self.machine.configuration[@"Identifier"];
+    NSSet *current = [NSSet setWithArray:[VIMFWRights kindsForMachine:identifier]];
+    NSMutableArray<NSButton *> *boxes = [NSMutableArray array];
+    for (NSArray *k in VIMFWRights.all) {
+        NSButton *b = [NSButton checkboxWithTitle:k[1] target:nil action:nil]; b.identifier = k[0];
+        b.state = [current containsObject:k[0]] ? NSControlStateValueOn : NSControlStateValueOff; [boxes addObject:b];
+    }
+    NSStackView *stack = [NSStackView stackViewWithViews:boxes]; stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading; stack.spacing = 8; stack.frame = NSMakeRect(0, 0, 400, stack.fittingSize.height);
+    NSAlert *a = [NSAlert new]; a.messageText = @"Was darf Claude ohne Rückfrage?";
+    a.informativeText = @"Gilt nur für diese VM auf diesem Mac. Was nicht angehakt ist, fragt jedes Mal. Das Netz zu öffnen fragt immer.";
+    a.accessoryView = stack; [a addButtonWithTitle:@"Sichern"]; [a addButtonWithTitle:@"Abbrechen"];
+    [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
+        if (r != NSAlertFirstButtonReturn) return;
+        NSMutableArray *kinds = [NSMutableArray array], *names = [NSMutableArray array];
+        for (NSButton *b in boxes) if (b.state == NSControlStateValueOn) { [kinds addObject:b.identifier]; [names addObject:b.title]; }
+        if ([[NSSet setWithArray:kinds] isEqualToSet:current]) return;
+        NSError *e = nil;
+        if (![VIMFWRights setKinds:kinds forMachine:identifier error:&e]) { [[NSAlert alertWithError:e] beginSheetModalForWindow:self.window completionHandler:nil]; return; }
+        [VIMFWProtocol machine:self.machine.URL note:names.count ? [@"Rechte für Claude ohne Rückfrage: " stringByAppendingString:[names componentsJoinedByString:@", "]] : @"Claude fragt wieder bei allem nach."];
+        self.refresh();
+    }];
 }
 - (void)copyMCP:(id)sender {
     NSDictionary *d = @{@"mcpServers": @{@"fensterwerk": @{@"command": @"/usr/bin/python3", @"args": @[[VIMFWExchange resource:@"fensterwerk_mcp.py"]]}}};

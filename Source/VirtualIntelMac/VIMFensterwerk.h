@@ -33,6 +33,6 @@ NSSet<NSString *> *VIMFWRemoteKeys(void);
 
 @interface VIMFWPane : NSObject
 + (NSView *)viewForMachine:(VIMMachine *)machine values:(NSDictionary *)values running:(BOOL)running
-                    window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit;
+                    window:(NSWindow *)window commit:(BOOL (^)(NSDictionary *settings))commit refresh:(void (^)(void))refresh;
 @end
 NS_ASSUME_NONNULL_END
