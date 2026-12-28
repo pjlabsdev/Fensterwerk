@@ -66,6 +66,9 @@ static inline NSDictionary *VIMFWProgramsMessage(NSData *line) {
 static inline CGFloat VIMFWProgramsScale(NSSize guest, NSRect area) {
     return guest.width > 0 && guest.height > 0 ? MIN(NSWidth(area) / guest.width, NSHeight(area) / guest.height) : 1;
 }
+static inline BOOL VIMFWProgramsSameRect(NSRect a, NSRect b, CGFloat tolerance) {
+    return fabs(a.origin.x - b.origin.x) <= tolerance && fabs(a.origin.y - b.origin.y) <= tolerance && fabs(a.size.width - b.size.width) <= tolerance && fabs(a.size.height - b.size.height) <= tolerance;
+}
 /// Windows zaehlt von oben links, der Mac von unten links. Der Windows-Schirm beginnt oben links in area.
 static inline NSRect VIMFWProgramsFrame(NSRect pixels, NSSize guest, NSRect area) {
     CGFloat s = VIMFWProgramsScale(guest, area);

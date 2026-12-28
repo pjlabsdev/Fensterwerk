@@ -105,42 +105,42 @@ static inline NSData *VIMFWBackupWrite(NSArray<NSDictionary *> *machines, NSDict
 static inline BOOL VIMFWBackupFlag(id v) { return [v isKindOfClass:NSNumber.class] && ([v doubleValue] == 0 || [v doubleValue] == 1); }
 static inline NSArray<NSString *> *VIMFWBackupAppFlags(void) { return @[@"CompactLibrary", @"CompactToolbar", @"KeepInstallers", @"UseGuestInstaller"]; }
 
+static inline NSDictionary *VIMFWBackupFail(NSError **error, NSString *text) { if (error) *error = VIMFWBackupError(text); return nil; }
 typedef BOOL (^VIMFWBackupCheck)(NSDictionary *settings, NSString *guest, NSError **error);
 /// Liest und prueft die ganze Datei. Ein einziger ungueltiger Wert weist sie ab. check prueft die gesetzten Werte einer VM.
 /// Ergebnis: Machines (Eintraege wie bei VIMFWBackupEntry) und, falls gesichert, App.
 static inline NSDictionary *VIMFWBackupRead(NSData *data, VIMFWBackupCheck check, NSError **error) {
-    NSDictionary *(^fail)(NSString *) = ^NSDictionary *(NSString *text) { if (error) *error = VIMFWBackupError(text); return nil; };
-    if (!data.length || data.length > VIMFWBackupLimit) return fail(VIMLocalized(@"fw.backup.size", @"The file is empty or larger than 4 MB."));
+    if (!data.length || data.length > VIMFWBackupLimit) return VIMFWBackupFail(error, VIMLocalized(@"fw.backup.size", @"The file is empty or larger than 4 MB."));
     NSDictionary *file = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     if (![file isKindOfClass:NSDictionary.class] || ![file[@"Format"] isEqual:VIMFWBackupFormat] || ![file[@"Version"] isKindOfClass:NSNumber.class])
-        return fail(VIMLocalized(@"fw.backup.foreign", @"This is not a Fensterwerk configuration file."));
-    if ([file[@"Version"] integerValue] != VIMFWBackupVersion) return fail(VIMLocalized(@"fw.backup.version", @"The file comes from another version of Fensterwerk. Update the app and try again."));
+        return VIMFWBackupFail(error, VIMLocalized(@"fw.backup.foreign", @"This is not a Fensterwerk configuration file."));
+    if ([file[@"Version"] integerValue] != VIMFWBackupVersion) return VIMFWBackupFail(error, VIMLocalized(@"fw.backup.version", @"The file comes from another version of Fensterwerk. Update the app and try again."));
     NSString *damaged = VIMLocalized(@"fw.backup.damaged", @"The file is damaged. Nothing was changed.");
     NSArray *machines = file[@"Machines"]; NSDictionary *app = file[@"App"];
-    if (![machines isKindOfClass:NSArray.class] || machines.count > 500 || (!machines.count && !app)) return fail(damaged);
+    if (![machines isKindOfClass:NSArray.class] || machines.count > 500 || (!machines.count && !app)) return VIMFWBackupFail(error, damaged);
     if (app) {
-        if (![app isKindOfClass:NSDictionary.class]) return fail(damaged);
+        if (![app isKindOfClass:NSDictionary.class]) return VIMFWBackupFail(error, damaged);
         for (NSString *key in app)
-            if ([key isEqual:@"Language"] ? ![@[@"", @"de", @"en"] containsObject:app[key]] : ![VIMFWBackupAppFlags() containsObject:key] || !VIMFWBackupFlag(app[key])) return fail(damaged);
+            if ([key isEqual:@"Language"] ? ![@[@"", @"de", @"en"] containsObject:app[key]] : ![VIMFWBackupAppFlags() containsObject:key] || !VIMFWBackupFlag(app[key])) return VIMFWBackupFail(error, damaged);
     }
     NSSet *known = [NSSet setWithArray:[VIMFWBackupKeys() arrayByAddingObjectsFromArray:VIMFWBackupIdentityKeys()]];
     NSMutableArray *entries = [NSMutableArray array];
     for (NSDictionary *raw in machines) {
         if (![raw isKindOfClass:NSDictionary.class] || ![raw[@"Name"] isKindOfClass:NSString.class] || ![raw[@"Name"] length] || [raw[@"Name"] length] > 255 ||
-            ![raw[@"Guest"] isKindOfClass:NSString.class] || ![raw[@"Settings"] isKindOfClass:NSDictionary.class]) return fail(damaged);
+            ![raw[@"Guest"] isKindOfClass:NSString.class] || ![raw[@"Settings"] isKindOfClass:NSDictionary.class]) return VIMFWBackupFail(error, damaged);
         NSDictionary *entry = VIMFWBackupMapped(raw, YES), *settings = entry[@"Settings"]; NSString *guest = entry[@"Guest"];
         NSMutableDictionary *set = [NSMutableDictionary dictionary];
         for (NSString *key in raw[@"Settings"]) {
             if (![known containsObject:key] || !VIMFWBackupKeyFits(key, guest))
-                return fail([NSString stringWithFormat:VIMLocalized(@"fw.backup.unknown-key", @"The entry “%@” contains a setting this version does not import: %@. Nothing was changed."), entry[@"Name"], key]);
+                return VIMFWBackupFail(error, [NSString stringWithFormat:VIMLocalized(@"fw.backup.unknown-key", @"The entry “%@” contains a setting this version does not import: %@. Nothing was changed."), entry[@"Name"], key]);
             id value = settings[key];
-            if (!value) return fail(damaged);
+            if (!value) return VIMFWBackupFail(error, damaged);
             if (value != NSNull.null) set[key] = value;
-            else if ([@[@"CPUCount", @"MemoryMiB", @"WindowsFirmware"] containsObject:key]) return fail(damaged);
+            else if ([@[@"CPUCount", @"MemoryMiB", @"WindowsFirmware"] containsObject:key]) return VIMFWBackupFail(error, damaged);
         }
         NSError *invalid = nil;
         if (!check(set, guest, &invalid))
-            return fail([NSString stringWithFormat:VIMLocalized(@"fw.backup.invalid", @"The entry “%@” contains an invalid value. Nothing was changed. %@"), entry[@"Name"], invalid.localizedDescription ?: @""]);
+            return VIMFWBackupFail(error, [NSString stringWithFormat:VIMLocalized(@"fw.backup.invalid", @"The entry “%@” contains an invalid value. Nothing was changed. %@"), entry[@"Name"], invalid.localizedDescription ?: @""]);
         [entries addObject:entry];
     }
     return app ? @{@"Machines": entries, @"App": app} : @{@"Machines": entries};

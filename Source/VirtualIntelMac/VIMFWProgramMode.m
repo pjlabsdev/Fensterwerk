@@ -336,7 +336,8 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         if (w.styleMask != mask && !w.inLiveResize) w.styleMask = mask;
         NSWindowLevel level = entry[@"top"] && entry[@"main"] ? NSFloatingWindowLevel : NSNormalWindowLevel; if (w.level != level) w.level = level;
         NSRect frame = VIMFWProgramsFrame(VIMFWProgramsRect(entry), _guest, _area);
-        if (!w.inLiveResize && !NSEqualRects(w.frame, frame)) { w.placing = YES; [w setFrame:frame display:NO]; w.placing = NO; }
+        // Der Mac rundet auf ganze Bildpunkte. Kleinste Abweichungen setzen das Fenster nicht neu.
+        if (!w.inLiveResize && !VIMFWProgramsSameRect(w.frame, frame, .6)) { w.placing = YES; [w setFrame:frame display:NO]; w.placing = NO; }
         [self placePicture:w];
     }
     for (NSNumber *identifier in gone) { VIMFWProgramWindow *w = _windows[identifier]; w.delegate = nil; [w orderOut:nil]; [w close]; [_windows removeObjectForKey:identifier]; }

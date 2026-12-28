@@ -5,7 +5,7 @@ static void Is(id got, id want, NSString *what) {
     checks++; if (got == want || [got isEqual:want]) return;
     failed++; fprintf(stderr, "FEHLER %s: %s statt %s\n", what.UTF8String, [got description].UTF8String, [want description].UTF8String);
 }
-static void Same(NSRect got, NSRect want, NSString *what) { Is(@(NSEqualRects(got, want)), @YES, [NSString stringWithFormat:@"%@: %@ statt %@", what, NSStringFromRect(got), NSStringFromRect(want)]); }
+static void Same(NSRect got, NSRect want, NSString *what) { Is(@(VIMFWProgramsSameRect(got, want, 1e-6)), @YES, [NSString stringWithFormat:@"%@: %@ statt %@", what, NSStringFromRect(got), NSStringFromRect(want)]); }
 static NSDictionary *Message(id value) { return VIMFWProgramsMessage([NSJSONSerialization dataWithJSONObject:value options:0 error:nil]); }
 static NSData *Text(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncoding]; }
 
