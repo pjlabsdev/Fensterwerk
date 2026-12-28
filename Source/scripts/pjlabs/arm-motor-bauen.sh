@@ -48,6 +48,8 @@ done
 for f in edk2-aarch64-code.fd edk2-aarch64-vars.fd; do
   [ ! -f "$Q/pc-bios/$f.bz2" ] || bunzip2 -c "$Q/pc-bios/$f.bz2" > "$Z/share/$f"
 done
+cp "$Q/pc-bios/efi-virtio.rom" "$Q/pc-bios/vgabios-ramfb.bin" "$Z/share/"
+cp -R "$Q/pc-bios/keymaps" "$Z/share/" 2>/dev/null || true
 [ -s "$Z/share/edk2-aarch64-code.fd" ] || { echo "Firmware fehlt" >&2; exit 1; }
 for f in "$Z"/lib/*; do [ ! -f "$f" ] || codesign -f -s - "$f"; done
 codesign -f -s - "$Z/bin/qemu-img"
