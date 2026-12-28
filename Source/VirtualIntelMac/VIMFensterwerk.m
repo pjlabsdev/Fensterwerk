@@ -350,7 +350,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
     g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
     NSAlert *a = [NSAlert new]; a.messageText = @"Hardwarekennungen";
-    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX; EBX, ECX und EDX dokumentieren den alten PC.";
+    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX sowie die Befehlssatz-Bits aus ECX und EDX (SSE, AVX, AES und so weiter); EBX gehört zur VM.";
     a.accessoryView = g; [a addButtonWithTitle:@"Sichern"]; [a addButtonWithTitle:@"Abbrechen"];
     [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
         self.identityFields = nil;

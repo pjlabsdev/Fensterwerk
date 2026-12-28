@@ -36,7 +36,12 @@ int main(void) { @autoreleasepool {
     Is(VIMFWCPUID1EAXSummary(@"000906e9"), @"Family 6, Model 0x9E (158), Stepping 9", @"Anzeige"); Is(VIMFWCPUID1EAXSummary(@"906E9"), @"", @"Anzeige zu kurz");
     Is(VIMFWCPUOption(@"host", plain), @"host", @"Vorgabe -cpu"); Is(VIMFWCPUOption(@"host,model=94", empty), @"host,model=94", @"Leer wie Vorgabe -cpu");
     NSDictionary *cpuMove = @{@"Identifier": own, @"CPUModel": @"Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz", @"CPUID1EAX": @"000906E9", @"CPUID1EBX": @"04100800", @"CPUID1ECX": @"7FFAFBBF", @"CPUID1EDX": @"BFEBFBFF"};
-    Is(VIMFWCPUOption(@"host", cpuMove), @"host,model-id=Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz,family=6,model=158,stepping=9", @"Umzug -cpu");
+    Is(VIMFWCPUOption(@"host", cpuMove), @"host,model-id=Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz,family=6,model=158,stepping=9,+pni,+pclmulqdq,+ssse3,+fma,+cx16,+pcid,+sse4.1,+sse4.2,+movbe,+popcnt,+aes,+xsave,+avx,+f16c,+rdrand,+cx8,+cmov,+clflush,+mmx,+fxsr,+sse,+sse2", @"Umzug -cpu");
+    // Nur ECX oder nur EDX: Fehlende Bits werden abgeschaltet, EBX aendert nichts. Plattform-Bits (APIC, HYPERVISOR, MONITOR) stehen nie in der Angabe.
+    Is(VIMFWCPUOption(@"host", @{@"CPUID1ECX": @"00000201"}), @"host,+pni,-pclmulqdq,+ssse3,-fma,-cx16,-pcid,-sse4.1,-sse4.2,-movbe,-popcnt,-aes,-xsave,-avx,-f16c,-rdrand", @"nur ECX");
+    Is(VIMFWCPUOption(@"host", @{@"CPUID1EDX": @"078BFBFF"}), @"host,+cx8,+cmov,+clflush,+mmx,+fxsr,+sse,+sse2", @"nur EDX");
+    Is(VIMFWCPUOption(@"host", @{@"CPUID1EBX": @"04100800"}), @"host", @"EBX bleibt bei der VM");
+    for (NSString *plattform in @[@"apic", @"x2apic", @"hypervisor", @"monitor", @"vmx", @"tsc", @"pae", @"ht"]) Is(@([VIMFWCPUOption(@"host", cpuMove) containsString:plattform]), @NO, plattform);
     Is(VIMFWCPUOption(@"host", @{@"CPUModel": @"A,B"}), @"host,model-id=A,,B", @"Komma im Modell");
     Is(VIMFWCPUOption(@"host", @{@"CPUID1EAX": @"zzzzzzzz", @"CPUModel": @7}), @"host", @"Ungueltige CPU-Angaben");
     NSArray *cpuCases = @[@[@"CPUModel", times(48), @YES], @[@"CPUModel", times(49), @NO], @[@"CPUModel", @"Prozessor µ", @NO], @[@"CPUModel", @" A", @NO],

@@ -87,14 +87,30 @@ static inline NSString *VIMFWCPUID1EAXSummary(NSString *hex) {
     return [NSString stringWithFormat:@"Family %u, Model 0x%X (%u), Stepping %u", f, m, m, st];
 }
 
-/// QEMU-Angabe fuer "-cpu": das vorgegebene Modell, dazu Markenname sowie Family, Model und Stepping aus EAX,
-/// soweit eigene Kennungen gesetzt sind. EBX, ECX und EDX bleiben Dokumentation der Quelle: Die Merkmalsbits
-/// bestimmt das gewaehlte CPU-Modell, und Anzahl der Kerne und APIC-Nummer in EBX gehoeren zur VM.
+/// Befehlssatz-Bits aus ECX und EDX von CPUID Leaf 1, die die VM weitergibt: {Register, Bit, QEMU-Name}.
+/// Nur Erweiterungen, die ein Gast an CPUID ablesen und selbst meiden kann. Plattform-Bits (APIC, MONITOR, VMX, HYPERVISOR,
+/// Hyperthreading und aehnliche) bleiben bei der VM, weil sie zu deren Geraeten und Kernen gehoeren und Windows sonst nicht startet.
+/// Fehlt dem Beschleuniger ein gesetztes Merkmal, meldet QEMU eine Warnung und laesst es weg.
+static inline NSArray<NSArray *> *VIMFWCPUFeatureBits(void) {
+    return @[@[@"ECX", @0, @"pni"], @[@"ECX", @1, @"pclmulqdq"], @[@"ECX", @9, @"ssse3"], @[@"ECX", @12, @"fma"], @[@"ECX", @13, @"cx16"], @[@"ECX", @17, @"pcid"],
+             @[@"ECX", @19, @"sse4.1"], @[@"ECX", @20, @"sse4.2"], @[@"ECX", @22, @"movbe"], @[@"ECX", @23, @"popcnt"], @[@"ECX", @25, @"aes"], @[@"ECX", @26, @"xsave"],
+             @[@"ECX", @28, @"avx"], @[@"ECX", @29, @"f16c"], @[@"ECX", @30, @"rdrand"],
+             @[@"EDX", @8, @"cx8"], @[@"EDX", @15, @"cmov"], @[@"EDX", @19, @"clflush"], @[@"EDX", @23, @"mmx"], @[@"EDX", @24, @"fxsr"], @[@"EDX", @25, @"sse"], @[@"EDX", @26, @"sse2"]];
+}
+
+/// QEMU-Angabe fuer "-cpu": das vorgegebene Modell, dazu Markenname, Family, Model und Stepping aus EAX sowie die
+/// Befehlssatz-Bits aus ECX und EDX (+merkmal oder -merkmal), soweit eigene Kennungen gesetzt sind.
+/// EBX bleibt bei der VM: Anzahl der Kerne und APIC-Nummer gehoeren zu ihr, die Zeilengroesse von CLFLUSH ist fest.
 static inline NSString *VIMFWCPUOption(NSString *cpu, NSDictionary *c) {
     NSMutableString *o = [cpu mutableCopy];
     NSString *name = VIMFWIdentityValue(c, @"CPUModel");
     if (name) [o appendFormat:@",model-id=%@", VIMFWOption(name)];
     uint32_t eax; unsigned f, m, st;
     if (VIMFWCPUID1EAXValue(c, &eax)) { VIMFWDecodeCPUID1EAX(eax, &f, &m, &st); [o appendFormat:@",family=%u,model=%u,stepping=%u", f, m, st]; }
+    NSString *ecx = VIMFWIdentityValue(c, @"CPUID1ECX"), *edx = VIMFWIdentityValue(c, @"CPUID1EDX");
+    for (NSArray *b in VIMFWCPUFeatureBits()) {
+        NSString *hex = [b[0] isEqual:@"ECX"] ? ecx : edx; if (!hex) continue;
+        [o appendFormat:@",%@%@", ((VIMFWHexValue(hex) >> [b[1] unsignedIntValue]) & 1) ? @"+" : @"-", b[2]];
+    }
     return o;
 }
