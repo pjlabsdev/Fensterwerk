@@ -19,6 +19,11 @@ int main(void) { @autoreleasepool {
     NSError *e = nil; NSDictionary *r = VIMFWImportUTM(utm, &e);
     Is(r[@"Art"], @"UTM", @"Art"); Is(r[@"Name"], @"ePlan Originallizenz", @"Name");
     Is(r[@"Werte"], (@{@"SystemUUID": @"4C604D56-2010-33CE-185C-699A1E2690E2", @"MACAddress": @"00:50:56:35:F2:35", @"SystemManufacturer": @"QEMU", @"SystemProduct": @"Standard PC (Q35 + ICH9, 2009)"}), @"UTM Vorgabe");
+    // System > CPU: ein festes QEMU-CPU-Modell wird zur CPU-Vorlage, "default" und Unbekanntes nicht.
+    for (NSArray *c in @[@[@"Skylake-Client", @"Skylake-Client"], @[@"Haswell-v4", @"Haswell-v4"], @[@"default", NSNull.null], @[@"host", NSNull.null], @[@"Unbekannt", NSNull.null]]) {
+        NSMutableDictionary *p = [utm mutableCopy]; p[@"System"] = @{@"Target": @"q35", @"CPU": c[0]};
+        NSDictionary *w = VIMFWImportUTM(p, &e)[@"Werte"]; Is(w[@"CPUTemplate"], [c[1] isEqual:NSNull.null] ? nil : c[1], [NSString stringWithFormat:@"UTM CPU %@", c[0]]);
+    }
     Is(@(Note(r, @"Vorgabe von QEMU") != nil), @YES, @"Hinweis Vorgabe");
     // UTM mit eigenem SMBIOS, UUID und CPU-Namen.
     NSDictionary *own = @{@"Information": @{@"Name": @"Alt", @"UUID": @"4C604D56-2010-33CE-185C-699A1E2690E2"}, @"System": @{@"Target": @"pc"},

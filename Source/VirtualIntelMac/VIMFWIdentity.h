@@ -7,7 +7,7 @@
 
 static inline NSArray<NSString *> *VIMFWIdentityKeys(void) {
     return @[@"SystemManufacturer", @"SystemProduct", @"SystemSerial", @"SystemUUID", @"DiskSerial",
-             @"CPUModel", @"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"];
+             @"CPUTemplate", @"CPUModel", @"CPUID1EAX", @"CPUID1EBX", @"CPUID1ECX", @"CPUID1EDX"];
 }
 
 /// CPUID Leaf 1 (EAX, EBX, ECX, EDX) als genau 8 Hexziffern. Gross- oder Kleinschreibung gilt gleich.
@@ -19,6 +19,26 @@ static inline BOOL VIMFWIsHex32(NSString *s) {
     return YES;
 }
 
+/// QEMU-CPU-Modelle, die die mitgelieferte QEMU-Laufzeit kennt (qemu-system-x86_64 -cpu help). Ein unbekannter Name liesse die VM nicht starten.
+/// Erlaubt sind diese Namen, auch mit Versionszusatz "-v1" bis "-v99".
+static inline BOOL VIMFWCPUTemplateValid(NSString *s) {
+    static NSSet *bases; static dispatch_once_t once;
+    dispatch_once(&once, ^{ bases = [NSSet setWithArray:@[
+        @"Broadwell", @"Broadwell-IBRS", @"Broadwell-noTSX", @"Broadwell-noTSX-IBRS", @"Cascadelake-Server", @"Cascadelake-Server-noTSX", @"ClearwaterForest", @"Conroe", @"Cooperlake",
+        @"Denverton", @"Dhyana", @"DiamondRapids", @"EPYC", @"EPYC-Genoa", @"EPYC-IBPB", @"EPYC-Milan", @"EPYC-Rome", @"EPYC-Turin", @"GraniteRapids", @"Haswell", @"Haswell-IBRS",
+        @"Haswell-noTSX", @"Haswell-noTSX-IBRS", @"Icelake-Server", @"Icelake-Server-noTSX", @"IvyBridge", @"IvyBridge-IBRS", @"KnightsMill", @"Nehalem", @"Nehalem-IBRS",
+        @"Opteron_G1", @"Opteron_G2", @"Opteron_G3", @"Opteron_G4", @"Opteron_G5", @"Penryn", @"SandyBridge", @"SandyBridge-IBRS", @"SapphireRapids", @"SierraForest",
+        @"Skylake-Client", @"Skylake-Client-IBRS", @"Skylake-Client-noTSX-IBRS", @"Skylake-Server", @"Skylake-Server-IBRS", @"Skylake-Server-noTSX-IBRS", @"Snowridge",
+        @"Westmere", @"Westmere-IBRS", @"YongFeng", @"athlon", @"core2duo", @"coreduo", @"kvm32", @"kvm64", @"n270", @"pentium", @"pentium2", @"pentium3", @"phenom", @"qemu32", @"qemu64"]]; });
+    NSString *base = s; NSRange v = [s rangeOfString:@"-v" options:NSBackwardsSearch];
+    if (v.location != NSNotFound) {
+        NSString *tail = [s substringFromIndex:NSMaxRange(v)]; BOOL digits = tail.length && tail.length <= 2;
+        for (NSUInteger i = 0; digits && i < tail.length; i++) { unichar c = [tail characterAtIndex:i]; if (c < '0' || c > '9') digits = NO; }
+        if (digits) base = [s substringToIndex:v.location];
+    }
+    return [bases containsObject:base];
+}
+
 /// Druckbares ASCII ohne Leerraum am Rand. SMBIOS kennt keine Umlaute.
 /// Plattennummern: Das Feld ist bei ATA, NVMe und VirtIO 20 Byte lang. QEMU kuerzt laengere still oder startet nicht (NVMe).
 /// CPU-Modell: Der Markenname von CPUID 0x80000002 bis 0x80000004 fasst hoechstens 48 Byte.
@@ -27,6 +47,7 @@ static inline BOOL VIMFWIdentityValid(NSString *key, id value) {
     NSString *s = value;
     if (!s.length) return YES;
     if (VIMFWIsCPUIDKey(key)) return VIMFWIsHex32(s);
+    if ([key isEqual:@"CPUTemplate"]) return VIMFWCPUTemplateValid(s);
     if ([key isEqual:@"SystemUUID"]) {
         NSUUID *u = s.length == 36 ? [[NSUUID alloc] initWithUUIDString:s] : nil;
         return u && ![@[@"00000000-0000-0000-0000-000000000000", @"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"] containsObject:u.UUIDString];
@@ -98,11 +119,20 @@ static inline NSArray<NSArray *> *VIMFWCPUFeatureBits(void) {
              @[@"EDX", @8, @"cx8"], @[@"EDX", @15, @"cmov"], @[@"EDX", @19, @"clflush"], @[@"EDX", @23, @"mmx"], @[@"EDX", @24, @"fxsr"], @[@"EDX", @25, @"sse"], @[@"EDX", @26, @"sse2"]];
 }
 
-/// QEMU-Angabe fuer "-cpu": das vorgegebene Modell, dazu Markenname, Family, Model und Stepping aus EAX sowie die
+/// Mit CPU-Vorlage (QEMU-CPU-Modell wie in UTM) ersetzt sie das vorgegebene Modell samt dessen Merkmalen und Kennung.
+/// Bleiben tun nur die Hyper-V-Angaben (hv_...) und +invtsc, die Windows in der VM fuer die Zeit braucht.
+static inline NSString *VIMFWCPUBase(NSString *cpu, NSDictionary *c) {
+    NSString *t = VIMFWIdentityValue(c, @"CPUTemplate"); if (!t) return cpu;
+    NSMutableString *o = [t mutableCopy]; NSArray *parts = [cpu componentsSeparatedByString:@","];
+    for (NSUInteger i = 1; i < parts.count; i++) if ([parts[i] hasPrefix:@"hv_"] || [parts[i] isEqual:@"+invtsc"]) [o appendFormat:@",%@", parts[i]];
+    return o;
+}
+
+/// QEMU-Angabe fuer "-cpu": das vorgegebene Modell (oder die CPU-Vorlage), dazu Markenname, Family, Model und Stepping aus EAX sowie die
 /// Befehlssatz-Bits aus ECX und EDX (+merkmal oder -merkmal), soweit eigene Kennungen gesetzt sind.
 /// EBX bleibt bei der VM: Anzahl der Kerne und APIC-Nummer gehoeren zu ihr, die Zeilengroesse von CLFLUSH ist fest.
 static inline NSString *VIMFWCPUOption(NSString *cpu, NSDictionary *c) {
-    NSMutableString *o = [cpu mutableCopy];
+    NSMutableString *o = [VIMFWCPUBase(cpu, c) mutableCopy];
     NSString *name = VIMFWIdentityValue(c, @"CPUModel");
     if (name) [o appendFormat:@",model-id=%@", VIMFWOption(name)];
     uint32_t eax; unsigned f, m, st;

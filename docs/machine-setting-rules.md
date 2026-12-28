@@ -29,6 +29,7 @@ All limits are inclusive. A Boolean accepts a number with value 0 or 1. An integ
 | `SystemManufacturer`, `SystemProduct`, `SystemSerial` | Printable ASCII up to 64, no space at either end | Windows only. Empty keeps the default |
 | `SystemUUID` | Empty string or UUID, neither all zeros nor all ones | Windows only |
 | `DiskSerial` | Printable ASCII up to 20, no space at either end | Windows only. Applies to the system disk on every bus. ATA, NVMe and VirtIO define this field as 20 bytes |
+| `CPUTemplate` | Empty string or a QEMU x86 CPU model of the bundled runtime, optionally with `-v1` to `-v99` (for example `Skylake-Client`) | Windows only. Replaces the default CPU model; Hyper-V options and `+invtsc` are kept |
 | `CPUModel` | Printable ASCII up to 48, no space at either end | Windows only. Brand string. Passed as `model-id` |
 | `CPUID1EAX`, `CPUID1EBX`, `CPUID1ECX`, `CPUID1EDX` | Empty string or exactly 8 hex digits | Windows only. CPUID leaf 1 of the old PC. Family, model and stepping from `CPUID1EAX` are passed as `family`, `model` and `stepping`. The instruction-set bits of `CPUID1ECX` and `CPUID1EDX` (SSE3 to AVX, AES, FMA, POPCNT, RDRAND, CX8, CMOV, MMX, SSE, SSE2 and others) are passed as `+feature` or `-feature`. `CPUID1EBX` is stored for reference |
 | `MACAddress` | Empty string or six colon-separated hex octets | [MAC validator](../Source/VirtualIntelMac/VIMNetworkDefaults.m) requires a nonzero unicast address |

@@ -102,7 +102,11 @@ static inline NSDictionary *VIMFWImportUTM(NSDictionary *plist, NSError **error)
     for (NSString *a in VIMFWQEMUArgumentValues(args, @"-uuid")) own = own ?: a.uppercaseString;
     if (own || uuid) v[@"SystemUUID"] = own ?: uuid;
     for (NSString *spec in VIMFWQEMUArgumentValues(args, @"-cpu")) { NSString *m = VIMFWQEMUOptions(spec)[@"model-id"]; if (m) { v[@"CPUModel"] = m; break; } }
-    if (!v[@"CPUModel"]) [notes addObject:@"CPU-Modell: UTM gibt kein eigenes vor, die VM zeigt den Namen des QEMU-CPU-Modells"];
+    // System > CPU ist das QEMU-CPU-Modell ("Skylake-Client"). "default" und "host" sind keine Vorlage.
+    NSString *model = [system[@"CPU"] isKindOfClass:NSString.class] ? system[@"CPU"] : @"";
+    if (VIMFWCPUTemplateValid(model)) v[@"CPUTemplate"] = model;
+    else if (model.length && ![@[@"default", @"host", @"max"] containsObject:model]) [notes addObject:[NSString stringWithFormat:@"CPU-Vorlage: „%@“ kennt die QEMU-Laufzeit von Fensterwerk nicht", model]];
+    else [notes addObject:@"CPU-Vorlage: UTM nutzt hier kein festes CPU-Modell"];
     [notes addObject:@"Seriennummer der Platte und CPUID Leaf 1: stehen nicht in der Konfiguration"];
     return VIMFWImportResult(@"UTM", [info[@"Name"] isKindOfClass:NSString.class] ? info[@"Name"] : @"", v, notes);
 }

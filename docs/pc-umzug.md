@@ -27,6 +27,7 @@ Leere Felder behalten den Standard der VM. Änderungen stehen im Änderungsproto
 ## Grenzen
 
 - Windows und lizenzierte Programme können nach dem Umzug eine neue Aktivierung verlangen. Die läuft über den Hersteller. Die Kennungen sind kein Ersatz für eine Lizenzübertragung.
+- CPU-Vorlage: ein QEMU-CPU-Modell wie in UTM (zum Beispiel `Skylake-Client`, `Haswell`, `Westmere`; die Liste steht in `VIMFWCPUTemplateValid`). Die VM startet dann mit diesem Modell: Name („Intel Core Processor (Skylake)“), Family, Model, Stepping und Befehlssätze folgen ihm. Nur die Hyper-V-Angaben und `+invtsc` der Vorgabe bleiben. „Aus anderer VM lesen…“ setzt sie aus „System > CPU“ einer UTM-VM. Die folgenden Felder überschreiben einzelne Werte der Vorlage.
 - Vom Prozessor übernimmt die VM den Markennamen (Anzeige in Windows), Family, Model und Stepping aus EAX von CPUID Leaf 1 sowie die Befehlssatz-Bits aus ECX und EDX (SSE3, SSSE3, SSE4.1/4.2, AES, AVX, FMA, POPCNT, RDRAND und weitere; Bit gesetzt = an, nicht gesetzt = aus). Plattform-Bits wie APIC, MONITOR, VMX, Hyperthreading und das Hypervisor-Bit bleiben bei der VM, ebenso EBX mit Kernzahl und APIC-Nummer, sonst startet Windows nicht. Was der Beschleuniger nicht kann, schaltet QEMU nicht ein und warnt im Protokoll. Befehlssätze, die der Mac nicht hat, entstehen dadurch nicht.
 - Mainboard, BIOS und TPM werden nicht übernommen. Volume-IDs ziehen mit der Platte um.
 - Nicht importieren lassen sich Platten mit 4096-Byte-Sektoren, Snapshots, verschlüsselte Abbilder und einzelne Partitionen.

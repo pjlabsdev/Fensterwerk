@@ -239,7 +239,7 @@ static NSString *Name(NSString *key) {
         @"DriveFolderName": @"Ordner für das Laufwerk", @"TextClipboardEnabled": @"Zwischenablage für Text", @"MCPAccess": @"Zugriff für Claude", @"Description": @"Beschreibung",
         @"SharedFolders": @"Gemeinsame Ordner", @"MACAddress": @"MAC-Adresse", @"SystemManufacturer": @"Hersteller", @"SystemProduct": @"Modell",
         @"SystemSerial": @"Seriennummer", @"SystemUUID": @"UUID", @"DiskSerial": @"Seriennummer der Platte",
-        @"CPUModel": @"CPU-Modell", @"CPUID1EAX": @"CPUID Leaf 1 EAX", @"CPUID1EBX": @"CPUID Leaf 1 EBX", @"CPUID1ECX": @"CPUID Leaf 1 ECX", @"CPUID1EDX": @"CPUID Leaf 1 EDX"}; });
+        @"CPUTemplate": @"CPU-Vorlage (QEMU)", @"CPUModel": @"CPU-Modell", @"CPUID1EAX": @"CPUID Leaf 1 EAX", @"CPUID1EBX": @"CPUID Leaf 1 EBX", @"CPUID1ECX": @"CPUID Leaf 1 ECX", @"CPUID1EDX": @"CPUID Leaf 1 EDX"}; });
     return n[key] ?: key;
 }
 static NSString *Shown(id v, NSString *key) {
@@ -350,7 +350,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
     [g columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
     g.frame = NSMakeRect(0, 0, g.fittingSize.width, g.fittingSize.height);
     NSAlert *a = [NSAlert new]; a.messageText = @"Hardwarekennungen";
-    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX sowie die Befehlssatz-Bits aus ECX und EDX (SSE, AVX, AES und so weiter); EBX gehört zur VM.";
+    a.informativeText = @"Die Datei erzeugt pc-kennungen.ps1 auf dem alten PC. Leere Felder behalten den Standard der VM. Windows und Programme können nach einer Änderung eine neue Aktivierung verlangen. Die CPU-Vorlage ist ein QEMU-CPU-Modell wie in UTM (zum Beispiel Skylake-Client): Name, Family, Model, Stepping und Befehlssätze folgen ihm. Von CPUID Leaf 1 übernimmt die VM Family, Model und Stepping aus EAX sowie die Befehlssatz-Bits aus ECX und EDX (SSE, AVX, AES und so weiter); EBX gehört zur VM.";
     a.accessoryView = g; [a addButtonWithTitle:@"Sichern"]; [a addButtonWithTitle:@"Abbrechen"];
     [a beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) {
         self.identityFields = nil;
@@ -368,7 +368,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
             // Erst nach dem Schliessen dieses Blatts, sonst zeigt macOS das naechste nicht an.
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSAlert *w = [NSAlert new]; w.messageText = @"Nichts gesichert";
-                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64. Die Seriennummer der Platte fasst höchstens 20, weil SATA, NVMe und VirtIO nicht mehr übertragen, das CPU-Modell höchstens 48. CPUID-Felder sind genau 8 Hexziffern.", [bad componentsJoinedByString:@", "]];
+                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64. Die CPU-Vorlage muss ein QEMU-CPU-Modell der Laufzeit sein (zum Beispiel Skylake-Client, Haswell, Westmere). Die Seriennummer der Platte fasst höchstens 20, weil SATA, NVMe und VirtIO nicht mehr übertragen, das CPU-Modell höchstens 48. CPUID-Felder sind genau 8 Hexziffern.", [bad componentsJoinedByString:@", "]];
                 [w beginSheetModalForWindow:self.window completionHandler:nil];
             });
         } else if (changes.count) self.commit(changes);

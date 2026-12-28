@@ -49,5 +49,16 @@ int main(void) { @autoreleasepool {
         @[@"CPUID1EBX", @"0x906E9", @NO], @[@"CPUID1ECX", @"0009 6E9", @NO], @[@"CPUID1EDX", @"GGGGGGGG", @NO], @[@"CPUID1EDX", @1, @NO]];
     for (NSArray *c in cpuCases) Is(@(VIMFWIdentityValid(c[0], c[1])), c[2], [NSString stringWithFormat:@"%@ = %@", c[0], c[1]]);
     Is(@([VIMFWIdentityKeys() containsObject:@"CPUID1ECX"]), @YES, @"Schluessel registriert");
+    // CPU-Vorlage: nur Namen der QEMU-Laufzeit, sonst startet die VM nicht.
+    for (NSArray *c in @[@[@"Skylake-Client", @YES], @[@"Skylake-Client-v4", @YES], @[@"Skylake-Client-IBRS", @YES], @[@"Haswell-v1", @YES], @[@"qemu64", @YES], @[@"", @YES],
+                         @[@"skylake-client", @NO], @[@"Skylake", @NO], @[@"Skylake-Client-v", @NO], @[@"Skylake-Client-v100", @NO], @[@"Skylake-Client,+avx", @NO], @[@"host", @NO], @[@"max", @NO], @[@"Skylake-Client-vX", @NO], @[@1, @NO]])
+        Is(@(VIMFWIdentityValid(@"CPUTemplate", c[0])), c[1], [NSString stringWithFormat:@"CPUTemplate = %@", c[0]]);
+    // Die Vorlage ersetzt das vorgegebene Modell. Hyper-V-Angaben und +invtsc bleiben, Kennung und Merkmale der Vorgabe nicht.
+    NSString *win = @"Westmere,level=0xd,+sse4.2,+avx,+invtsc,model=151,stepping=2,model-id=12th Gen Intel(R) Core(TM) i9-12900K,hv_relaxed,hv_time,hv_spinlocks=0x7f";
+    NSDictionary *tpl = @{@"Identifier": own, @"CPUTemplate": @"Skylake-Client"};
+    Is(VIMFWCPUOption(win, tpl), @"Skylake-Client,+invtsc,hv_relaxed,hv_time,hv_spinlocks=0x7f", @"Vorlage statt Vorgabe");
+    Is(VIMFWCPUOption(@"host", tpl), @"Skylake-Client", @"Vorlage statt host");
+    Is(VIMFWCPUOption(win, @{@"CPUTemplate": @"Skylake"}), win, @"ungueltige Vorlage"); Is(VIMFWCPUOption(win, plain), win, @"ohne Vorlage");
+    Is(VIMFWCPUOption(@"host", @{@"CPUTemplate": @"Skylake-Client", @"CPUModel": @"Mein Name"}), @"Skylake-Client,model-id=Mein Name", @"Vorlage mit eigenem Namen");
     printf("%d von %d Pruefungen bestanden\n", checks - failed, checks); return failed != 0;
 } }
