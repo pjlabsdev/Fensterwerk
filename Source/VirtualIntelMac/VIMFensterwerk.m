@@ -209,7 +209,8 @@ static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:
 + (void)run:(NSURL *)disk inspected:(NSDictionary *)d guest:(NSString *)guest name:(NSString *)name bus:(NSString *)bus window:(NSWindow *)window {
     if (importing) return;
     importing = YES; NSProgress *progress = [NSProgress progressWithTotalUnitCount:1000];
-    NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, 320, 20)]; bar.indeterminate = NO; bar.maxValue = 1; bar.observedProgress = progress;
+    NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, 320, 20)]; bar.indeterminate = NO; bar.maxValue = 1;
+    if (@available(macOS 14.0, *)) bar.observedProgress = progress; else { bar.indeterminate = YES; [bar startAnimation:nil]; }
     NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat:VIMLocalized(@"fw.disk.importing", @"Importing “%@”"), name]; a.informativeText = VIMLocalized(@"fw.disk.importing-detail", @"The disk is copied and then compared with the image."); a.accessoryView = bar;
     [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
     [a beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) { if (r == NSAlertFirstButtonReturn) [progress cancel]; }];

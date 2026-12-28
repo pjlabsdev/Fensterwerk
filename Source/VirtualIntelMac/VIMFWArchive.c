@@ -16,6 +16,7 @@
 #include "lzma/LzmaEnc.h"
 #ifdef __APPLE__
 #include <CommonCrypto/CommonDigest.h>
+#include <mach/mach.h>
 #include <sys/sysctl.h>
 #define SHA(data, length, out) CC_SHA256_CTX c; CC_SHA256_Init(&c); for (uint64_t at = 0; at < (length); at += 1u << 30) CC_SHA256_Update(&c, (data) + at, (CC_LONG)((length) - at < 1u << 30 ? (length) - at : 1u << 30)); CC_SHA256_Final(out, &c)
 #else
@@ -73,6 +74,18 @@ static uint64_t Memory(void) {
 #else
     return (uint64_t)sysconf(_SC_PHYS_PAGES) * sysconf(_SC_PAGESIZE);
 #endif
+}
+/// Was beim Sichern hoechstens belegt wird. Laeuft daneben eine andere VM, bleibt ihr Speicher unangetastet.
+static uint64_t Budget(void) {
+    uint64_t most = Memory() / 9 * 4;
+#ifdef __APPLE__
+    vm_statistics64_data_t v; mach_msg_type_number_t n = HOST_VM_INFO64_COUNT; vm_size_t page = 0; mach_port_t host = mach_host_self();
+    if (!host_page_size(host, &page) && !host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&v, &n)) {
+        uint64_t unused = ((uint64_t)v.free_count + v.inactive_count + v.purgeable_count) * page / 10 * 7; if (unused < most) most = unused;
+    }
+    mach_port_deallocate(mach_task_self(), host);
+#endif
+    return most;
 }
 static int Clamp(int value, int low, int high) { return value < low ? low : value > high ? high : value; }
 
@@ -204,7 +217,7 @@ static FWXResult Walk(Table *t, const char *root, const char *below, FWXJob *job
         free(rel); free(full);
     }
     if (d) closedir(d);
-    if (r == FWX_OK && !*below) { qsort(t->list, t->count, sizeof(Entry), ByPath); Count(t); }
+    if (r == FWX_OK && !*below) { if (t->count) qsort(t->list, t->count, sizeof(Entry), ByPath); Count(t); }
     return r;
 }
 static uint8_t *Describe(const Table *t, uint64_t *length) {
@@ -300,7 +313,7 @@ FWXResult FWXPack(const char *directory, const char *file, const char *name, con
     for (size_t n = strlen(t.name); name && n < strlen(name) && n && ((uint8_t)name[n] & 0xC0) == 0x80; n--) t.name[n - 1] = 0;
     FWXResult r = Walk(&t, directory, "", job, 0); if (r != FWX_OK) { Clear(&t); return r; }
     int out = open(file, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600); if (out < 0) { r = Fail(job, errno == EEXIST ? FWX_EXISTS : FWX_WRITE, file); Clear(&t); return r; }
-    int cores = Cores(), workers = job->workers > 0 ? job->workers : Clamp((int)(Memory() / 9 * 4 / (1900ull << 20)), 1, cores > 3 ? (cores + 1) / 2 : 1);
+    int cores = Cores(), workers = job->workers > 0 ? job->workers : Clamp((int)(Budget() / (1900ull << 20)), 1, cores > 3 ? (cores + 1) / 2 : 1);
     workers = Clamp(workers, 1, Slots - 1);
     Packer k = {.file = out, .job = job, .table = &t}; Reader earlier = {&t, directory, -1};
     uint8_t *chunk = malloc(1 << 20), *other = malloc(Page); k.map = malloc(MapLimit + 64); uint64_t slots = 1 << 16; while (slots < t.data / Page * 3 / 2) slots *= 2;
@@ -386,8 +399,33 @@ FWXResult FWXRead(const char *file, FWXInfo *info, FWXJob *job) {
     Clear(&t); return r;
 }
 static int Varget(const uint8_t **p, const uint8_t *end, uint64_t *v) { *v = 0; for (int s = 0; *p < end && s < 63; s += 7) { uint8_t b = *(*p)++; *v |= (uint64_t)(b & 127) << s; if (b < 128) return 1; } return 0; }
+// Leere Bereiche ab 64 KB, fortlaufend nach Seiten. APFS belegt beim Schreiben auch uebersprungene Stellen, deshalb gibt sie das Wiederherstellen am Ende frei.
+typedef struct { uint64_t (*list)[2]; uint64_t count, room; } Gaps;
+static int Remember(Gaps *g, uint64_t page, uint64_t count) {
+    if (g->count && g->list[g->count - 1][0] + g->list[g->count - 1][1] == page) { g->list[g->count - 1][1] += count; return 1; }
+    // Kleine Bereiche bleiben nur so lange in der Liste, bis der naechste kommt.
+    if (g->count && g->list[g->count - 1][1] < 16) g->count--;
+    if (g->count == g->room) { uint64_t room = g->room ? g->room * 2 : 1024; void *list = realloc(g->list, room * sizeof(*g->list)); if (!list) return 0; g->list = list; g->room = room; }
+    g->list[g->count][0] = page; g->list[g->count++][1] = count; return 1;
+}
+/// Nicht jedes Dateisystem kann das. Dann belegt die Datei mehr Platz, der Inhalt bleibt richtig.
+static void Release(int fd, uint64_t offset, uint64_t length) {
+#ifdef __APPLE__
+    fpunchhole_t hole = {.fp_offset = (off_t)offset, .fp_length = (off_t)length}; (void)fcntl(fd, F_PUNCHHOLE, &hole);
+#else
+    (void)!fallocate(fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, offset, length);
+#endif
+}
+static void ReleaseGaps(const Gaps *g, const Entry *e, int fd) {
+    uint64_t low = 0, high = g->count, whole = e->size / Page, end = e->first + whole; // die letzte, angebrochene Seite bleibt
+    while (low < high) { uint64_t mid = low + (high - low) / 2; if (g->list[mid][0] + g->list[mid][1] <= e->first) low = mid + 1; else high = mid; }
+    for (uint64_t i = low; i < g->count && g->list[i][0] < end; i++) {
+        uint64_t a = g->list[i][0], b = a + g->list[i][1]; if (a < e->first) a = e->first; if (b > end) b = end;
+        if (b > a) Release(fd, (a - e->first) * Page, (b - a) * Page);
+    }
+}
 /// Setzt einen Block um. Ohne Zielordner prueft er nur, ob die Karte stimmt.
-static FWXResult Apply(const Table *t, Reader *target, Reader *source, const Slot *s, uint64_t *page, uint8_t *buffer, FWXJob *job) {
+static FWXResult Apply(const Table *t, Reader *target, Reader *source, const Slot *s, uint64_t *page, uint8_t *buffer, Gaps *gaps, FWXJob *job) {
     const uint8_t *data = s->raw, *last = data + s->header.pages, *p = last, *end = p + s->header.map;
     while (p < end) {
         uint64_t v, distance = 0; if (!Varget(&p, end, &v)) return FWX_DAMAGED;
@@ -395,6 +433,7 @@ static FWXResult Apply(const Table *t, Reader *target, Reader *source, const Slo
         if (!count || kind > RunCopy || count > t->pages - *page) return FWX_DAMAGED;
         if (kind == RunCopy && (!Varget(&p, end, &distance) || !distance || distance > *page)) return FWX_DAMAGED;
         if (kind == RunNew && count > (uint64_t)(last - data) / Page) return FWX_DAMAGED;
+        if (target && kind == RunZero && !Remember(gaps, *page, count)) return FWX_MEMORY;
         while (count) {
             uint64_t n = count;
             if (target && kind != RunZero) {
@@ -420,8 +459,8 @@ static FWXResult Apply(const Table *t, Reader *target, Reader *source, const Slo
     return data == last ? FWX_OK : FWX_DAMAGED;
 }
 static FWXResult Scan(const char *file, const char *directory, FWXJob *job) {
-    int fd = -1; Table t; uint8_t chain[32], *buffer = malloc(256 * Page); uint64_t size = 0, page = 0; FWXResult r = Begin(file, &fd, &t, chain, &size, job);
-    Reader target = {&t, directory, -1}, source = {&t, directory, -1}; int workers = job->workers > 0 ? job->workers : Clamp((int)(Memory() / 4 / (2 * BLOCK)), 1, Cores());
+    int fd = -1; Table t; uint8_t chain[32], *buffer = malloc(256 * Page); uint64_t size = 0, page = 0; Gaps gaps = {0}; FWXResult r = Begin(file, &fd, &t, chain, &size, job);
+    Reader target = {&t, directory, -1}, source = {&t, directory, -1}; int workers = job->workers > 0 ? job->workers : Clamp((int)(Budget() / 2 / (2 * BLOCK)), 1, Cores());
     Pool *pool = r == FWX_OK ? Open(Clamp(workers, 1, Slots - 1) + 1, 0, 1) : NULL; if (r == FWX_OK && (!buffer || !pool || !Started(pool))) r = FWX_MEMORY;
     if (r == FWX_OK && directory) {
         if (mkdir(directory, 0700)) r = Fail(job, errno == EEXIST ? FWX_EXISTS : FWX_WRITE, directory);
@@ -445,7 +484,7 @@ static FWXResult Scan(const char *file, const char *directory, FWXJob *job) {
             Start(pool, s); next = (next + 1) % pool->count; waiting++; continue;
         }
         Slot *s = &pool->slot[oldest]; if (!Wait(pool, s, job, done, size)) { r = FWX_CANCELLED; break; }
-        r = s->result; if (r == FWX_OK) r = Apply(&t, directory ? &target : NULL, &source, s, &page, buffer, job);
+        r = s->result; if (r == FWX_OK) r = Apply(&t, directory ? &target : NULL, &source, s, &page, buffer, &gaps, job);
         s->state = 0; oldest = (oldest + 1) % pool->count; waiting--; done += sizeof(Header) + s->header.packed;
     }
     if (r == FWX_OK && page != t.pages) r = FWX_DAMAGED;
@@ -454,13 +493,14 @@ static FWXResult Scan(const char *file, const char *directory, FWXJob *job) {
     // Zeiten und Rechte zuletzt, Ordner nach ihrem Inhalt.
     for (uint32_t i = t.count; r == FWX_OK && directory && i-- > 0;) {
         const Entry *e = &t.list[i]; char *path = Join(directory, e->path); int o = path ? open(path, (e->directory ? O_RDONLY : O_RDWR) | O_NOFOLLOW | O_CLOEXEC) : -1; struct timeval when[2] = {{e->time}, {e->time}};
+        if (o >= 0 && !e->directory) ReleaseGaps(&gaps, e, o);
         if (o < 0 || fsync(o) || fchmod(o, e->mode | (e->directory ? 0700 : 0600)) || futimes(o, when)) r = Fail(job, FWX_WRITE, e->path);
         if (o >= 0) close(o);
         free(path);
     }
     if (r == FWX_OK && job->progress && job->progress(job->context, size, size)) r = FWX_CANCELLED;
     Close(pool); if (fd >= 0) close(fd);
-    free(buffer); Clear(&t); return r;
+    free(buffer); free(gaps.list); Clear(&t); return r;
 }
 FWXResult FWXVerify(const char *file, FWXJob *job) { return Scan(file, NULL, job); }
 FWXResult FWXUnpack(const char *file, const char *directory, FWXJob *job) { return Scan(file, directory, job); }

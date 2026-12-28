@@ -6,7 +6,7 @@ Eine `.fewx` ist eine ganze VM in einer einzelnen, stark komprimierten Datei: Wi
 
 „Ablage“ → „Ganze VM sichern …“ oder VM-Einstellungen, Seite „Sicherung“. Die VM muss heruntergefahren sein. Fensterwerk schätzt vorher die Größe und warnt, wenn der Platz am Ziel knapp ist. Es schreibt direkt ans Ziel, ein externes Laufwerk geht auch. Danach liest es die Datei vollständig zurück und vergleicht die Prüfsummen. Erst dann bekommt sie ihren endgültigen Namen. Nach Abbruch, Fehler oder Beenden der App bleibt keine halbe Datei liegen.
 
-Während des Sicherns belegt die App viel Arbeitsspeicher, bei 16 GB etwa 7 GB.
+Während des Sicherns belegt die App viel Arbeitsspeicher, auf einem Mac mit 16 GB bis etwa 7 GB. Ist weniger frei, nimmt sie weniger und braucht länger.
 
 ## Wiederherstellen
 

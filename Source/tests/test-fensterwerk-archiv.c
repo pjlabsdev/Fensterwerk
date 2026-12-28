@@ -40,6 +40,8 @@ int main(int argc, char **argv) {
     struct stat s, u; stat(At("a.fewx"), &s); Is(s.st_size > 3 << 20 && s.st_size < 3500000, 1, "Wiederholungen, Nullen und Text kosten fast nichts"); Is(s.st_mode & 0777, 0600, "Nur fuer den Besitzer lesbar");
     Is(FWXVerify(At("a.fewx"), &job), FWX_OK, "Pruefen"); Is(FWXUnpack(At("a.fewx"), At("b"), &job), FWX_OK, "Wiederherstellen"); Is(Same(At("vm"), At("b")), 1, "Inhalt gleich");
     stat(At("b/Machine.plist"), &s); Is(s.st_mtime, 1600000000, "Aenderungszeit"); Is(s.st_mode & 0777, 0600, "Rechte"); stat(At("b/Disks/Luecke.raw"), &s); Is(s.st_blocks * 512 < 1 << 20, 1, "Luecken bleiben Luecken");
+    // Nur Luecken ab 64 KB werden freigegeben
+    Gaps g = {0}; for (int i = 0; i < 100; i++) Remember(&g, i * 2, 1); Remember(&g, 300, 10); Remember(&g, 310, 10); Remember(&g, 400, 1); Is(g.count, 2, "Kleine Luecken zaehlen nicht, benachbarte zusammen"); Is(g.list[0][1], 20, "Laenge der Luecke"); free(g.list);
     FWXInfo info; Is(FWXRead(At("a.fewx"), &info, &job), FWX_OK, "Kopf"); Is(strcmp(info.name, "Büro-VM"), 0, "Name"); Is(strcmp(info.identifier, "ABC"), 0, "Nummer der VM"); Is(info.entries, 8, "Eintraege");
     Is(FWXUnpack(At("a.fewx"), At("b"), &job), FWX_EXISTS, "Bestehender Ordner bleibt"); Is(FWXPack(At("vm"), At("a.fewx"), "", "", &job), FWX_EXISTS, "Bestehende Sicherung bleibt");
     uint64_t data, guess; Is(FWXEstimate(At("vm"), &data, &guess, &job), FWX_OK, "Schaetzen"); Is(guess > 2 << 20 && guess < 9 << 20, 1, "Schaetzung in der Naehe");

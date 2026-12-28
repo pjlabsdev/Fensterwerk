@@ -11,7 +11,7 @@ typedef struct {
     /// Gelesene Bytes der VM (Sichern, Wiederherstellen) oder der Datei (Pruefen). Ungleich 0 bricht ab. Kommt aus dem aufrufenden Thread.
     int (*progress)(void *context, uint64_t done, uint64_t total);
     void *context;
-    /// Bloecke gleichzeitig, je Block etwa 1,8 GB Speicher beim Sichern. 0: nach Speicher und Kernen.
+    /// Bloecke gleichzeitig, je Block etwa 1,8 GB Speicher beim Sichern. 0: nach freiem Speicher und Kernen.
     int workers;
     /// Nach einem Fehler: errno und die betroffene Datei.
     int code; char path[1024];
