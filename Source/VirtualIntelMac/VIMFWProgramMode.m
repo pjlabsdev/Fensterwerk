@@ -289,6 +289,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         self.ready = YES; self.installing = NO;
         if (self.split) { [self sendSplit:YES]; return; }
         if (self.preparing) { [self prepared]; return; }
+        if (first && _detachMenu) { [_link send:@{@"t": @"open"}]; [self fillDetachMenu:_detachMenu]; }
         // Nach einer neuen Anmeldung in Windows beginnt der Helfer von vorn.
         if (self.active) { if (first) [self note:@"Windows ist bereit"]; [self begin]; }
         return;
@@ -544,6 +545,8 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         // Mit dem Eintrag startet die VM kuenftig gleich mit dem Anschluss.
         if (!self.portConfigured) [self.machine saveSettings:@{VIMFWProgramWindowsKey: @NO} error:nil];
         [self->_link send:@{@"t": @"hello"}];
+        // Ein eingerichteter Helfer antwortet sofort. Sonst kommt die Frage gleich und nicht erst nach mehreren Sekunden.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (self.started && self.preparing && !self.ready && !self.installing) [self checkAgent]; });
     }];
 }
 - (NSMenu *)detachMenu {

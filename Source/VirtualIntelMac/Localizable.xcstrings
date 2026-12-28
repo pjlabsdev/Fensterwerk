@@ -35563,6 +35563,60 @@
           }
         }
       }
+    },
+    "fw.detach.guest": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geht mit Windows 10 und 11"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works with Windows 10 and 11"
+          }
+        }
+      }
+    },
+    "fw.detach.programs-only": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst „Nur Windows-Programme“ ausschalten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “Windows Programs Only” first"
+          }
+        }
+      }
+    },
+    "fw.detach.not-running": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst die VM starten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the VM first"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -5952,7 +5952,13 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 - (BOOL)supportsProgramWindows {return self.fwPrograms&&self.task.running;}
 - (BOOL)showsProgramWindows {return self.fwPrograms.active;}
 - (NSMenu *)programMenu {return self.fwPrograms.active?[self.fwPrograms programMenuForSaving:NO]:nil;}
-- (NSMenu *)detachMenu {return self.supportsProgramWindows?[self.fwPrograms detachMenu]:nil;}
+- (NSMenu *)detachMenu {
+    NSMenu *menu=self.supportsProgramWindows?[self.fwPrograms detachMenu]:nil;if(menu)return menu;
+    // Without a reason the greyed menu item leaves people guessing.
+    NSString *reason=!VIMFWSupportsPrograms(self.machine)?VIMLocalized(@"fw.detach.guest", @"Works with Windows 10 and 11"):
+        self.showsProgramWindows?VIMLocalized(@"fw.detach.programs-only", @"Turn off “Windows Programs Only” first"):VIMLocalized(@"fw.detach.not-running", @"Start the VM first");
+    menu=[NSMenu new];menu.autoenablesItems=NO;[menu addItemWithTitle:reason action:nil keyEquivalent:@""].enabled=NO;return menu;
+}
 // A program window stands in for the VM window.
 - (BOOL)guestWindowIsKey {return self.window.keyWindow||self.displayView.inputProxy.window.keyWindow;}
 + (void)programWindowsChangedForMachine:(VIMMachine *)machine {
