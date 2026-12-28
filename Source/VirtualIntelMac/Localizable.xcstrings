@@ -35617,6 +35617,24 @@
           }
         }
       }
+    },
+    "fw.detach.vanished": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Programm hat sein Fenster geschlossen oder versteckt, als Windows auf den höheren Bildschirm wechselte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program closed or hid its window when Windows switched to the taller screen."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

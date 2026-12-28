@@ -145,12 +145,12 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     NSMutableDictionary<NSNumber *, VIMFWProgramWindow *> *_windows; NSArray<NSNumber *> *_order; NSNumber *_front, *_wantedFront; NSDate *_wantedUntil, *_waiting, *_heard; NSMutableDictionary<NSString *, NSImage *> *_icons;
     NSMutableArray<NSString *> *_queued; NSMutableSet<NSString *> *_retried; NSDictionary *_latest; NSArray *_observers; BOOL _listed;
     // Abgekoppelt: Nummern der Fenster, ihr Platz im Streifen, wann er zuletzt geschickt wurde, die vereinbarte Aufloesung mit Folgenummer.
-    NSMutableArray<NSNumber *> *_detached; NSMutableDictionary<NSNumber *, NSValue *> *_slots; NSMutableDictionary<NSNumber *, NSDate *> *_asked; NSCountedSet<NSNumber *> *_moves; NSInteger _rows, _seq, _accepted; NSSize _splitSize; NSDate *_splitUntil; NSArray *_open; NSMenu *_detachMenu; NSEvent *_press;
+    NSMutableArray<NSNumber *> *_detached; NSMutableDictionary<NSNumber *, NSValue *> *_slots; NSMutableDictionary<NSNumber *, NSDate *> *_asked, *_missing; NSMutableSet<NSNumber *> *_shown; NSCountedSet<NSNumber *> *_moves; NSInteger _rows, _seq, _accepted; NSSize _splitSize; NSDate *_splitUntil; NSArray *_open; NSMenu *_detachMenu; NSEvent *_press;
 }
 - (instancetype)initWithMachine:(VIMMachine *)machine view:(VIMMetalView *)view directory:(NSString *)directory agent:(NSString *)agent log:(NSFileHandle *)log {
     if ((self = [super init])) {
         _machine = machine; _view = view; _directory = [directory copy]; _agent = [agent copy]; _log = log;
-        _windows = [NSMutableDictionary dictionary]; _icons = [NSMutableDictionary dictionary]; _queued = [NSMutableArray array]; _retried = [NSMutableSet set]; _programs = @[]; _detached = [NSMutableArray array]; _slots = [NSMutableDictionary dictionary]; _asked = [NSMutableDictionary dictionary]; _moves = [NSCountedSet set];
+        _windows = [NSMutableDictionary dictionary]; _icons = [NSMutableDictionary dictionary]; _queued = [NSMutableArray array]; _retried = [NSMutableSet set]; _programs = @[]; _detached = [NSMutableArray array]; _slots = [NSMutableDictionary dictionary]; _asked = [NSMutableDictionary dictionary]; _missing = [NSMutableDictionary dictionary]; _shown = [NSMutableSet set]; _moves = [NSCountedSet set];
         __weak typeof(self) weak = self; NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         _observers = @[[center addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { [weak placeScreen]; }]];
     }
@@ -380,19 +380,22 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (void)detach:(NSNumber *)identifier {
     if (self.active || !self.ready || [_detached containsObject:identifier]) return;
     NSString *problem = [self detachProblem]; if (problem) { [self refuse:problem]; return; }
-    [_detached addObject:identifier]; _heard = NSDate.date;
+    [_detached addObject:identifier]; [_missing removeObjectForKey:identifier]; [_shown removeObject:identifier]; _heard = NSDate.date;
+    [self note:[@"Abkoppeln: " stringByAppendingString:[self programOf:identifier]]];
     if (self.split) { [self sendSplit:NO]; return; }
     self.split = YES; self.secure = NO; _rows = 0; _latest = nil; _accepted = -1; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12];
     // Die Sitzung fragt beim Setzen der Aufloesung nach den verborgenen Zeilen, damit gilt der Streifen.
     if (self.screenChanged) self.screenChanged();
 }
+- (NSString *)programOf:(NSNumber *)identifier { for (NSDictionary *entry in _open) if ([entry[@"id"] isEqual:identifier]) return VIMFWText(entry[@"p"], 100) ?: @"?"; return @"?"; }
 - (void)attach:(NSNumber *)identifier {
+    [self note:[@"Andocken: " stringByAppendingString:[self programOf:identifier]]];
     [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; while ([_moves containsObject:identifier]) [_moves removeObject:identifier];
     if (_detached.count) [self sendSplit:NO]; else [self endSplit];
 }
 - (void)endSplit {
     if (!self.split) return;
-    self.split = NO; self.secure = NO; [_detached removeAllObjects]; [_slots removeAllObjects]; [_asked removeAllObjects]; [_moves removeAllObjects]; _latest = nil; _press = nil;
+    self.split = NO; self.secure = NO; [_detached removeAllObjects]; [_slots removeAllObjects]; [_asked removeAllObjects]; [_missing removeAllObjects]; [_shown removeAllObjects]; [_moves removeAllObjects]; _latest = nil; _press = nil;
     // Erst holt Windows die Fenster zurueck, dann wird der Schirm wieder kleiner. Bis dahin bleibt der Streifen verborgen.
     [_link send:@{@"t": @"mode", @"on": @NO}]; [self hidePrograms]; [self.view updateWindowVisibility]; if (self.screenChanged) self.screenChanged();
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!self.split) self.view.hiddenRows = nil; });
@@ -521,9 +524,21 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     for (NSNumber *identifier in gone) { VIMFWProgramWindow *w = _windows[identifier]; w.delegate = nil; [w orderOut:nil]; [w close]; [_windows removeObjectForKey:identifier]; }
     for (NSDictionary *entry in m[@"list"]) if (_windows[entry[@"id"]] && !entry[@"min"]) [order addObject:entry[@"id"]];
     [CATransaction commit];
-    // In Windows geschlossen.
-    for (NSNumber *identifier in _detached.copy) if (![listed containsObject:identifier]) { [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; }
-    if (!_detached.count) { [self endSplit]; return; }
+    // Manche Programme verstecken ihr Fenster kurz, wenn Windows den Schirm wechselt. Erst wenn es zwei Sekunden fehlt, gilt es als geschlossen.
+    [_shown addObjectsFromArray:_windows.allKeys]; NSNumber *lost = nil;
+    for (NSNumber *identifier in _detached.copy) {
+        if ([listed containsObject:identifier]) { [_missing removeObjectForKey:identifier]; continue; }
+        if (!_missing[identifier]) {
+            _missing[identifier] = NSDate.date;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2200 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ if (self.split && self->_latest && self->_missing[identifier]) [self layoutSplit:self->_latest]; });
+        }
+        if (-_missing[identifier].timeIntervalSinceNow < 2) continue;
+        [self note:[@"Fenster fehlt in Windows: " stringByAppendingString:[self programOf:identifier]]]; if (![_shown containsObject:identifier]) lost = identifier;
+        [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; [_missing removeObjectForKey:identifier];
+    }
+    if (!_detached.count) [self endSplit];
+    if (lost) [self refuse:VIMLocalized(@"fw.detach.vanished", @"The program closed or hid its window when Windows switched to the taller screen.")];
+    if (!self.split) return;
     [self stack:order]; [self focus:m[@"front"]];
 }
 - (void)carry:(VIMFWProgramWindow *)w {
