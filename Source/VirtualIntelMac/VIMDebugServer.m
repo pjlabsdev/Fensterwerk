@@ -1,4 +1,5 @@
 #import "VIMDebugServer.h"
+#import "VIMFensterwerk.h"
 #import "VIMLibraryLocation.h"
 #import "VIMMachine.h"
 #import "VIMSession.h"
@@ -337,6 +338,7 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
                 @"guest": m.guest ?: @"",
                 @"vm_bundle": bundle ?: @"",
                 @"running": @(snap != nil),
+                @"fensterwerk": VIMFWSummary(m.editableConfiguration ?: m.configuration),
             } mutableCopy];
             if (snap) entry[@"session"] = snap;
             [vms addObject:entry];
@@ -378,6 +380,43 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
             return;
         }
         [VIMSession debugSendTCLOForMachineQuery:vmQuery app:app payload:payload timeout:timeout completion:completion];
+        return;
+    }
+
+    if ([op isEqualToString:@"protocol"]) {
+        VIMMachine *machine = [self findMachineForQuery:vmQuery];
+        completion(machine ? @{@"ok": @YES, @"entries": [VIMFWProtocol entriesForMachine:machine.URL]} : @{@"ok": @NO, @"error": @"vm_not_found"});
+        return;
+    }
+
+    if ([op isEqualToString:@"note"]) {
+        VIMMachine *machine = [self findMachineForQuery:vmQuery];
+        NSString *note = [req[@"text"] isKindOfClass:NSString.class] ? req[@"text"] : @"";
+        BOOL ok = machine && note.length && note.length <= 500 && [VIMFWSummary(machine.editableConfiguration)[@"MCPAccess"] isEqual:@"ask"];
+        if (ok) [VIMFWProtocol performAs:@"Claude (MCP)" block:^{ [VIMFWProtocol machine:machine.URL note:note]; }];
+        completion(ok ? @{@"ok": @YES} : @{@"ok": @NO, @"error": @"not_allowed"});
+        return;
+    }
+
+    if ([op isEqualToString:@"configure"]) {
+        VIMMachine *machine = [self findMachineForQuery:vmQuery];
+        NSDictionary *settings = [req[@"settings"] isKindOfClass:NSDictionary.class] ? req[@"settings"] : @{};
+        if (!machine || !settings.count) {
+            completion(@{@"ok": @NO, @"error": machine ? @"missing_settings" : @"vm_not_found"});
+            return;
+        }
+        if (![[NSSet setWithArray:settings.allKeys] isSubsetOfSet:VIMFWRemoteKeys()] ||
+            [VIMFWSummary(machine.editableConfiguration)[@"MCPAccess"] isEqual:@"off"] || [VIMFWSummary(machine.editableConfiguration)[@"MCPAccess"] isEqual:@"read"]) {
+            completion(@{@"ok": @NO, @"error": @"not_allowed"});
+            return;
+        }
+        __block VIMSettingsResult *result = nil;
+        [VIMFWProtocol performAs:@"Claude (MCP)" block:^{ result = [machine saveSettingsWithResult:settings]; }];
+        if (result.state != VIMSettingsPublished && result.state != VIMSettingsQueued) {
+            completion(@{@"ok": @NO, @"error": result.error.localizedDescription ?: @"rejected"});
+            return;
+        }
+        completion(@{@"ok": @YES, @"pending": @(result.state == VIMSettingsQueued), @"fensterwerk": VIMFWSummary(machine.editableConfiguration)});
         return;
     }
 

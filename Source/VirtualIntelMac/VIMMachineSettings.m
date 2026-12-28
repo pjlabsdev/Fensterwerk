@@ -14,6 +14,7 @@
 #import "VIMHostAudio.h"
 #import "VIMAlerts.h"
 #import "VIMConfigurationTabs.h"
+#import "VIMFensterwerk.h"
 #import "VIMDiskMaintenance.h"
 #import "VIMHostSupport.h"
 #include <fcntl.h>
@@ -344,13 +345,13 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         });
     });
 }
-- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {return @[@"General",@"Hardware",@"Sharing",NSToolbarFlexibleSpaceItemIdentifier];}
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {return self.machine.windowsGuest?@[@"General",@"Hardware",@"Sharing",@"Fensterwerk",NSToolbarFlexibleSpaceItemIdentifier]:@[@"General",@"Hardware",@"Sharing",NSToolbarFlexibleSpaceItemIdentifier];}
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {return [self toolbarDefaultItemIdentifiers:toolbar];}
-- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar {return @[@"General",@"Hardware",@"Sharing"];}
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar {return @[@"General",@"Hardware",@"Sharing",@"Fensterwerk"];}
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)insert {
-    NSToolbarItem *item=[[NSToolbarItem alloc] initWithItemIdentifier:identifier];item.label=VIMLocalizedLabel(identifier);
-    NSString *symbol=@{@"General":@"gearshape",@"Hardware":@"cpu",@"Sharing":@"folder"}[identifier];
-    item.image=[[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:VIMLocalizedLabel(identifier)] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:24 weight:NSFontWeightRegular]];item.target=self;item.action=@selector(selectSection:);return item;
+    NSToolbarItem *item=[[NSToolbarItem alloc] initWithItemIdentifier:identifier];item.label=[identifier isEqual:@"Fensterwerk"]?identifier:VIMLocalizedLabel(identifier);
+    NSString *symbol=@{@"General":@"gearshape",@"Hardware":@"cpu",@"Sharing":@"folder",@"Fensterwerk":@"wrench.and.screwdriver"}[identifier];
+    item.image=[[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:item.label] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:24 weight:NSFontWeightRegular]];item.target=self;item.action=@selector(selectSection:);return item;
 }
 - (void)selectSection:(NSToolbarItem *)sender {
     [self saveDescription];
@@ -414,6 +415,13 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     [divider.widthAnchor constraintEqualToAnchor:column.widthAnchor].active=YES;
     [storage.widthAnchor constraintEqualToAnchor:column.widthAnchor].active=YES;
     return column;
+}
+- (NSView *)fensterwerkPane {
+    __weak typeof(self) weakSelf=self;
+    return [VIMFWPane viewForMachine:self.machine values:self.renderValues?:self.machine.editableConfiguration
+        running:[VIMSession isRunningMachine:self.machine] window:self.window commit:^BOOL(NSDictionary *settings){
+            BOOL ok=[weakSelf commitSettings:settings];
+            dispatch_async(dispatch_get_main_queue(),^{[weakSelf render];});return ok;}];
 }
 - (NSView *)storageOverview {
     NSString *(^bytes)(uint64_t)=^NSString *(uint64_t value){return self.sizesReady?[NSByteCountFormatter stringFromByteCount:value countStyle:NSByteCountFormatterCountStyleFile]:VIMLocalized(@"settings.calculating", @"Calculating…");};
@@ -1216,7 +1224,8 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     // its immutable row model instead of consulting the new section's list.
     self.sidebar.delegate=nil;self.sidebar.dataSource=nil;self.sidebar=nil;
     BOOL hasRestore=[self.section isEqual:@"Hardware"]&&[@[@0,@1,@3,@4,@7] containsObject:@(self.hardwareIndex)];
-    CGFloat height=[self.section isEqual:@"General"]?380:([self.section isEqual:@"Hardware"]?390:490);
+    BOOL fensterwerk=[self.section isEqual:@"Fensterwerk"];
+    CGFloat height=fensterwerk?500:[self.section isEqual:@"General"]?380:([self.section isEqual:@"Hardware"]?390:490);
     // All panes share one width; long popup titles must not resize the window.
     CGFloat width=660;
     NSRect frame=self.window.frame;CGFloat top=NSMaxY(frame);[self.window setContentSize:NSMakeSize(width,height)];frame=self.window.frame;frame.origin.y=top-NSHeight(frame);[self.window setFrame:frame display:YES];
@@ -1224,7 +1233,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     self.feedback=VIMText(error.localizedDescription?:@"",NO);self.feedback.textColor=NSColor.systemRedColor;
     self.feedback.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:self.feedback];
     CGFloat left=24;
-    if(![self.section isEqual:@"General"]) {
+    if(![self.section isEqual:@"General"]&&!fensterwerk) {
         NSScrollView *sidebar=[VIMFixedSidebarScroll new];sidebar.translatesAutoresizingMaskIntoConstraints=NO;
         sidebar.contentView=[VIMFixedSidebarClip new];
         sidebar.borderType=NSLineBorder;sidebar.hasVerticalScroller=NO;sidebar.hasHorizontalScroller=NO;
@@ -1272,7 +1281,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     scroll.verticalScrollElasticity=NSScrollElasticityNone;scroll.horizontalScrollElasticity=NSScrollElasticityNone;
     scroll.drawsBackground=NO;scroll.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:scroll];
     NSView *document=[VIMConfigurationDocument new];document.translatesAutoresizingMaskIntoConstraints=NO;scroll.documentView=document;
-    NSView *pane=[self.section isEqual:@"General"]?[self general]:([self.section isEqual:@"Hardware"]?[self hardware]:[self sharing]);
+    NSView *pane=fensterwerk?[self fensterwerkPane]:[self.section isEqual:@"General"]?[self general]:([self.section isEqual:@"Hardware"]?[self hardware]:[self sharing]);
     // A wide footer must not alter a form's leading edge or distribute spare
     // width into its caption column when the CPU backend changes.
     if([pane isKindOfClass:NSStackView.class])for(NSView *view in ((NSStackView *)pane).arrangedSubviews)

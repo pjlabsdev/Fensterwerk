@@ -1095,6 +1095,8 @@ static NSDictionary *ValidatedFolderEdit(NSDictionary *settings, NSDictionary *b
 
 - (void)notifySettingsResult:(VIMSettingsResult *)result {
     if (result.state != VIMSettingsPublished && result.state != VIMSettingsQueued) return;
+    if (result.previousValues[@"SharedFolders"])
+        [VIMFWProtocol machine:self.URL before:result.previousValues changes:result.changes source:nil];
     BOOL delayed = !NSThread.isMainThread;
     void (^notify)(void) = ^{
         NSDictionary *changes = result.changes;
@@ -1118,7 +1120,10 @@ static NSDictionary *ValidatedFolderEdit(NSDictionary *settings, NSDictionary *b
 }
 
 - (VIMSettingsResult *)saveSettingsWithResult:(NSDictionary *)settings {
+    NSDictionary *before = self.editableConfiguration;
     VIMSettingsResult *result = [self saveSettings:settings collection:nil];
+    if (result.state == VIMSettingsPublished || result.state == VIMSettingsQueued)
+        [VIMFWProtocol machine:self.URL before:before changes:result.changes source:nil];
     [self notifySettingsResult:result];
     return result;
 }

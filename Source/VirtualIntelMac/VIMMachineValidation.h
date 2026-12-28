@@ -1,5 +1,6 @@
 // Private to VIMMachine and the machine configuration probe. No file or guest access.
 #pragma once
+#import "VIMFensterwerk.h"
 #import "VIMImageSlots.h"
 #import "VIMLocalization.h"
 #import "VIMNetworkDefaults.h"
@@ -95,8 +96,13 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
             @"DisplayMode": SettingChoice(@[@"retina", @"scaled", @"space"]),
             @"DisplayScalingFilter": SettingChoice(@[@"linear", @"nearest"]),
             @"DisplayRefreshRate": SettingChoice(@[@"auto", @"60", @"75", @"90", @"120", @"144"]),
-            @"DiskBus": SettingChoice(@[@"virtio", @"virtio-blk", @"ahci", @"ide"]),
+            @"DiskBus": SettingChoice(@[@"virtio", @"virtio-blk", @"ahci", @"ide", @"nvme"]),
             @"WindowsGPU": SettingChoice(@[@"vmware-svga", @"svga", @"qxl", @"vga"]),
+            @"DisplayResolution": ^BOOL(id value, NSString *guest) {
+                return [value isEqual:@""] || !NSEqualSizes(VIMFWResolution(value), NSZeroSize);
+            },
+            @"NetworkIsolated": flag, @"DriveShareEnabled": flag, @"TextClipboardEnabled": flag,
+            @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
             @"AudioOutputDevice": SettingText(1024), @"AudioInputDevice": SettingText(1024),
             @"AudioEnabled": flag, @"RetinaEnabled": flag, @"AutoDisplayScalingEnabled": flag,
             @"ClipboardSyncEnabled": flag, @"ClipboardEnabled": flag,

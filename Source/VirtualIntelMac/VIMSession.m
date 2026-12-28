@@ -3,6 +3,7 @@
 #import "VIMWindowsTools.h"
 #import <CommonCrypto/CommonDigest.h>
 #import "VIMSession.h"
+#import "VIMFensterwerk.h"
 #import "VIMDebugServer.h"
 #import "VIMSymbolImages.h"
 #import "VIMToolbarAppearance.h"
@@ -241,6 +242,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 @property VIMPerformanceMonitorController *performanceMonitor;
 @property(copy) NSString *launchedPriorityExecutables;
 @property NSTask *task;
+@property VIMFWExchange *fwExchange;
 @property NSFileHandle *log;
 @property VIMMetalView *displayView;
 @property VIMDisplayConnection *displayConnection;
@@ -1879,7 +1881,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     NSString *memory=[config[@"MemoryMiB"] stringValue];
     // The documented shared network is IPv4. Do not advertise a second IPv6
     // default route that can black-hole connections on IPv4-only host networks.
-    NSMutableString *network=[NSMutableString stringWithString:@"user,id=net0,ipv6=off"];
+    NSMutableString *network=[NSMutableString stringWithString:windowsGuest&&[config[@"NetworkIsolated"] boolValue]?@"user,id=net0,restrict=on,ipv6=off":@"user,id=net0,ipv6=off"];
     NSString *mac=VIMNetworkMACAddress(config);
     if([config[@"SSHEnabled"] boolValue])[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:22",[config[@"SSHPort"] integerValue]];
     if([config[@"FileSharingEnabled"] boolValue])[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:445",[config[@"FileSharingPort"] integerValue]];
@@ -1991,7 +1993,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         NSString *diskBus=config[@"DiskBus"];
         BOOL useIDE=[diskBus isEqual:@"ide"]||(isWinXP&&!diskBus.length);
         BOOL useVirtioBlk=!useIDE&&([diskBus isEqual:@"virtio"]||[diskBus isEqual:@"virtio-blk"]);
-        BOOL useAHCI=!useIDE&&!useVirtioBlk;
+        BOOL useNVMe=!useIDE&&!useVirtioBlk&&[diskBus isEqual:@"nvme"];
+        BOOL useAHCI=!useIDE&&!useVirtioBlk&&!useNVMe;
         NSString *gpuPref=NSProcessInfo.processInfo.environment[@"VIM_WINDOWS_GPU"]?:config[@"WindowsGPU"];
         BOOL stdVGA=[gpuPref isEqual:@"vga"];
         NSString *winMemory=isWinXP?[NSString stringWithFormat:@"%lu",(unsigned long)MAX((NSUInteger)512,MIN((NSUInteger)memory.integerValue,VIMXPMaximumMemoryMiB))]:memory;
@@ -2014,17 +2017,22 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             @"-m",winMemory,
             @"-rtc",@"base=localtime",
             @"-nodefaults",
-            @"-vga",stdVGA?@"std":@"none",
+            @"-vga",@"none",
             @"-display",@"none"]];
         [baseArguments addObjectsFromArray:[VIMSession windowsUSBArgumentsForGuest:self.machine.guest]];
         if(!stdVGA) {
             [baseArguments addObjectsFromArray:@[
                 @"-device",isWinXP?@"vmware-svga,vgpu=9,vgamem_mb=64":@"vmware-svga,vgpu=11,vgamem_mb=256"]];
         }
+        if(stdVGA) {
+            NSSize fixed=VIMFWResolution(config[@"DisplayResolution"]);
+            [baseArguments addObjectsFromArray:@[@"-device",NSEqualSizes(fixed,NSZeroSize)?@"VGA,vgamem_mb=32":
+                [NSString stringWithFormat:@"VGA,vgamem_mb=64,xres=%d,yres=%d",(int)fixed.width,(int)fixed.height]]];
+        }
         BOOL passPowerStatus=VIMGuestSupportsBatteryPassthrough(self.machine.guest)&&[config[@"PassPowerStatus"] boolValue];
         if(windowsGuest) {
             [baseArguments addObjectsFromArray:@[
-                @"-smbios",@"type=1,manufacturer=VMware,product=VMware Virtual Platform"]];
+                @"-smbios",[NSString stringWithFormat:@"type=1,manufacturer=VMware,product=VMware Virtual Platform,uuid=%@",config[@"Identifier"]?:NSUUID.UUID.UUIDString]]];
         }
         if(passPowerStatus) {
             [baseArguments addObjectsFromArray:@[
@@ -2102,7 +2110,10 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             NSString *driveOpt=[diskFormat isEqual:@"raw"]?
                 [NSString stringWithFormat:@"id=system,if=none,format=raw,cache=writeback,file=%@",path(@"Disk")]:
                 [NSString stringWithFormat:@"id=system,if=none,format=qcow2,l2-cache-size=16M,refcount-cache-size=4M,discard=unmap,detect-zeroes=unmap,file=%@",path(@"Disk")];
-            [baseArguments addObjectsFromArray:@[
+            if(useNVMe)[baseArguments addObjectsFromArray:@[
+                @"-drive",driveOpt,
+                @"-device",[NSString stringWithFormat:@"nvme,id=system-disk,drive=system,serial=%@,bootindex=0,addr=0x12",VIMFWDiskSerial(config)]]];
+            if(useAHCI)[baseArguments addObjectsFromArray:@[
                 @"-device",@"ahci,id=ahci0",
                 @"-drive",driveOpt,
                 @"-device",@"ide-hd,id=system-disk,bus=ahci0.0,drive=system,bootindex=0,rotation_rate=1"]];
@@ -2118,6 +2129,10 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 @"-device",@"virtio-serial-pci,id=guestserial",
                 @"-chardev",[NSString stringWithFormat:@"socket,id=qga0,path=%@,server=on,wait=off",VIMOptionPath(qgaPath)],
                 @"-device",@"virtserialport,bus=guestserial.0,chardev=qga0,name=org.qemu.guest_agent.0"]];
+            if([VIMFWExchange wantedForConfiguration:config]) {
+                self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];
+                [baseArguments addObjectsFromArray:self.fwExchange.arguments];
+            }
         }
         [baseArguments addObjectsFromArray:@[
             @"-device",[NSString stringWithFormat:@"%@,id=ethernet,netdev=net0,mac=%@",
@@ -2812,6 +2827,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         }];
     });};
     if(![self.task launchAndReturnError:error]) { [self cleanUp];return NO; }
+    [self.fwExchange startWithConfiguration:config log:self.log];
     [self publishDebugSessionSnapshot];
     [self.class syncPerformanceMonitorForSession:self];
     [self.performanceMonitor noteSessionStateChanged];
@@ -6805,6 +6821,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     self.displayView.relativeMouseMode=!self.displayView.relativeMouseMode;
 }
 - (NSError *)cleanUp {
+    [self.fwExchange stop];self.fwExchange=nil;
     self.previewSetupNotice=NO;
     [self dismissSetupNotice];
     void (^waitingCompletion)(NSError *)=self.pendingHostConnectionCompletion;
