@@ -245,6 +245,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 @property VIMPerformanceMonitorController *performanceMonitor;
 @property(copy) NSString *launchedPriorityExecutables;
 @property NSTask *task;
+@property NSTask *tpmTask;
 @property VIMFWExchange *fwExchange;
 @property VIMFWProgramMode *fwPrograms;
 @property(copy) NSString *waitingProgram;
@@ -2035,13 +2036,34 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         }
         NSString *qga=[self.runtimeDirectory stringByAppendingPathComponent:@"guest-agent"];
         self.debugQGAPath=qga;
+        // Windows 11 erwartet einen Sicherheitschip. swtpm liegt beim ARM-Motor und behält seinen Zustand in der VM.
+        NSString *tpm=@"";
+        NSString *swtpm=[qemu.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"swtpm"];
+        if([self.machine.guest isEqual:@"win11arm"]&&[fm isExecutableFileAtPath:swtpm]) {
+            NSString *state=[self.machine.URL.path stringByAppendingPathComponent:@"State/tpm"];
+            tpm=[self.runtimeDirectory stringByAppendingPathComponent:@"tpm.sock"];
+            if(![fm createDirectoryAtPath:state withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:error]) {
+                [self cleanUp];return NO;
+            }
+            [fm removeItemAtPath:tpm error:NULL];
+            self.tpmTask=[NSTask new];self.tpmTask.executableURL=[NSURL fileURLWithPath:swtpm];
+            self.tpmTask.arguments=@[@"socket",@"--tpm2",@"--terminate",
+                @"--tpmstate",[@"dir=" stringByAppendingString:VIMOptionPath(state)],
+                @"--ctrl",[@"type=unixio,path=" stringByAppendingString:VIMOptionPath(tpm)]];
+            if(![self.tpmTask launchAndReturnError:error]) {[self cleanUp];return NO;}
+            for(int i=0;i<200&&self.tpmTask.running&&![fm fileExistsAtPath:tpm];i++)usleep(10000);
+            if(![fm fileExistsAtPath:tpm]) {
+                if(error)*error=VIMSessionError([VIMLocalized(@"session.missing-runtime-resource", @"Missing runtime resource: ") stringByAppendingString:swtpm]);
+                [self cleanUp];return NO;
+            }
+        }
         baseArguments=[VIMARMGuestArguments(self.machine.guest,config,@{
             @"Name":self.machine.name,@"Firmware":code,@"Variables":vars.path,
             @"Disk":[config[@"DiskExternal"] isEqual:@YES]?config[@"Disk"]:[self.machine.URL.path stringByAppendingPathComponent:config[@"Disk"]],
             @"DiskSerial":VIMFWDiskSerial(config),@"Optical":optical?:@"",@"ROMs":bios,
             @"CPUCount":[NSString stringWithFormat:@"%lu",(unsigned long)effectiveCPU],@"MemoryMiB":memory,
             @"MAC":mac,@"Network":network,@"QMP":qmp,@"DebugQMP":debugQMP,@"Agent":qga,
-            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"]}) mutableCopy];
+            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm}) mutableCopy];
         self.insertedMediaPath=optical?:@"";self.insertedMediaFormat=opticalFormat;
         self.additionalMedia=[NSMutableDictionary new];
         self.imageDevices=[NSMutableSet new];
@@ -6932,6 +6954,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     self.displayView.relativeMouseMode=!self.displayView.relativeMouseMode;
 }
 - (NSError *)cleanUp {
+    if(self.tpmTask.running)[self.tpmTask terminate];self.tpmTask=nil;
     [self.fwExchange stop];self.fwExchange=nil;
     [self.fwPrograms stop];self.fwPrograms=nil;
     self.previewSetupNotice=NO;

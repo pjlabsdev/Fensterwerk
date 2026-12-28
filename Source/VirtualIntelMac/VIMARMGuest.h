@@ -8,7 +8,7 @@ static inline NSString *VIMARMOption(NSString *s) { return [s stringByReplacingO
 /// Feste Namen (system-disk, cdrom-device, ethernet, usb, xhci, keyboard, tablet) wie bei den
 /// x86-Gästen, damit QMP, Medienwechsel und USB-Durchreichen ohne Sonderfall weiterlaufen.
 /// keys: Name, Firmware (nur lesbarer Code), Variables (beschreibbar), Disk, DiskSerial, Optical (optional),
-/// ROMs, CPUCount, MemoryMiB, MAC, Network (-netdev), QMP, DebugQMP, Agent, Serial.
+/// ROMs, CPUCount, MemoryMiB, MAC, Network (-netdev), QMP, DebugQMP, Agent, Serial, TPM (Socket von swtpm, optional).
 static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictionary *config,NSDictionary<NSString *,NSString *> *keys) {
     BOOL windows=[guest isEqual:@"win11arm"];
     NSString *(^file)(NSString *)=^NSString *(NSString *key){return VIMARMOption(keys[key]);};
@@ -61,6 +61,9 @@ static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictio
         @"-serial",[NSString stringWithFormat:@"file:%@",file(@"Serial")],
         @"-monitor",@"none",
         @"-action",@"reboot=shutdown"]];
+    if(keys[@"TPM"].length)
+        [a addObjectsFromArray:@[@"-chardev",[NSString stringWithFormat:@"socket,id=tpm,path=%@",file(@"TPM")],
+            @"-tpmdev",@"emulator,id=tpm0,chardev=tpm",@"-device",@"tpm-tis-device,tpmdev=tpm0"]];
     if(!config[@"AudioEnabled"]||[config[@"AudioEnabled"] boolValue])
         [a addObjectsFromArray:@[@"-audiodev",@"coreaudio,id=audio0,out.buffer-length=46440,out.buffer-count=8",
             @"-device",@"usb-audio,audiodev=audio0,bus=xhci.0,port=5"]];
