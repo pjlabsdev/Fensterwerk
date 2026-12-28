@@ -39,7 +39,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSArray *layouts = @[@[efi, @(VIMFWDiskLayoutUEFI)], @[GPT(NO, 512), @(VIMFWDiskLayoutNoBoot)], @[GPT(YES, 4096), @(VIMFWDiskLayout4K)], @[bios, @(VIMFWDiskLayoutBIOS)],
         @[MBR(NO), @(VIMFWDiskLayoutNoBoot)], @[[NSMutableData dataWithLength:1 << 20], @(VIMFWDiskLayoutUnknown)], @[NSData.data, @(VIMFWDiskLayoutUnknown)]];
     for (NSArray *l in layouts) Is(@(VIMFWReadLayout([l[0] bytes], MIN((NSUInteger)20480, [l[0] length]))), l[1], [@"Aufteilung " stringByAppendingString:[l[1] description]]);
-    NSMutableData *part = Disk(1); memcpy((uint8_t *)part.mutableBytes + 3, "NTFS    ", 8); Is(@(VIMFWReadLayout(part.bytes, 20480)), @(VIMFWDiskLayoutPartition), @"Einzelne Partition");
+    NSMutableData *part = Disk(8); memcpy((uint8_t *)part.mutableBytes + 3, "NTFS    ", 8); Is(@(VIMFWReadLayout(part.bytes, 20480)), @(VIMFWDiskLayoutPartition), @"Einzelne Partition");
     NSMutableData *wild = [efi mutableCopy]; memset((uint8_t *)wild.mutableBytes + 512 + 72, 0xff, 16); Is(@(VIMFWReadLayout(wild.bytes, 20480)), @(VIMFWDiskLayoutUnknown), @"Kaputte GPT");
     Is(@(VIMFWMissingSpace(10, 2ULL << 30)), @10, @"Platz fehlt"); Is(@(VIMFWMissingSpace(10, (2ULL << 30) + 10)), @0, @"Platz reicht");
 
