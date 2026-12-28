@@ -378,6 +378,7 @@ static class Eplan {
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr t, ref int size, bool order, int family, int kind, uint reserved);
     static object client; static Type context; static MethodInfo execute; static int process; static readonly object busy = new object(); static Thread hung; static int hungIn; static bool resolving; static string bin = "";
     static readonly string[] Noise = { "_cmdline", "uxdetailsex", "databaseid" };
+    static readonly string[] ProjectKeys = { "PROJECTNAME", "ProjectLink" };
     const string Unread = "?ungelesen?";
 
     static List<IPEndPoint> Listening(int pid) {
@@ -442,11 +443,12 @@ static class Eplan {
                 if (reads) args["PropertyValue"] = Unread;
                 string file = PjAgent.S(s, "erwarte_datei"); DateTime before = file != null && File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
                 try {
-                    if (project != null && !opens) { string now = Project(); if (!string.Equals(now, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("In EPLAN ist " + (now == "" ? "kein Projekt" : "„" + now + "“") + " gewählt, nicht „" + project + "“. Nichts ausgeführt."); }
+                    string named = args.Where(e => ProjectKeys.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).Select(e => Convert.ToString(e.Value)).FirstOrDefault();
+                    if (project != null && named != null && !string.Equals(named, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("Der Befehl nennt „" + named + "“, erlaubt ist nur „" + project + "“. Nichts ausgeführt.");
+                    // Nennt der Befehl das Projekt selbst, braucht es in EPLAN nicht gewaehlt zu sein.
+                    if (project != null && named == null && !opens) { string now = Project(); if (!string.Equals(now, project, StringComparison.OrdinalIgnoreCase)) throw new Fehler("In EPLAN ist " + (now == "" ? "kein Projekt" : "„" + now + "“") + " gewählt, nicht „" + project + "“. Bitte dort wählen oder den Befehl mit PROJECTNAME geben. Nichts ausgeführt."); }
                     back = Call(action, args, limit, out ok, out fault); if (!ok && fault == "") fault = "EPLAN meldet einen Fehler. Näheres in EPLAN unter „Systemmeldungen“.";
                     object v; if (ok && reads && back.TryGetValue("PropertyValue", out v) && Convert.ToString(v) == Unread) { ok = false; fault = "EPLAN hat keinen Wert geliefert."; }
-                    // edit meldet auch dann Erfolg, wenn sich das Projekt nicht oeffnen liess.
-                    object target; if (ok && opens && (args.TryGetValue("PROJECTNAME", out target) || args.TryGetValue("Project", out target)) && !string.Equals(Project(), Convert.ToString(target), StringComparison.OrdinalIgnoreCase)) { ok = false; fault = "Das Projekt ging nicht auf."; }
                     if (ok && file != null && (!File.Exists(file) || File.GetLastWriteTimeUtc(file) == before)) { ok = false; fault = "Die Datei " + file + " ist nicht entstanden oder nicht neu geschrieben worden."; }
                 } catch (Exception e) { ok = false; fault = PjAgent.Reason(e); }
                 if (ok) done++; else bad++;
