@@ -1,19 +1,58 @@
 #!/usr/bin/env python3
-"""Fensterwerk: Gegenstelle fuer spice-webdavd (Port org.spice-space.webdav.0) ohne SPICE.
-Aufruf: freigabe.py <unix-socket> [--ordner PFAD] [--nur-lesen] [--zwischenablage PROGRAMM]
-Rahmen je Paket: int64 Client-ID, uint16 Laenge (LE), Daten; Laenge 0 = Verbindung zu."""
-import json, os, shutil, socket, struct, subprocess, sys, threading, time, uuid, mimetypes
+"""Fensterwerk: Ordner, Zwischenablage und abgelegte Dateien fuer Windows, ohne Dienste von Dritten.
+Aufruf: freigabe.py --lauschen <unix-socket> [--spice <unix-socket>] [--zwischenablage PROGRAMM]
+QEMU leitet 10.0.2.100:9843 im Netz der VM auf den Socket --lauschen, je Verbindung einzeln. Auf dem Mac ist kein Port offen.
+--spice bedient zusaetzlich spice-webdavd in aelteren Einrichtungen (Rahmen je Paket: int64 Client-ID, uint16 Laenge LE, Daten; 0 = zu).
+Auf stdin kommt je Zeile ein JSON-Objekt von der App:
+  {"ordner": [{"name", "path", "ro"}], "zwischenablage": bool}   gilt sofort
+  {"ablegen": {"dateien": [Pfade], "x": Pixel, "y": Pixel}}      Dateien, die auf das VM-Fenster gezogen wurden
+Auf stdout stehen Zeilen fuer das Protokoll, dazu {"helfer": Version}, sobald sich pjaustausch aus Windows meldet."""
+import base64, json, os, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, mimetypes
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from xml.sax.saxutils import escape
-import argparse, tempfile
-_p = argparse.ArgumentParser(); _p.add_argument('socket'); _p.add_argument('--ordner'); _p.add_argument('--nur-lesen', action='store_true'); _p.add_argument('--zwischenablage')
+import argparse
+_p = argparse.ArgumentParser(); _p.add_argument('--lauschen'); _p.add_argument('--spice'); _p.add_argument('--zwischenablage')
 OPT = _p.parse_args()
-SOCK, READONLY = OPT.socket, OPT.nur_lesen or not OPT.ordner
-# Ohne Ordner zeigt das Laufwerk ein leeres, schreibgeschuetztes Verzeichnis.
-ROOT = os.path.realpath(OPT.ordner or tempfile.mkdtemp(prefix='fw-leer-'))
-NAME = os.path.basename(ROOT)
+ROOT = '/'  # nur die Liste der Ordner, kein Pfad auf dem Mac
+HOSTS = {'localhost', '127.0.0.1', '10.0.2.100'}
+def say(o): print(o if isinstance(o, str) else json.dumps(o, ensure_ascii=False), flush=True)
+def key(n): return unicodedata.normalize('NFC', n).casefold()
+
+class State:
+    """Was die App gerade freigibt. v zaehlt jede Aenderung, die der Helfer in Windows wissen muss."""
+    def __init__(self): self.c, self.v, self.shares, self.clip, self.drops = threading.Condition(), 1, {}, False, {}
+    def configure(self, m):
+        with self.c:
+            if 'ordner' in m:
+                self.shares = {key(o['name']): (o['name'], os.path.realpath(o['path']), bool(o.get('ro'))) for o in m['ordner']}
+            if 'zwischenablage' in m: self.clip = bool(m['zwischenablage'])
+            self.v += 1; self.c.notify_all()
+    def drop(self, m):
+        # Verknuepfungen bleiben draussen: Sie koennten auf Dateien zeigen, die niemand abgelegt hat.
+        out, files = [], []
+        def add(p, rel):
+            if os.path.islink(p): return
+            d = os.path.isdir(p); files.append(p)
+            out.append({'n': len(files) - 1, 'pfad': unicodedata.normalize('NFC', rel), 'ordner': d, 'groesse': 0 if d else os.path.getsize(p)})
+            if d:
+                for n in sorted(os.listdir(p)): add(os.path.join(p, n), rel + '/' + n)
+        for p in m['dateien']: add(p.rstrip('/'), os.path.basename(p.rstrip('/')))
+        if not out: return
+        with self.c:
+            i = uuid.uuid4().hex; self.drops[i] = (time.time(), files, {'id': i, 'x': int(m['x']), 'y': int(m['y']), 'dateien': out})
+            self.v += 1; self.c.notify_all()
+    def wait(self, v):
+        with self.c:
+            self.c.wait_for(lambda: self.v != v, 25)
+            # Was nach zwei Minuten niemand abgeholt hat, soll nicht Stunden spaeter auftauchen.
+            for i in [i for i, d in self.drops.items() if time.time() - d[0] > (120 if d[2] else 21600)]: del self.drops[i]
+            new = [d[2] for d in self.drops.values() if d[2]]
+            for i, d in list(self.drops.items()): self.drops[i] = (d[0], d[1], None)
+            return {'v': self.v, 'zwischenablage': self.clip, 'ordner': [{'name': n, 'nur_lesen': ro} for n, _, ro in self.shares.values()], 'ablage': new}
+STATE = State()
+
 CHUNK = 60000
 WRITES = {'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'PROPPATCH', 'LOCK'}
 
@@ -23,14 +62,18 @@ class Dav(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def address_string(self): return 'vm'
     def fs(self, url=None):
+        """(Pfad, Ordner der Freigabe, nur lesen) oder None. Die Wurzel ist ('/', '/', True)."""
         p = unquote(urlsplit(url or self.path).path)
         if '\0' in p: return None
-        full = os.path.normpath(os.path.join(ROOT, p.lstrip('/')))
-        parent = os.path.realpath(os.path.dirname(full)) if full != ROOT else ROOT
-        real = os.path.realpath(full)
-        for x in (full, real) + ((parent,) if full != ROOT else ()):
-            if x != ROOT and not x.startswith(ROOT + os.sep): return None
-        return full
+        # Erst aufloesen, dann die Freigabe suchen: /A/../B darf nicht die Rechte von A bekommen.
+        parts = [x for x in os.path.normpath('/' + p.lstrip('/')).split('/') if x]
+        if not parts: return ROOT, ROOT, True
+        share = STATE.shares.get(key(parts[0]))
+        if not share: raise FileNotFoundError
+        name, root, ro = share; full = os.path.join(root, *parts[1:])
+        for x in (os.path.realpath(full),) + ((os.path.realpath(os.path.dirname(full)),) if full != root else ()):
+            if x != root and not x.startswith(root.rstrip(os.sep) + os.sep): return None
+        return full, root, ro
     def reply(self, code, body=b'', ctype='text/xml; charset="utf-8"', extra=()):
         self.send_response(code)
         for k, v in extra: self.send_header(k, v)
@@ -62,8 +105,12 @@ class Dav(BaseHTTPRequestHandler):
         except (ConnectionError, BrokenPipeError, ValueError): self.close_connection = True
     def guard(fn):
         def run(self):
-            p = self.fs()
-            if p is None or READONLY and self.command in WRITES: self.body(); return self.reply(403)
+            # Eine fremde Webseite im Browser der VM kaeme hier mit ihrem eigenen Rechnernamen an.
+            if self.headers.get('Host', '').rsplit(':', 1)[0] not in HOSTS: self.close_connection = True; return self.reply(403)
+            try: at = self.fs()
+            except FileNotFoundError: self.body(); return self.reply(404)
+            if at is None or at[2] and self.command in WRITES - {'COPY'}: self.body(); return self.reply(403)
+            p, self.root, _ = at
             try: return fn(self, p)
             except FileNotFoundError: return self.reply(404)
             except PermissionError: return self.reply(403)
@@ -73,28 +120,33 @@ class Dav(BaseHTTPRequestHandler):
         self.body()
         self.reply(200, extra=[('DAV', '1, 2'), ('MS-Author-Via', 'DAV'), ('Allow',
             'OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK')])
-    def entry(self, p, href):
+    def entry(self, p, href, name=None):
         st = os.stat(p); d = os.path.isdir(p)
         if d and not href.endswith('/'): href += '/'
         ct = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(getattr(st, 'st_birthtime', st.st_ctime)))
         x = '<D:response><D:href>%s</D:href><D:propstat><D:prop><D:displayname>%s</D:displayname>' % (
-            escape(quote(href)), escape(NAME if p == ROOT else os.path.basename(p)))
+            escape(quote(href)), escape(name or os.path.basename(p) or 'Fensterwerk'))
         x += '<D:creationdate>%s</D:creationdate><D:getlastmodified>%s</D:getlastmodified>' % (ct, formatdate(st.st_mtime, usegmt=True))
         x += '<D:resourcetype><D:collection/></D:resourcetype>' if d else (
             '<D:resourcetype/><D:getcontentlength>%d</D:getcontentlength><D:getetag>"%x-%x"</D:getetag>' % (st.st_size, st.st_mtime_ns, st.st_size))
-        if p == ROOT:
+        if name:
             v = os.statvfs(p)
             x += '<D:quota-available-bytes>%d</D:quota-available-bytes><D:quota-used-bytes>%d</D:quota-used-bytes>' % (
                 v.f_bavail * v.f_frsize, (v.f_blocks - v.f_bavail) * v.f_frsize)
         return x + '<D:supportedlock><D:lockentry><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype></D:lockentry></D:supportedlock></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
     @guard
     def do_PROPFIND(self, p):
-        self.body(); base = unquote(urlsplit(self.path).path)
-        out = [self.entry(p, base)]
-        if os.path.isdir(p) and self.headers.get('Depth', '1') != '0':
+        self.body(); base = unquote(urlsplit(self.path).path); deep = self.headers.get('Depth', '1') != '0'
+        own = next((n for n, r, _ in STATE.shares.values() if r == p), None) if p != ROOT else None
+        out = [self.entry(p, base, own)]
+        if p == ROOT:
+            for n, r, _ in list(STATE.shares.values()) if deep else []:
+                try: out.append(self.entry(r, '/' + n, n))
+                except OSError: pass
+        elif os.path.isdir(p) and deep:
             for n in sorted(os.listdir(p)):
                 c = os.path.join(p, n); r = os.path.realpath(c)
-                if not r.startswith(ROOT + os.sep): continue
+                if not r.startswith(self.root.rstrip(os.sep) + os.sep): continue
                 try: out.append(self.entry(c, base.rstrip('/') + '/' + n))
                 except OSError: pass
         self.reply(207, ('<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">' + ''.join(out) + '</D:multistatus>').encode())
@@ -105,7 +157,9 @@ class Dav(BaseHTTPRequestHandler):
     @guard
     def do_GET(self, p):
         if os.path.isdir(p):
-            return self.reply(200, NAME.encode(), 'text/plain')
+            return self.reply(200, b'Fensterwerk', 'text/plain')
+        self.send_file(p)
+    def send_file(self, p):
         with open(p, 'rb') as f:
             size = os.fstat(f.fileno()).st_size; a, b, code = 0, size - 1, 200
             r = self.headers.get('Range', '')
@@ -151,11 +205,12 @@ class Dav(BaseHTTPRequestHandler):
     @guard
     def do_DELETE(self, p):
         self.body()
-        if p == ROOT: return self.reply(403)
+        if p == self.root: return self.reply(403)
         self.remove(p); self.reply(204)
     def transfer(self, p, move):
-        self.body(); q = self.fs(self.headers.get('Destination', ''))
-        if q is None or ROOT in (p, q) or q.startswith(p + os.sep): return self.reply(403)
+        self.body(); to = self.fs(self.headers.get('Destination', ''))
+        if to is None or to[2] or p == self.root or to[0] == to[1] or to[0].startswith(p + os.sep): return self.reply(403)
+        q = to[0]
         os.stat(p)
         if not os.path.isdir(os.path.dirname(q)): return self.reply(409)
         ex = os.path.lexists(q)
@@ -164,7 +219,7 @@ class Dav(BaseHTTPRequestHandler):
         if ex and not same:
             if self.headers.get('Overwrite', 'T').upper() == 'F': return self.reply(412)
             self.remove(q)
-        if move: os.rename(p, q)
+        if move: shutil.move(p, q)
         elif os.path.isdir(p): shutil.copytree(p, q, symlinks=True)
         else: shutil.copy2(p, q)
         self.reply(204 if ex else 201)
@@ -184,58 +239,89 @@ class Dav(BaseHTTPRequestHandler):
     def do_UNLOCK(self): self.body(); self.reply(204)
 
 class Clip:
-    """Zwischenablage: /.pj-clip, im Gast bedient von pjclip.exe. Text bleibt im Speicher."""
+    """Zwischenablage: Text und Bilder (PNG). Der Inhalt bleibt im Speicher."""
+    LIMIT = 32 << 20
     def __init__(self):
-        self.c, self.v, self.t, self.p = threading.Condition(), 0, b'', None
+        self.c, self.v, self.t, self.kind, self.p = threading.Condition(), 0, b'', '', None
         exe = OPT.zwischenablage
         if exe and os.access(exe, os.X_OK):
             self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             threading.Thread(target=self.read, daemon=True).start()
     def read(self):
         for l in self.p.stdout:
-            with self.c: self.t = json.loads(l)['t'].encode(); self.v += 1; self.c.notify_all()
-    def get(self, h):
-        try: v = int(h.path.split('v=')[1])
-        except (IndexError, ValueError): v = -1
+            o = json.loads(l)
+            if not STATE.clip: continue
+            with self.c:
+                if 'png' in o: self.t, self.kind = base64.b64decode(o['png']), 'image/png'
+                else: self.t, self.kind = o['t'].encode(), 'text/plain; charset=utf-8'
+                self.v += 1; self.c.notify_all()
+    def get(self, h, q):
+        try: v = int(q.get('v', ''))
+        except ValueError: v = -1
         with self.c:
             if v >= 0: self.c.wait_for(lambda: self.v != v, 25)
-            n, t = self.v, self.t
-        ok = v >= 0 and n != v
-        h.reply(200 if ok else 204, t if ok else b'', 'text/plain; charset=utf-8', [('X-V', str(n))])
+            n, t, kind = self.v, self.t, self.kind
+        ok = v >= 0 and n != v and STATE.clip
+        h.reply(200 if ok else 204, t if ok else b'', kind, [('X-V', str(n))])
     def put(self, h):
-        b = h.body()
-        if len(b) <= 1000000 and self.p:
-            with self.c:
-                self.p.stdin.write(json.dumps({'t': b.decode('utf-8', 'replace')}).encode() + b'\n'); self.p.stdin.flush()
+        if int(h.headers.get('Content-Length') or 0) > self.LIMIT: h.close_connection = True; return h.reply(413)
+        b = h.body(); png = h.headers.get('Content-Type', '') == 'image/png'
+        if self.p and STATE.clip and b and (png or len(b) <= 1000000):
+            o = {'png': base64.b64encode(b).decode()} if png else {'t': b.decode('utf-8', 'replace')}
+            with self.c: self.p.stdin.write(json.dumps(o).encode() + b'\n'); self.p.stdin.flush()
         h.reply(204)
-
 CLIP = Clip()
-def clip_route(old, fn):
-    def run(self):
-        if self.path.split('?')[0] != '/.pj-clip': return old(self)
-        if self.headers.get('X-PJ-Clip') != '1': self.body(); return self.reply(403)
-        fn(self)
-    return run
-Dav.do_GET = clip_route(Dav.do_GET, CLIP.get)
-Dav.do_PUT = clip_route(Dav.do_PUT, CLIP.put)
 
-def main():
+# Wege fuer den Helfer pjaustausch. Die Kopfzeile kann eine Webseite nicht ohne Erlaubnis dieses Servers mitschicken.
+def own(old):
+    def run(self):
+        u = urlsplit(self.path)
+        if not u.path.startswith('/.pj-'): return old(self)
+        if self.headers.get('X-PJ-Clip') != '1': self.close_connection = True; return self.reply(403)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}; get = self.command == 'GET'
+        if u.path == '/.pj-clip': return CLIP.get(self, q) if get else CLIP.put(self)
+        if u.path == '/.pj-ereignis' and get:
+            if q.get('v') == '0': say({'helfer': int(q.get('fassung', 0))})
+            return self.reply(200, json.dumps(STATE.wait(int(q.get('v', 0)))).encode(), 'application/json')
+        parts = u.path.split('/')
+        if parts[1] == '.pj-datei' and get and len(parts) == 4:
+            d = STATE.drops.get(parts[2])
+            if not d or not parts[3].isdigit() or int(parts[3]) >= len(d[1]): return self.reply(404)
+            return Dav.send_file(self, d[1][int(parts[3])])
+        if parts[1] == '.pj-fertig' and not get and len(parts) == 3:
+            fault = self.body().decode('utf-8', 'replace')[:300]; STATE.drops.pop(parts[2], None)
+            say('Ablage: ' + (fault or 'fertig')); return self.reply(204)
+        self.body(); self.reply(404)
+    return run
+Dav.do_GET = own(Dav.do_GET)
+Dav.do_PUT = own(Dav.do_PUT)
+
+def http(sock):
+    try: Dav(sock, ('vm', 0), None)
+    except Exception as e: say('http ' + repr(e))
+    finally:
+        try: sock.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+        sock.close()
+
+def listen(path):
+    try: os.unlink(path)
+    except FileNotFoundError: pass
+    s = socket.socket(socket.AF_UNIX); old = os.umask(0o177)
+    try: s.bind(path)
+    finally: os.umask(old)
+    s.listen(64)
+    while True: threading.Thread(target=http, args=(s.accept()[0],), daemon=True).start()
+
+def spice(path):
     s = socket.socket(socket.AF_UNIX)
     for _ in range(120):
-        try: s.connect(SOCK); break
+        try: s.connect(path); break
         except OSError: time.sleep(0.5)
-    else: sys.exit('kein Socket')
-    print('verbunden', flush=True)
+    else: return
     wl, clients = threading.Lock(), {}
     def send(cid, d):
         with wl: s.sendall(struct.pack('<qH', cid, len(d)) + d)
-    def http(sock):
-        try: Dav(sock, ('vm', 0), None)
-        except Exception as e: print('http', repr(e), flush=True)
-        finally:
-            try: sock.shutdown(socket.SHUT_RDWR)
-            except OSError: pass
-            sock.close()
     def pump(cid, a):
         try:
             while True:
@@ -265,5 +351,16 @@ def main():
             threading.Thread(target=pump, args=(cid, a), daemon=True).start()
         try: a.sendall(d)
         except OSError: pass
-    print('VM beendet', flush=True)
-main()
+
+def main():
+    if OPT.lauschen: threading.Thread(target=listen, args=(OPT.lauschen,), daemon=True).start()
+    if OPT.spice: threading.Thread(target=spice, args=(OPT.spice,), daemon=True).start()
+    # Endet die App, endet stdin und damit auch dieses Programm.
+    for line in sys.stdin:
+        try: m = json.loads(line)
+        except ValueError: continue
+        try:
+            if 'ablegen' in m: STATE.drop(m['ablegen'])
+            else: STATE.configure(m)
+        except (OSError, KeyError) as e: say('Fehler: %r' % e)
+if __name__ == '__main__': main()
