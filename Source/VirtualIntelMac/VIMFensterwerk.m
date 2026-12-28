@@ -352,7 +352,7 @@ static NSTextField *Label(NSString *s, BOOL heading) {
             // Erst nach dem Schliessen dieses Blatts, sonst zeigt macOS das naechste nicht an.
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSAlert *w = [NSAlert new]; w.messageText = @"Nichts gesichert";
-                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64, bei der Platte 20.", [bad componentsJoinedByString:@", "]];
+                w.informativeText = [NSString stringWithFormat:@"Ungültig: %@. Erlaubt sind Zeichen ohne Umlaute, höchstens 64. Die Seriennummer der Platte fasst höchstens 20, weil SATA, NVMe und VirtIO nicht mehr übertragen.", [bad componentsJoinedByString:@", "]];
                 [w beginSheetModalForWindow:self.window completionHandler:nil];
             });
         } else if (changes.count) self.commit(changes);

@@ -8,7 +8,8 @@ static inline NSArray<NSString *> *VIMFWIdentityKeys(void) {
     return @[@"SystemManufacturer", @"SystemProduct", @"SystemSerial", @"SystemUUID", @"DiskSerial"];
 }
 
-/// Druckbares ASCII ohne Leerraum am Rand. SMBIOS kennt keine Umlaute, QEMU kuerzt Plattennummern ab 20 Zeichen.
+/// Druckbares ASCII ohne Leerraum am Rand. SMBIOS kennt keine Umlaute.
+/// Plattennummern: Das Feld ist bei ATA, NVMe und VirtIO 20 Byte lang. QEMU kuerzt laengere still oder startet nicht (NVMe).
 static inline BOOL VIMFWIdentityValid(NSString *key, id value) {
     if (![value isKindOfClass:NSString.class]) return NO;
     NSString *s = value;
