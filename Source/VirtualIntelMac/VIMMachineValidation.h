@@ -108,6 +108,8 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
             @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
             @"SystemManufacturer": identity(@"SystemManufacturer"), @"SystemProduct": identity(@"SystemProduct"),
             @"SystemSerial": identity(@"SystemSerial"), @"SystemUUID": identity(@"SystemUUID"), @"DiskSerial": identity(@"DiskSerial"),
+            @"CPUTemplate": identity(@"CPUTemplate"), @"CPUModel": identity(@"CPUModel"), @"CPUID1EAX": identity(@"CPUID1EAX"), @"CPUID1EBX": identity(@"CPUID1EBX"),
+            @"CPUID1ECX": identity(@"CPUID1ECX"), @"CPUID1EDX": identity(@"CPUID1EDX"),
             @"AudioOutputDevice": SettingText(1024), @"AudioInputDevice": SettingText(1024),
             @"AudioEnabled": flag, @"RetinaEnabled": flag, @"AutoDisplayScalingEnabled": flag,
             @"ClipboardSyncEnabled": flag, @"ClipboardEnabled": flag,
