@@ -26,6 +26,9 @@ All limits are inclusive. A Boolean accepts a number with value 0 or 1. An integ
 | `NetworkAdapter` | `e1000`, `e1000e`, `virtio-net-pci`, `rtl8139` | |
 | `NetworkConnected` | Boolean | |
 | `BridgeInterface` | String up to 64 | |
+| `SystemManufacturer`, `SystemProduct`, `SystemSerial` | Printable ASCII up to 64, no space at either end | Windows only. Empty keeps the default |
+| `SystemUUID` | Empty string or UUID, neither all zeros nor all ones | Windows only |
+| `DiskSerial` | Printable ASCII up to 20, no space at either end | Windows only. Applies to the system disk on every bus |
 | `MACAddress` | Empty string or six colon-separated hex octets | [MAC validator](../Source/VirtualIntelMac/VIMNetworkDefaults.m) requires a nonzero unicast address |
 | `SSHEnabled`, `FileSharingEnabled` | Boolean | Either triggers the forwarding rule |
 | `SSHPort`, `FileSharingPort` | Integer 1,024–65,535 | Either triggers the forwarding rule, even for a disabled service |

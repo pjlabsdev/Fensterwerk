@@ -1,12 +1,11 @@
 // Fensterwerk (PJ Labs): zusaetzliche VM-Einstellungen, Austausch mit Windows,
 // Aenderungsprotokoll, Export und MCP-Freigabe. Alles liegt im VM-Paket.
 #import <Cocoa/Cocoa.h>
+#import "VIMFWIdentity.h"
 @class VIMMachine;
 NS_ASSUME_NONNULL_BEGIN
 /// "1920x1200" -> Breite/Hoehe; NSZeroSize bei leer oder ungueltig.
 NSSize VIMFWResolution(id _Nullable value);
-/// NVMe-Seriennummer aus der eigenen Kennung der VM (hoechstens 20 Zeichen).
-NSString *VIMFWDiskSerial(NSDictionary *configuration);
 /// Die von Fensterwerk ergaenzten Einstellungen mit Vorgaben, fuer Anzeige und MCP.
 NSDictionary *VIMFWSummary(NSDictionary *configuration);
 /// Einstellungen, die ueber die lokale Schnittstelle (MCP) geaendert werden duerfen.
