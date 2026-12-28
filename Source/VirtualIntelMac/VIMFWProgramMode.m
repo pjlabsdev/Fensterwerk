@@ -331,7 +331,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
             [_retried removeObject:identifier];
             NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.programs.not-found", @"This program is no longer in the Windows Start menu."); a.informativeText = VIMFWText(identifier, 200) ?: @""; VIMPresentAlert(a, nil, nil); return;
         }
-        [_retried addObject:identifier];
+        if (_retried.count < 100) [_retried addObject:identifier];
         if (_queued.count < 10) [_queued addObject:identifier];
         [_link send:@{@"t": @"programs"}];
         return;
@@ -342,7 +342,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     if ([kind isEqual:@"left"] || [kind isEqual:@"problem"]) { if (m[@"n"]) [self note:VIMFWText(m[@"n"], 300) ?: @""]; return; }
     if ([kind isEqual:@"icon"]) {
         NSData *data = [[NSData alloc] initWithBase64EncodedString:m[@"png"] options:0]; NSBitmapImageRep *rep = data.length < 1 << 18 ? [NSBitmapImageRep imageRepWithData:data] : nil;
-        if (rep && rep.pixelsWide <= 256 && rep.pixelsHigh <= 256) { NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)]; [image addRepresentation:rep]; _icons[m[@"id"]] = image; }
+        if (rep && rep.pixelsWide <= 256 && rep.pixelsHigh <= 256 && _icons.count < 4000) { NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)]; [image addRepresentation:rep]; _icons[m[@"id"]] = image; }
         return;
     }
     if ([kind isEqual:@"programs"]) {

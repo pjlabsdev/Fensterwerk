@@ -445,8 +445,10 @@ static FWXResult Compare(Reader *original, uint64_t page, const uint8_t *data, u
     else for (uint64_t i = 0; i < n; i++) if (!IsZero(buffer + i * Page)) return Fail(job, FWX_CHANGED, e->path);
     return FWX_OK;
 }
+/// Geschriebene Bytes und Stand der Datei, fuer die Grenze und den Abbruch waehrend eines Blocks.
+typedef struct { uint64_t written, asked, done, size; } Spent;
 /// Setzt einen Block um. Ohne Zielordner prueft er, ob die Karte stimmt, und vergleicht mit dem Original, wenn es eines gibt.
-static FWXResult Apply(const Table *t, Reader *target, Reader *source, Reader *original, const Slot *s, uint64_t *page, uint8_t *buffer, Gaps *gaps, FWXJob *job) {
+static FWXResult Apply(const Table *t, Reader *target, Reader *source, Reader *original, const Slot *s, uint64_t *page, uint8_t *buffer, Gaps *gaps, Spent *spent, FWXJob *job) {
     const uint8_t *data = s->raw, *last = data + s->header.pages, *p = last, *end = p + s->header.map;
     while (p < end) {
         uint64_t v, distance = 0; if (!Varget(&p, end, &v)) return FWX_DAMAGED;
@@ -485,6 +487,9 @@ static FWXResult Apply(const Table *t, Reader *target, Reader *source, Reader *o
                     from = buffer;
                 }
                 uint64_t bytes = n * Page; if (offset + bytes > e->size) bytes = e->size - offset;
+                // Der Kopf nennt den Platzbedarf, danach richtet sich die Platzpruefung. Mehr schreibt nur eine gefaelschte Datei.
+                if ((spent->written += bytes) > t->data + (64u << 20)) return FWX_DAMAGED;
+                if (spent->written - spent->asked >= 256u << 20) { spent->asked = spent->written; if (job->progress && job->progress(job->context, spent->done, spent->size)) return FWX_CANCELLED; }
                 if (!WriteAt(fd, from, bytes, offset)) return Fail(job, FWX_WRITE, e->path);
             }
             if (kind == RunNew) data += n * Page;
@@ -512,7 +517,7 @@ static FWXResult Scan(const char *file, const char *directory, const char *compa
         else if (e->directory ? !S_ISDIR(s.st_mode) : !S_ISREG(s.st_mode) || (uint64_t)s.st_size != e->size) r = Fail(job, FWX_CHANGED, e->path);
         free(path);
     }
-    uint64_t done = 0, waiting = 0; int next = 0, oldest = 0, finished = 0;
+    uint64_t done = 0, waiting = 0; int next = 0, oldest = 0, finished = 0; Spent spent = {0, 0, 0, size};
     while (r == FWX_OK && (!finished || waiting)) {
         if (!finished && waiting < (uint64_t)pool->count) {
             Slot *s = &pool->slot[next]; Header *h = &s->header;
@@ -525,7 +530,7 @@ static FWXResult Scan(const char *file, const char *directory, const char *compa
             Start(pool, s); next = (next + 1) % pool->count; waiting++; continue;
         }
         Slot *s = &pool->slot[oldest]; if (!Wait(pool, s, job, done, size)) { r = FWX_CANCELLED; break; }
-        r = s->result; if (r == FWX_OK) r = Apply(&t, directory ? &target : NULL, &source, compare ? &original : NULL, s, &page, buffer, &gaps, job);
+        spent.done = done; r = s->result; if (r == FWX_OK) r = Apply(&t, directory ? &target : NULL, &source, compare ? &original : NULL, s, &page, buffer, &gaps, &spent, job);
         s->state = 0; oldest = (oldest + 1) % pool->count; waiting--; done += sizeof(Header) + s->header.packed;
     }
     if (r == FWX_OK && page != t.pages) r = FWX_DAMAGED;
