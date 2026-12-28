@@ -1,7 +1,7 @@
 // Fensterwerk (PJ Labs): Helfer fuer den MCP-Server. Offene PowerShell, Dialoge lesen und bedienen, ganze Ablaeufe, Befehle an EPLAN.
 // Laeuft in der Sitzung des Benutzers, gestartet von der Aufgabe "Fensterwerk Agent". Hoert nur auf den seriellen VirtIO-Anschluss der VM, nie auf das Netz.
 // Eine Nachricht ist eine Zeile JSON mit "id" und "op", die Antwort traegt dieselbe id. C# 5, damit der Compiler genuegt, den Windows 10 und 11 mitbringen.
-using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Linq; using System.Management.Automation;
+using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.IO.Compression; using System.Linq; using System.Management.Automation;
 using System.Management.Automation.Runspaces; using System.Net; using System.Reflection; using System.Runtime.InteropServices; using System.Text; using System.Threading;
 using System.Web.Script.Serialization; using System.Windows.Automation;
 using Map = System.Collections.Generic.Dictionary<string, object>;
@@ -11,7 +11,7 @@ class Fehler : Exception { public Fehler(string s) : base(s) { } }
 class Moved : Exception { public Moved() : base("Angehalten, weil jemand die Maus bewegt hat.") { } }
 
 static class PjAgent {
-    public const int Version = 1; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.agent";
+    public const int Version = 2; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.agent";
     static readonly object writing = new object(); static IntPtr port = new IntPtr(-1); static readonly object gate = new object();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string n, uint a, uint s, IntPtr sa, uint c, uint f, IntPtr t);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadFile(IntPtr h, IntPtr b, int n, IntPtr done, ref NativeOverlapped o);
@@ -82,6 +82,8 @@ static class PjAgent {
                 case "tippen": lock (Ui.Busy) Ui.Type(S(m, "text", "")); break;
                 case "ablauf": lock (Ui.Busy) Flow.Run(m, r); break;
                 case "eplan": Eplan.Run(m, r); break;
+                case "stand": Projekt.State(S(m, "projekt", ""), r); break;
+                case "datei": Projekt.Piece(S(m, "pfad", ""), m, r); break;
                 default: throw new Fehler("Unbekannter Befehl.");
             }
             r["ok"] = true;
@@ -259,6 +261,8 @@ static class Ui {
     static string Plain(string s) { return (s ?? "").Replace("&", "").Trim().TrimEnd(':', '.', '…', ' ').ToLowerInvariant(); }
     static readonly HashSet<string> Usable = new HashSet<string> { "Button", "SplitButton", "Edit", "ComboBox", "CheckBox", "RadioButton", "MenuItem", "TabItem", "ListItem", "TreeItem", "DataItem", "Hyperlink", "Spinner", "Slider", "HeaderItem", "Document" };
     static bool Alive(Node n) { try { return n.E.Current.IsEnabled == n.On && Plain(n.E.Current.Name) == Plain(n.Name) && !n.E.Current.BoundingRectangle.IsEmpty; } catch (Exception) { return false; } }
+    // Fuer Bedingungen: Mehrere Treffer heissen auch „ist da“.
+    public static bool Exists(IntPtr h, object target) { try { return Find(h, target, false) != null; } catch (Fehler e) { return e.Message.Contains("nicht eindeutig"); } }
     // target: Nummer aus dem letzten Lesen, Name, oder { name, typ, id }.
     public static Node Find(IntPtr h, object target, bool field) {
         var m = target as Map; string name = m != null ? PjAgent.S(m, "name") : target as string, type = m != null ? PjAgent.S(m, "typ") : null, id = m != null ? PjAgent.S(m, "id") : null; int nr;
@@ -332,44 +336,120 @@ static class Ui {
     }
 }
 
-// Mehrere Schritte in einem Aufruf. Haelt beim ersten Schritt an, der nicht klappt, und wenn jemand die Maus bewegt.
-static class Flow {
-    static readonly string[] Kinds = { "fenster", "druecke", "setze", "pruefe", "text", "tasten", "klick", "warte_fenster", "warte_weg", "warte_element", "pause_ms", "powershell", "eplan" };
+// Mehrere Schritte in einem Aufruf, auch mit Bedingungen und Schleifen. Haelt beim ersten Schritt an, der nicht klappt, und wenn jemand die Maus bewegt.
+class Flow {
+    static readonly string[] Kinds = { "fenster", "druecke", "setze", "pruefe", "lies", "text", "tasten", "klick", "warte_fenster", "warte_weg", "warte_element", "pause_ms", "powershell", "eplan", "wenn", "runden", "solange" };
+    const int MaxSteps = 5000, MaxLog = 400;
+    readonly Map values = new Map(); readonly List<object> log = new List<object>(); readonly Stopwatch total = Stopwatch.StartNew(); int limit, done; string place = "";
+    uint bound; // Programm des Fensters aus „fenster“: Text und Tasten gehen nur dorthin
+
     static T Until<T>(int seconds, Func<T> f, string fault) where T : class {
         var w = Stopwatch.StartNew(); string last = "";
         while (true) { Ui.Undisturbed(); try { T x = f(); if (x != null) return x; } catch (Fehler e) { last = " " + e.Message; } if (w.ElapsedMilliseconds > seconds * 1000L) throw new Fehler(fault + last); Thread.Sleep(40); }
     }
-    public static void Run(Map m, Map r) {
-        var steps = PjAgent.A(m, "schritte"); var log = new List<object>(); r["schritte"] = log; int at = 0; Ui.Watch();
-        uint bound = 0; // Programm des Fensters aus „fenster“: Text und Tasten gehen nur dorthin
-        try {
-            foreach (object o in steps) {
-                at++; var s = (Map)o; var w = Stopwatch.StartNew(); Ui.Undisturbed();
-                string kind = Kinds.FirstOrDefault(s.ContainsKey); if (kind == null) throw new Fehler("Unbekannter Schritt."); int seconds = Math.Min(300, PjAgent.I(s, "sekunden", 10)); string what = PjAgent.S(s, kind), note = "";
-                IntPtr h = Ui.GetForegroundWindow();
-                if ((kind == "text" || kind == "tasten") && bound != 0 && Ui.Process(h) != bound) throw new Fehler("Vorn ist jetzt „" + Ui.Title(h) + "“, dorthin wird nicht getippt.");
-                switch (kind) {
-                    case "fenster": h = (IntPtr)Until<object>(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : (object)x; }, "Kein Fenster „" + what + "“ offen."); Ui.Front(h); bound = Ui.Process(h); note = Ui.Title(h); break;
-                    case "druecke": Ui.Press(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "")); break;
-                    case "setze": note = Ui.Set(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], true), ""), PjAgent.S(s, "wert", "")); break;
-                    case "pruefe": {
-                        string want = PjAgent.S(s, "wert", ""); Until(PjAgent.I(s, "sekunden", 2), () => { string v = Ui.Current(Ui.Find(Ui.GetForegroundWindow(), s[kind], true)); if (v != null && Ui.Lines(v) == Ui.Lines(want)) return v; throw new Fehler("Dort steht „" + v + "“ statt „" + want + "“."); }, "Prüfung fehlgeschlagen."); note = "stimmt"; break;
-                    }
-                    case "text": Ui.Type(what); break;
-                    case "tasten": Ui.Keys(what); break;
-                    case "klick": { var p = PjAgent.A(s, kind); if (p.Length != 2) throw new Fehler("klick braucht [x, y] in Pixeln der VM."); Ui.Click(Convert.ToInt32(p[0]), Convert.ToInt32(p[1]), PjAgent.S(s, "taste", "left"), PjAgent.I(s, "anzahl", 1)); break; }
-                    case "warte_fenster": note = Until(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : Ui.Title(x); }, "Das Fenster „" + what + "“ kam nicht."); break;
-                    case "warte_weg": Until(seconds, () => Ui.Window(what) == IntPtr.Zero ? "" : null, "Das Fenster „" + what + "“ ist noch offen."); break;
-                    case "warte_element": Until(seconds, () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "Nicht erschienen."); break;
-                    case "pause_ms": { int left = Math.Min(10000, PjAgent.I(s, kind, 0)); while (left > 0) { Ui.Undisturbed(); Thread.Sleep(Math.Min(50, left)); left -= 50; } break; }
-                    case "powershell": { var x = new Map(); Shell.Run(what, seconds, x); note = PjAgent.S(x, "ausgabe", ""); if (x.ContainsKey("fehlerausgabe")) throw new Fehler(PjAgent.S(x, "fehlerausgabe")); break; }
-                    case "eplan": { var x = new Map(); Eplan.Run((Map)s[kind], x); note = new JavaScriptSerializer { MaxJsonLength = 32 << 20 }.Serialize(x); if (PjAgent.I(x, "fehler_anzahl", 0) > 0) throw new Fehler("EPLAN: " + note); break; }
-                }
-                log.Add(new Map { { "nr", at }, { "schritt", kind }, { "ms", w.ElapsedMilliseconds }, { "ergebnis", note } });
+    // Setzt ein, was der Ablauf unterwegs mit „als“ gelesen hat. Alles andere in geschweiften Klammern bleibt stehen.
+    object Fill(object o) {
+        var s = o as string; if (s != null) { foreach (var v in values) s = s.Replace("{" + v.Key + "}", Convert.ToString(v.Value)); return s; }
+        var a = o as object[]; if (a != null) return a.Select(Fill).ToArray();
+        var m = o as Map; if (m != null) return m.ToDictionary(e => e.Key, e => Fill(e.Value)); return o;
+    }
+    // Eine Bedingung ohne „sekunden“ gilt sofort, mit „sekunden“ wird so lange auf sie gewartet.
+    bool Holds(Map c) {
+        var w = Stopwatch.StartNew(); long wait = Math.Min(300, PjAgent.I(c, "sekunden", 0)) * 1000L;
+        while (true) { Ui.Undisturbed(); if (Now(c)) return true; if (w.ElapsedMilliseconds >= wait) return false; Thread.Sleep(40); }
+    }
+    bool Now(Map c) {
+        if (c.ContainsKey("nicht")) return !Now((Map)c["nicht"]);
+        if (c.ContainsKey("fenster")) return Ui.Window(PjAgent.S(c, "fenster", "")) != IntPtr.Zero;
+        if (c.ContainsKey("gleich")) return Ui.Lines(PjAgent.S(c, "wert", "")) == Ui.Lines(PjAgent.S(c, "gleich", ""));
+        if (c.ContainsKey("enthaelt")) return PjAgent.S(c, "wert", "").IndexOf(PjAgent.S(c, "enthaelt", ""), StringComparison.OrdinalIgnoreCase) >= 0;
+        if (c.ContainsKey("element")) return Ui.Exists(Ui.GetForegroundWindow(), c["element"]);
+        if (c.ContainsKey("feld")) return Ui.Lines(Ui.Current(Ui.Find(Ui.GetForegroundWindow(), c["feld"], true)) ?? "") == Ui.Lines(PjAgent.S(c, "wert", ""));
+        throw new Fehler("Unbekannte Bedingung.");
+    }
+    void Steps(object[] steps, string path, int from) {
+        for (int i = from; i < steps.Length; i++) {
+            place = path + (i + 1); if (++done > MaxSteps) throw new Fehler("Mehr als " + MaxSteps + " Schritte ausgeführt."); if (total.ElapsedMilliseconds > limit * 1000L) throw new Fehler("Der Ablauf läuft länger als " + limit + " Sekunden.");
+            var raw = (Map)steps[i]; string kind = Kinds.FirstOrDefault(raw.ContainsKey); if (kind == null) throw new Fehler("Unbekannter Schritt."); var w = Stopwatch.StartNew(); Ui.Undisturbed(); string here = place, note;
+            if (kind == "wenn") {
+                bool yes = Holds((Map)Fill(raw[kind])); Note(here, kind, w, yes ? "ja" : "nein"); Steps(PjAgent.A(raw, yes ? "dann" : "sonst"), here + (yes ? ".dann." : ".sonst."), 0); continue;
             }
-            r["fertig"] = true;
-        } catch (Exception e) { r["fertig"] = false; r["angehalten_bei"] = at; r["grund"] = PjAgent.Reason(e).Trim(); }
+            if (kind == "runden") {
+                var rounds = PjAgent.A(raw, kind); for (int n = 0; n < rounds.Length; n++) Steps((object[])rounds[n], here + ".runde" + (n + 1) + ".", 0); continue;
+            }
+            if (kind == "solange") {
+                int max = PjAgent.I(raw, "hoechstens", 100), n = 0;
+                while (Holds((Map)Fill(raw[kind]))) { if (n++ >= max) { place = here; throw new Fehler("Die Bedingung gilt nach " + max + " Runden immer noch."); } Steps(PjAgent.A(raw, "wiederhole"), here + ".runde" + n + ".", 0); }
+                Note(here, kind, w, n + " Runden"); continue;
+            }
+            note = One(kind, (Map)Fill(raw)); string name = PjAgent.S(raw, "als"); if (name != null) values[name] = note;
+            Note(here, kind, w, note);
+        }
+    }
+    void Note(string at, string kind, Stopwatch w, string note) { if (log.Count < MaxLog) log.Add(new Map { { "nr", at }, { "schritt", kind }, { "ms", w.ElapsedMilliseconds }, { "ergebnis", note } }); }
+    string One(string kind, Map s) {
+        int seconds = Math.Min(300, PjAgent.I(s, "sekunden", 10)); string what = PjAgent.S(s, kind); IntPtr h = Ui.GetForegroundWindow();
+        if ((kind == "text" || kind == "tasten") && bound != 0 && Ui.Process(h) != bound) throw new Fehler("Vorn ist jetzt „" + Ui.Title(h) + "“, dorthin wird nicht getippt.");
+        switch (kind) {
+            case "fenster": h = (IntPtr)Until<object>(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : (object)x; }, "Kein Fenster „" + what + "“ offen."); Ui.Front(h); bound = Ui.Process(h); return Ui.Title(h);
+            case "druecke": Ui.Press(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "")); return "";
+            case "setze": return Ui.Set(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], true), ""), PjAgent.S(s, "wert", ""));
+            case "lies": { string v = Ui.Current(Until(PjAgent.I(s, "sekunden", 3), () => Ui.Find(Ui.GetForegroundWindow(), s[kind], true), "")); if (v == null) throw new Fehler("Dieses Feld lässt sich nicht lesen."); return v; }
+            case "pruefe": {
+                string want = PjAgent.S(s, "wert", ""); Until(PjAgent.I(s, "sekunden", 2), () => { string v = Ui.Current(Ui.Find(Ui.GetForegroundWindow(), s[kind], true)); if (v != null && Ui.Lines(v) == Ui.Lines(want)) return v; throw new Fehler("Dort steht „" + v + "“ statt „" + want + "“."); }, "Prüfung fehlgeschlagen."); return "stimmt";
+            }
+            case "text": Ui.Type(what); return "";
+            case "tasten": Ui.Keys(what); return "";
+            case "klick": { var p = PjAgent.A(s, kind); if (p.Length != 2) throw new Fehler("klick braucht [x, y] in Pixeln der VM."); Ui.Click(Convert.ToInt32(p[0]), Convert.ToInt32(p[1]), PjAgent.S(s, "taste", "left"), PjAgent.I(s, "anzahl", 1)); return ""; }
+            case "warte_fenster": return Until(seconds, () => { IntPtr x = Ui.Window(what); return x == IntPtr.Zero ? null : Ui.Title(x); }, "Das Fenster „" + what + "“ kam nicht.");
+            case "warte_weg": Until(seconds, () => Ui.Window(what) == IntPtr.Zero ? "" : null, "Das Fenster „" + what + "“ ist noch offen."); return "";
+            case "warte_element": Until(seconds, () => Ui.Find(Ui.GetForegroundWindow(), s[kind], false), "Nicht erschienen."); return "";
+            case "pause_ms": { int left = Math.Min(10000, PjAgent.I(s, kind, 0)); while (left > 0) { Ui.Undisturbed(); Thread.Sleep(Math.Min(50, left)); left -= 50; } return ""; }
+            case "powershell": { var x = new Map(); Shell.Run(what, seconds, x); if (x.ContainsKey("fehlerausgabe")) throw new Fehler(PjAgent.S(x, "fehlerausgabe")); return PjAgent.S(x, "ausgabe", ""); }
+            case "eplan": {
+                var x = new Map(); Eplan.Run((Map)s[kind], x); string all = new JavaScriptSerializer { MaxJsonLength = 32 << 20 }.Serialize(x); if (PjAgent.I(x, "fehler_anzahl", 0) > 0) throw new Fehler("EPLAN: " + all);
+                if (!s.ContainsKey("als")) return all;
+                // Mit „als“ zaehlt nur der erste gelesene Wert.
+                foreach (Map e in (List<object>)x["ergebnisse"]) if (e.ContainsKey("werte")) return Convert.ToString(((Map)e["werte"]).Values.First());
+                throw new Fehler("EPLAN hat keinen Wert geliefert, den „als“ merken kann.");
+            }
+        }
+        throw new Fehler("Unbekannter Schritt.");
+    }
+    public static void Run(Map m, Map r) {
+        var f = new Flow { limit = Math.Max(1, PjAgent.I(m, "gesamt_sekunden", 1800)) }; object known; if (m.TryGetValue("werte", out known) && known is Map) foreach (var v in (Map)known) f.values[v.Key] = v.Value;
+        r["schritte"] = f.log; Ui.Watch(); bool ok = false;
+        try { f.Steps(PjAgent.A(m, "schritte"), "", Math.Max(1, PjAgent.I(m, "ab_schritt", 1)) - 1); ok = true; }
+        catch (Exception e) { r["angehalten_bei"] = f.place; r["grund"] = PjAgent.Reason(e).Trim(); }
+        r["fertig"] = ok; r["ausgefuehrt"] = f.done; if (f.values.Count > 0) r["werte"] = f.values;
         r["fenster"] = Ui.Title(Ui.GetForegroundWindow()); r["offen"] = Ui.Windows().Select(Ui.Title).Take(20).ToArray();
+        // Der neue Zustand gleich mit, das erspart Claude das Nachsehen.
+        if (!ok || PjAgent.B(m, "zustand")) try { Thread.Sleep(80); var now = new Map(); Ui.Read(new Map { { "zeit_ms", 700 }, { "max", 120 } }, now); r["zustand"] = now; } catch (Exception) { }
+    }
+}
+
+// Fuer die Projektkopie auf dem Mac: Hat sich das Projekt geaendert, und Dateien in gepackten Stuecken.
+static class Projekt {
+    // Ein Fingerabdruck aus Name, Groesse und Aenderungszeit der Datenbankdateien. Einstellungen zaehlen nicht, EPLAN schreibt sie schon beim Oeffnen.
+    public static void State(string project, Map r) {
+        string folder = Path.ChangeExtension(project, ".edb"); if (!project.EndsWith(".elk", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(folder)) throw new Fehler("Kein EPLAN-Projekt: " + project);
+        var b = new StringBuilder(); DateTime last = DateTime.MinValue; int count = 0;
+        foreach (string p in Directory.GetFiles(folder, "*.eo?").OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) {
+            string n = Path.GetFileName(p); if (n.StartsWith("Setting.", StringComparison.OrdinalIgnoreCase)) continue;
+            // Solange EPLAN eine Datei offen haelt, stimmt die Zeit im Verzeichnis nicht immer. Einmal oeffnen liefert die echte.
+            using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) b.Append(n).Append('|').Append(f.Length).Append('|');
+            var t = File.GetLastWriteTimeUtc(p); if (t > last) last = t; b.Append(t.Ticks).Append('\n'); count++;
+        }
+        if (count == 0) throw new Fehler("Zu diesem Projekt gibt es keine Datenbankdateien.");
+        using (var h = System.Security.Cryptography.SHA256.Create()) r["stand"] = Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(b.ToString())));
+        r["geaendert"] = last.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+    }
+    public static void Piece(string path, Map m, Map r) {
+        using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+            f.Position = Math.Max(0, PjAgent.I(m, "ab", 0)); var b = new byte[8 << 20]; int n = 0, k; while (n < b.Length && (k = f.Read(b, n, b.Length - n)) > 0) n += k;
+            using (var o = new MemoryStream()) { using (var z = new GZipStream(o, CompressionMode.Compress, true)) z.Write(b, 0, n); r["daten"] = Convert.ToBase64String(o.ToArray()); }
+            r["laenge"] = n; r["groesse"] = f.Length;
+        }
     }
 }
 
