@@ -1,10 +1,11 @@
 // Fensterwerk (PJ Labs): meldet der Mac-App die offenen Windows-Fenster und fuehrt ihre Befehle aus, fuer "Nur Windows-Programme" und abgekoppelte Fenster.
-// Laeuft in der Sitzung des Benutzers, gestartet von der Aufgabe "Fensterwerk Fenster". Spricht nur mit dem seriellen VirtIO-Anschluss der VM, nie mit dem Netz.
+// Laeuft in der Sitzung des Benutzers, gestartet von der Aufgabe "Fensterwerk Fenster". Spricht nur mit Fensterwerk auf dem Mac: ueber den seriellen VirtIO-Anschluss der VM,
+// sonst ueber 10.0.2.100:9844. Diese Adresse gibt es nur im Netz der VM, QEMU reicht sie an die App weiter. So braucht es keinen Treiber.
 // Eine Nachricht ist eine Zeile JSON. C# 5, damit der Compiler genuegt, den Windows 10 und 11 mitbringen.
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.IO;
-using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Web.Script.Serialization; using System.Windows.Forms; using Microsoft.Win32;
+using System.Net; using System.Net.NetworkInformation; using System.Net.Sockets; using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Web.Script.Serialization; using System.Windows.Forms; using Microsoft.Win32;
 class PjFenster : Form {
-    const int Version = 2; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.fenster";
+    const int Version = 3; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.fenster";
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] struct SIZE { public int W, H; }
     [StructLayout(LayoutKind.Sequential)] struct DIB { public int Type, Width, Height, WidthBytes; public short Planes, BitsPixel; public IntPtr Bits; public int HeaderSize, HeaderWidth, HeaderHeight; }
@@ -46,11 +47,12 @@ class PjFenster : Form {
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetOverlappedResult(IntPtr h, ref NativeOverlapped o, out int n, bool wait);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IImageFactory { [PreserveSig] int GetImage(SIZE s, int f, out IntPtr bitmap); }
+    [DllImport("iphlpapi.dll")] static extern int SendARP(uint to, uint from, byte[] mac, ref int length);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string n, IntPtr c, ref Guid g, [MarshalAs(UnmanagedType.Interface)] out IImageFactory o);
 
-    // Der Anschluss. Lesen und Schreiben sind ueberlappt geoeffnet, sonst wartet das Schreiben auf die naechste Nachricht vom Mac.
+    // Der VirtIO-Anschluss. Lesen und Schreiben sind ueberlappt geoeffnet, sonst wartet das Schreiben auf die naechste Nachricht vom Mac.
     class Link {
-        IntPtr handle = new IntPtr(-1); readonly object gate = new object(); readonly Queue<string> queue = new Queue<string>(); string windows; readonly AutoResetEvent ready = new AutoResetEvent(false);
+        IntPtr handle = new IntPtr(-1); volatile TcpClient net; readonly object gate = new object(); readonly Queue<string> queue = new Queue<string>(); string windows; readonly AutoResetEvent ready = new AutoResetEvent(false);
         readonly Action<string> receive;
         public Link(Action<string> r) { receive = r; }
         public void Start() { foreach (ThreadStart s in new ThreadStart[] { Read, Write }) { var t = new Thread(s); t.IsBackground = true; t.Start(); } }
@@ -73,14 +75,31 @@ class PjFenster : Form {
                 return GetOverlappedResult(h, ref o, out n, true) ? n : -1;
             }
         }
+        // In einem fremden Netz koennte 10.0.2.100 ein echter Rechner sein. Nur das Netz von QEMU antwortet mit dieser Hardwareadresse.
+        static TcpClient Dial() {
+            try {
+                bool near = false;
+                foreach (var n in NetworkInterface.GetAllNetworkInterfaces()) foreach (var a in n.GetIPProperties().UnicastAddresses) near |= a.Address.ToString().StartsWith("10.0.2.");
+                var to = IPAddress.Parse("10.0.2.100"); var mac = new byte[8]; int length = mac.Length;
+                if (!near || SendARP(BitConverter.ToUInt32(to.GetAddressBytes(), 0), 0, mac, ref length) != 0 || BitConverter.ToString(mac, 0, 6) != "52-55-0A-00-02-64") return null;
+                var c = new TcpClient(); c.Connect(to, 9844); c.NoDelay = true; return c;
+            } catch (Exception) { return null; }
+        }
         void Read() {
             IntPtr buffer = Marshal.AllocHGlobal(65536); var line = new MemoryStream(); var part = new byte[65536];
             while (true) {
-                IntPtr h = Open(); if (h == new IntPtr(-1)) { Thread.Sleep(2000); continue; }
-                int n = Transfer(h, buffer, 65536, false);
-                // Ohne Gegenstelle auf dem Mac liefert der Treiber sofort nichts.
-                if (n <= 0) { if (n < 0) Drop(h); line.SetLength(0); Thread.Sleep(500); continue; }
-                Marshal.Copy(buffer, part, 0, n);
+                IntPtr h = Open(); int n;
+                if (h != new IntPtr(-1)) {
+                    n = Transfer(h, buffer, 65536, false);
+                    // Ohne Gegenstelle auf dem Mac liefert der Treiber sofort nichts.
+                    if (n <= 0) { if (n < 0) Drop(h); line.SetLength(0); Thread.Sleep(500); continue; }
+                    Marshal.Copy(buffer, part, 0, n);
+                } else {
+                    TcpClient c = net;
+                    if (c == null) { c = net = Dial(); if (c == null) { Thread.Sleep(2000); continue; } }
+                    try { n = c.GetStream().Read(part, 0, part.Length); } catch (Exception) { n = 0; }
+                    if (n <= 0) { net = null; c.Close(); line.SetLength(0); Thread.Sleep(2000); continue; }
+                }
                 for (int i = 0; i < n; i++) {
                     if (part[i] != 10) { if (line.Length < 1 << 20) line.WriteByte(part[i]); continue; }
                     string s = Encoding.UTF8.GetString(line.ToArray()); line.SetLength(0);
@@ -93,7 +112,9 @@ class PjFenster : Form {
                 string s = null;
                 lock (queue) { if (queue.Count > 0) s = queue.Dequeue(); else if (windows != null) { s = windows; windows = null; } }
                 if (s == null) { ready.WaitOne(); continue; }
-                byte[] b = Encoding.UTF8.GetBytes(s + "\n"); IntPtr buffer = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, buffer, b.Length);
+                byte[] b = Encoding.UTF8.GetBytes(s + "\n"); TcpClient c = net;
+                if (c != null) { try { c.GetStream().Write(b, 0, b.Length); } catch (Exception) { c.Close(); } continue; }
+                IntPtr buffer = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, buffer, b.Length);
                 for (int at = 0; at < b.Length; ) {
                     IntPtr h = Open(); if (h == new IntPtr(-1)) break;
                     int n = Transfer(h, IntPtr.Add(buffer, at), Math.Min(32768, b.Length - at), true);
@@ -136,7 +157,11 @@ class PjFenster : Form {
         }
         base.SetVisibleCore(false);
     }
-    protected override void OnFormClosing(FormClosingEventArgs e) { End(); base.OnFormClosing(e); }
+    // Beim Abmelden erfaehrt der Mac es gleich: Der Anmeldebildschirm braucht den ganzen Schirm.
+    protected override void OnFormClosing(FormClosingEventArgs e) {
+        bool was = on; End(); if (was) { Send(new Dictionary<string, object> { { "t", "left" } }); Thread.Sleep(200); }
+        base.OnFormClosing(e);
+    }
     protected override void WndProc(ref Message m) {
         if (taskbarCreated != 0 && m.Msg == (int)taskbarCreated && on && !split) Taskbar(false);
         base.WndProc(ref m);

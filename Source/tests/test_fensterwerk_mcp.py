@@ -17,7 +17,7 @@ class Base(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
         self.rights = os.path.join(d.name, 'fw', 'rechte.json')
         config = dict({k: '' for k in IDENTITY}, CPUCount=4, MemoryMiB=4096, WindowsGPU='vga', DisplayResolution='', NetworkIsolated=True,
-                      DriveShareEnabled=False, TextClipboardEnabled=False, MCPAccess='ask')
+                      SharedFoldersEnabled=True, ClipboardSyncEnabled=True, DetachRoomEnabled=False, MCPAccess='ask')
         self.vm = {'id': 'VM-1', 'name': 'Test', 'guest': 'win10', 'running': False, 'fensterwerk': config}
         self.others = []
         self.sent, self.dialogs, self.answer = [], [], 'Einmal erlauben'

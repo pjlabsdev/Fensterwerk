@@ -18,22 +18,40 @@ NSString *const VIMFWProgramLaunchExtension = @"fwprogramm";
 BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] containsObject:machine.configuration[@"Guest"] ?: @""]; }
 
 #pragma mark - Verbindung
-// Liest und schreibt auf einer eigenen Warteschlange und meldet auf dem Hauptthread. QEMU haelt den Anschluss offen, solange die VM laeuft.
+// Liest und schreibt auf einer eigenen Warteschlange und meldet auf dem Hauptthread. Mit VirtIO-Anschluss haelt QEMU ihn offen, solange die VM laeuft.
+// Ueber das Netz der VM ist es umgekehrt: Die App wartet, QEMU verbindet fuer jede Anmeldung des Helfers neu.
 @interface VIMFWProgramLink : NSObject
 @property(copy) void (^received)(NSDictionary *message);
+@property BOOL listening;
 @end
-@implementation VIMFWProgramLink { NSString *_path; dispatch_queue_t _queue; dispatch_source_t _source; NSMutableData *_input; NSMutableData *_output; dispatch_source_t _writable; int _fd; BOOL _closed; }
+@implementation VIMFWProgramLink { NSString *_path; dispatch_queue_t _queue; dispatch_source_t _source; NSMutableData *_input; NSMutableData *_output; dispatch_source_t _writable, _accepting; int _fd; BOOL _closed; }
 - (instancetype)initWithPath:(NSString *)path {
     if ((self = [super init])) { _path = [path copy]; _fd = -1; _input = [NSMutableData data]; _output = [NSMutableData data]; _queue = dispatch_queue_create("dev.pjlabs.fensterwerk.programme", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0)); }
     return self;
 }
-- (void)open { dispatch_async(_queue, ^{ [self connect]; }); }
+- (void)open { dispatch_async(_queue, ^{ if (self.listening) [self listen]; else [self connect]; }); }
+// Sofort und nicht erst auf der Warteschlange gebraucht: Der Helfer verbindet erst nach der Anmeldung in Windows.
+- (void)listen {
+    struct sockaddr_un a = {.sun_family = AF_UNIX}; const char *path = _path.fileSystemRepresentation;
+    if (_closed || strlen(path) >= sizeof(a.sun_path)) return;
+    int server = socket(AF_UNIX, SOCK_STREAM, 0); if (server < 0) return;
+    strlcpy(a.sun_path, path, sizeof(a.sun_path)); unlink(path);
+    if (bind(server, (struct sockaddr *)&a, sizeof(a)) || chmod(path, 0600) || listen(server, 4)) { close(server); return; }
+    fcntl(server, F_SETFD, FD_CLOEXEC); fcntl(server, F_SETFL, O_NONBLOCK);
+    _accepting = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, server, 0, _queue);
+    dispatch_source_set_event_handler(_accepting, ^{ int fd = accept(server, NULL, NULL); if (fd >= 0) { [self drop]; [self use:fd]; } });
+    dispatch_source_set_cancel_handler(_accepting, ^{ close(server); });
+    dispatch_resume(_accepting);
+}
 - (void)connect {
     if (_closed || _fd >= 0) return;
     struct sockaddr_un a = {.sun_family = AF_UNIX}; const char *path = _path.fileSystemRepresentation;
     int fd = strlen(path) < sizeof(a.sun_path) ? socket(AF_UNIX, SOCK_STREAM, 0) : -1;
     if (fd >= 0) { strlcpy(a.sun_path, path, sizeof(a.sun_path)); if (connect(fd, (struct sockaddr *)&a, sizeof(a))) { close(fd); fd = -1; } }
     if (fd < 0) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), _queue, ^{ [self connect]; }); return; }
+    [self use:fd];
+}
+- (void)use:(int)fd {
     int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one)); fcntl(fd, F_SETFL, O_NONBLOCK); fcntl(fd, F_SETFD, FD_CLOEXEC);
     _fd = fd; _input.length = 0;
     _source = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, fd, 0, _queue);
@@ -44,7 +62,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (void)readable {
     char bytes[65536]; ssize_t n = read(_fd, bytes, sizeof(bytes));
     if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
-    if (n <= 0) { [self drop]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), _queue, ^{ [self connect]; }); return; }
+    if (n <= 0) { [self drop]; if (!self.listening) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), _queue, ^{ [self connect]; }); return; }
     for (NSData *line in VIMFWProgramsLines(_input, [NSData dataWithBytes:bytes length:n])) {
         NSDictionary *message = VIMFWProgramsMessage(line);
         if (message) dispatch_async(dispatch_get_main_queue(), ^{ if (self.received) self.received(message); });
@@ -71,7 +89,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         dispatch_resume(_writable); return;
     }
 }
-- (void)close { self.received = nil; dispatch_async(_queue, ^{ self->_closed = YES; [self drop]; }); }
+- (void)close { self.received = nil; dispatch_async(_queue, ^{ self->_closed = YES; if (self->_accepting) { dispatch_source_cancel(self->_accepting); self->_accepting = nil; } [self drop]; }); }
 @end
 
 #pragma mark - Ein Windows-Fenster
@@ -141,7 +159,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 
 #pragma mark - Steuerung
 @implementation VIMFWProgramMode {
-    NSString *_directory, *_agent; NSFileHandle *_log; VIMFWProgramLink *_link; VIMQMPConnection *_control, *_installer; NSTimer *_beat; NSStatusItem *_status; NSRect _area; NSSize _guest;
+    NSString *_directory, *_agent; NSFileHandle *_log; VIMFWProgramLink *_link; VIMQMPConnection *_control; NSTimer *_beat; NSStatusItem *_status; NSRect _area; NSSize _guest;
     NSMutableDictionary<NSNumber *, VIMFWProgramWindow *> *_windows; NSArray<NSNumber *> *_order; NSNumber *_front, *_wantedFront; NSDate *_wantedUntil, *_waiting, *_heard; NSMutableDictionary<NSString *, NSImage *> *_icons;
     NSMutableArray<NSString *> *_queued; NSMutableSet<NSString *> *_retried; NSDictionary *_latest; NSArray *_observers; BOOL _listed;
     // Abgekoppelt: Nummern der Fenster, ihr Platz im Streifen, wann er zuletzt geschickt wurde, die vereinbarte Aufloesung mit Folgenummer.
@@ -159,24 +177,26 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (NSString *)socket { return [_directory stringByAppendingPathComponent:@"fenster"]; }
 - (BOOL)portConfigured { return self.machine.configuration[VIMFWProgramWindowsKey] != nil; }
 - (NSArray<NSString *> *)arguments {
-    if (!self.portConfigured) return @[];
+    if (self.direct || !self.portConfigured) return @[];
     return @[@"-chardev", [NSString stringWithFormat:@"socket,id=fwfenster,path=%@,server=on,wait=off", [self.socket stringByReplacingOccurrencesOfString:@"," withString:@",,"]],
              @"-device", [@"virtserialport,bus=guestserial.0,chardev=fwfenster,id=fwfensterport,name=" stringByAppendingString:VIMFWProgramsPort]];
 }
+- (NSString *)networkOption { return self.direct ? [NSString stringWithFormat:@",guestfwd=tcp:10.0.2.100:9844-cmd:/usr/bin/nc -U '%@'", [self.socket stringByReplacingOccurrencesOfString:@"," withString:@",,"]] : @""; }
 - (void)startWithControl:(VIMQMPConnection *)control {
     _control = control; self.started = YES;
-    if (self.portConfigured) [self openLink];
+    if (self.direct || self.portConfigured) [self openLink];
     if ([self.machine.editableConfiguration[VIMFWProgramWindowsKey] boolValue]) [self show];
 }
 - (void)openLink {
     if (_link) return;
-    _link = [[VIMFWProgramLink alloc] initWithPath:self.socket]; __weak typeof(self) weak = self;
+    _link = [[VIMFWProgramLink alloc] initWithPath:self.socket]; _link.listening = self.direct; __weak typeof(self) weak = self;
     _link.received = ^(NSDictionary *message) { [weak receive:message]; }; [_link open];
     _beat = [NSTimer timerWithTimeInterval:4 repeats:YES block:^(NSTimer *timer) { [weak beat]; }]; [NSRunLoop.mainRunLoop addTimer:_beat forMode:NSRunLoopCommonModes];
 }
 /// Steckt den Anschluss in die laufende VM, damit das erste Einschalten keinen Neustart braucht.
 - (void)plugPort:(void (^)(NSError *error))done {
     if (_link) { done(nil); return; }
+    if (self.direct) { [self openLink]; done(nil); return; }
     NSDictionary *address = @{@"type": @"unix", @"data": @{@"path": self.socket}};
     [_control execute:@"chardev-add" arguments:@{@"id": @"fwfenster", @"backend": @{@"type": @"socket", @"data": @{@"addr": address, @"server": @YES, @"wait": @NO}}} completion:^(id result, NSError *error) {
         if (error) { done(error); return; }
@@ -196,6 +216,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 #pragma mark Ein und aus
 - (void)show {
     if (self.active || !self.started) return;
+    if (self.fixed) { [self tell:VIMLocalized(@"fw.programs.after-restart", @"Program windows start with the next start of the VM") detail:VIMLocalized(@"fw.programs.after-restart-detail", @"This start keeps room for detached windows. Shut down the VM and start it again.")]; return; }
     [self endSplit]; self.preparing = NO;
     if (self.desktop.styleMask & NSWindowStyleMaskFullScreen) {
         [self.desktop toggleFullScreen:nil];
@@ -234,11 +255,12 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (void)stop {
     if (self.split) { self.split = NO; [_detached removeAllObjects]; [self hidePrograms]; self.view.hiddenRows = nil; }
     if (self.active) { self.active = NO; if (_status) [NSStatusBar.systemStatusBar removeStatusItem:_status]; _status = nil; [self hidePrograms]; [self.desktop makeKeyAndOrderFront:nil]; }
-    [_beat invalidate]; _beat = nil; [_link close]; _link = nil; [_installer close]; _installer = nil; self.started = self.ready = NO;
+    [_beat invalidate]; _beat = nil; [_link close]; _link = nil; self.started = self.ready = NO;
     for (id observer in _observers) [NSNotificationCenter.defaultCenter removeObserver:observer]; _observers = nil;
 }
 - (void)beat {
     if (self.split) { [self beatSplit]; return; }
+    if (self.fixed && !self.preparing) { [_link send:@{@"t": @"hello"}]; return; }
     if (!self.active && !self.preparing) return;
     if (self.preparing && self.ready) return;
     if (self.ready && ((VIMSession *)self.controller).paused) { _heard = NSDate.date; return; }
@@ -270,7 +292,12 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (NSRect)areaOf:(VIMFWProgramWindow *)w {
     if (!self.split) return _area;
     VIMFWProgramWindow *base = _windows[w.entry[@"out"] ?: @0] ?: w;
-    return VIMFWSplitArea(base.frame, VIMFWProgramsRect(base.entry), _guest, 1 / MAX(.5, ((VIMSession *)self.controller).windowsEffectiveBackingScale));
+    return VIMFWSplitArea(base.frame, VIMFWProgramsRect(base.entry), _guest, self.pointsPerPixel);
+}
+/// Mac-Punkte je Windows-Pixel im VM-Fenster, damit ein abgekoppeltes Fenster so gross ist wie vorher.
+- (CGFloat)pointsPerPixel {
+    if (!self.fixed) return 1 / MAX(.5, ((VIMSession *)self.controller).windowsEffectiveBackingScale);
+    NSSize room = self.view.bounds.size; CGFloat scale = MIN(room.width / _fixedDesktop.width, room.height / _fixedDesktop.height); return scale > .2 ? scale : 1;
 }
 /// Das ganze VM-Bild liegt hinter jedem Fenster, verschoben um dessen Platz. Das Fenster schneidet es zu.
 - (void)placePicture:(VIMFWProgramWindow *)w {
@@ -285,8 +312,10 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     NSString *kind = m[@"t"]; _heard = NSDate.date;
     if ([kind isEqual:@"hello"]) {
         BOOL first = !self.ready; NSInteger version = [m[@"v"] integerValue];
-        if (version != VIMFWProgramsVersion) { if (self.engaged && !self.installing) [self install]; return; }
+        if (version != VIMFWProgramsVersion) { if (self.engaged && !self.installing) [self install:NO]; return; }
         self.ready = YES; self.installing = NO;
+        if (self.fixed && !self.split) [self startFixed];
+        if (self.fixed && self.preparing) { [self sendSplit:YES]; [self prepared]; return; }
         if (self.split) { [self sendSplit:YES]; return; }
         if (self.preparing) { [self prepared]; return; }
         if (first && _detachMenu) { [_link send:@{@"t": @"open"}]; [self fillDetachMenu:_detachMenu]; }
@@ -309,7 +338,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     }
     if ([kind isEqual:@"alive"]) return;
     if ([kind isEqual:@"open"]) { if ([m[@"list"] isEqual:_open]) return; _open = m[@"list"]; if (_detachMenu) [self fillDetachMenu:_detachMenu]; return; }
-    if ([kind isEqual:@"left"] && self.split) { [self note:@"Windows hat die Fenster angedockt"]; [self endSplit]; return; }
+    if ([kind isEqual:@"left"] && self.split) { [self note:@"Windows hat die Fenster angedockt"]; if (self.fixed) self.ready = NO; [self endSplit]; if (self.fixed) [_link send:@{@"t": @"hello"}]; return; }
     if ([kind isEqual:@"left"] || [kind isEqual:@"problem"]) { if (m[@"n"]) [self note:VIMFWText(m[@"n"], 300) ?: @""]; return; }
     if ([kind isEqual:@"icon"]) {
         NSData *data = [[NSData alloc] initWithBase64EncodedString:m[@"png"] options:0]; NSBitmapImageRep *rep = data.length < 1 << 18 ? [NSBitmapImageRep imageRepWithData:data] : nil;
@@ -371,6 +400,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 #pragma mark Abgekoppelte Fenster
 - (NSString *)detachProblem {
     VIMSession *session = (VIMSession *)self.controller;
+    if (self.fixed) return nil;
     if (!session.dynamicResolutionEnabled) return VIMLocalized(@"fw.detach.fixed-resolution", @"Windows needs a taller screen for this. Turn on “Auto-Fit Window Resolution” under “View” > “Resolution”.");
     if (!VIMFWSplitRows([session windowsDesktopPixelSize].height)) return VIMLocalized(@"fw.detach.no-room", @"There is not enough room above the Windows desktop. Make the VM window lower and try again.");
     return nil;
@@ -393,15 +423,25 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
     [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; while ([_moves containsObject:identifier]) [_moves removeObject:identifier];
     if (_detached.count) [self sendSplit:NO]; else [self endSplit];
 }
+/// Startet die VM schon mit dem hoeheren Schirm, gilt der Streifen von der Anmeldung an, auch ohne abgekoppeltes Fenster.
+- (BOOL)fixed { return _fixedDesktop.height > 0; }
+- (void)startFixed {
+    self.split = YES; self.secure = NO; _latest = nil; _accepted = -1; _splitSize = _fixedDesktop; _rows = VIMFWSplitRows(_fixedDesktop.height);
+    [_slots removeAllObjects]; [_asked removeAllObjects];
+}
 - (void)endSplit {
     if (!self.split) return;
+    if (self.fixed && self.ready) {
+        [_detached removeAllObjects]; [_slots removeAllObjects]; [_asked removeAllObjects]; [_missing removeAllObjects]; [_shown removeAllObjects]; [_moves removeAllObjects]; _press = nil;
+        [self hidePrograms]; [self.view updateWindowVisibility]; [self sendSplit:NO]; return;
+    }
     self.split = NO; self.secure = NO; [_detached removeAllObjects]; [_slots removeAllObjects]; [_asked removeAllObjects]; [_missing removeAllObjects]; [_shown removeAllObjects]; [_moves removeAllObjects]; _latest = nil; _press = nil;
     // Erst holt Windows die Fenster zurueck, dann wird der Schirm wieder kleiner. Bis dahin bleibt der Streifen verborgen.
     [_link send:@{@"t": @"mode", @"on": @NO}]; [self hidePrograms]; [self.view updateWindowVisibility]; if (self.screenChanged) self.screenChanged();
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!self.split) self.view.hiddenRows = nil; });
 }
 - (NSInteger)hiddenRowsForDesktop:(NSSize)pixels {
-    if (!self.split) return 0;
+    if (!self.split || self.fixed) return 0;
     NSInteger rows = VIMFWSplitRows(pixels.height);
     if (!rows) { dispatch_async(dispatch_get_main_queue(), ^{ if (self.split) { [self endSplit]; [self refuse:[self detachProblem] ?: @""]; } }); return 0; }
     if (rows != _rows || !NSEqualSizes(pixels, _splitSize)) {
@@ -423,7 +463,9 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 - (void)beatSplit {
     if (((VIMSession *)self.controller).paused) { _heard = NSDate.date; _splitUntil = [NSDate dateWithTimeIntervalSinceNow:12]; return; }
     if (-_heard.timeIntervalSinceNow > 13) { self.ready = NO; [self note:@"Windows antwortet nicht mehr"]; [self endSplit]; return; }
-    if (_accepted != _seq && _splitUntil.timeIntervalSinceNow < 0) { [self endSplit]; [self refuse:VIMLocalized(@"fw.detach.resolution-refused", @"Windows did not switch to the taller screen. Check that VMware Tools is installed in Windows.")]; return; }
+    // Ohne Grafiktreiber stimmt der Schirm schon. Windows ist noch beschaeftigt oder gesperrt.
+    if (self.fixed) { [self keepSplit:_accepted != _seq]; return; }
+    if (_accepted != _seq && _splitUntil.timeIntervalSinceNow < 0) { [self endSplit]; [self refuse:VIMLocalized(@"fw.detach.resolution-refused", @"Windows did not switch to the taller screen. Without a graphics driver it only offers one resolution. Shut down the VM, choose “Standard VGA” under “Display” in its settings and turn on “Keep room for detached windows”.")]; return; }
     if (_rows) [self keepSplit:NO];
 }
 /// Bringt ein abgekoppeltes Fenster in Windows an seinen Platz im Streifen. YES, sobald es dort liegt.
@@ -473,14 +515,15 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         if (secure) { for (VIMFWProgramWindow *w in _windows.allValues) [w orderOut:nil]; [self.desktop makeKeyAndOrderFront:nil]; }
     }
     if (secure) return;
-    if (!self.view.programFrameHandler) {
+    if (self.fixed && !self.view.hiddenRows) self.view.hiddenRows = @{@((NSInteger)_splitSize.height + _rows): @(_rows)};
+    if (!self.view.programFrameHandler && _detached.count) {
         __weak typeof(self) weak = self; self.view.programsBesideView = YES;
         self.view.programFrameHandler = ^(IOSurfaceRef surface) { [weak picture:surface]; };
         self.view.programCursorChanged = ^{ VIMFWProgramMode *mode = weak; NSInteger number = [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0]; for (VIMFWProgramWindow *w in mode->_windows.allValues) if (w.windowNumber == number) { [mode.cursor set]; break; } };
         self.view.programKeyFilter = ^BOOL(NSEvent *event) { return [weak shortcut:event]; };
         [self.view updateWindowVisibility];
     }
-    CGFloat scale = 1 / MAX(.5, ((VIMSession *)self.controller).windowsEffectiveBackingScale);
+    CGFloat scale = self.pointsPerPixel;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
     NSMutableSet *gone = [NSMutableSet setWithArray:_windows.allKeys]; NSMutableArray *order = [NSMutableArray array]; NSMutableSet *listed = [NSMutableSet set];
     // Zuerst die abgekoppelten Fenster, danach richten sich ihre Menues und Dialoge.
@@ -536,9 +579,9 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         [self note:[@"Fenster fehlt in Windows: " stringByAppendingString:[self programOf:identifier]]]; if (![_shown containsObject:identifier]) lost = identifier;
         [_detached removeObject:identifier]; [_slots removeObjectForKey:identifier]; [_asked removeObjectForKey:identifier]; [_missing removeObjectForKey:identifier];
     }
-    if (!_detached.count) [self endSplit];
+    if (!_detached.count && (!self.fixed || self.view.programFrameHandler)) [self endSplit];
     if (lost) [self refuse:VIMLocalized(@"fw.detach.vanished", @"The program closed or hid its window when Windows switched to the taller screen.")];
-    if (!self.split) return;
+    if (!self.split || !_detached.count) return;
     [self stack:order]; [self focus:m[@"front"]];
 }
 - (void)carry:(VIMFWProgramWindow *)w {
@@ -581,7 +624,7 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
         item.state = [_detached containsObject:entry[@"id"]] ? NSControlStateValueOn : NSControlStateValueOff;
     }
     if (!_open.count) [menu addItemWithTitle:VIMLocalized(@"fw.programs.none-open", @"No program open") action:nil keyEquivalent:@""].enabled = NO;
-    if (self.split) { [menu addItem:NSMenuItem.separatorItem]; [menu addItemWithTitle:VIMLocalized(@"fw.detach.attach-all", @"Attach All") action:@selector(attachAll:) keyEquivalent:@""].target = self; }
+    if (self.split && _detached.count) { [menu addItem:NSMenuItem.separatorItem]; [menu addItemWithTitle:VIMLocalized(@"fw.detach.attach-all", @"Attach All") action:@selector(attachAll:) keyEquivalent:@""].target = self; }
 }
 - (void)toggleDetached:(NSMenuItem *)sender { if ([_detached containsObject:sender.representedObject]) [self attach:sender.representedObject]; else [self detach:sender.representedObject]; }
 - (void)attachAll:(id)sender { [self endSplit]; }
@@ -770,88 +813,21 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine) { return [@[@"win10", @"win11"] 
 
 #pragma mark Windows einrichten
 - (void)checkAgent {
-    self.installing = YES; VIMQMPConnection *c = [[VIMQMPConnection alloc] initWithGuestAgentSocketPath:_agent]; _installer = c;
-    __block BOOL answered = NO;
-    void (^result)(BOOL) = ^(BOOL up) {
-        if (answered) return;
-        answered = YES; [c close]; if (self->_installer == c) self->_installer = nil;
-        self.installing = NO; self->_waiting = NSDate.date;
-        // Windows startet noch oder der Gast-Agent fehlt. Der Desktop bleibt sichtbar und die App versucht es weiter.
-        if (up && self.engaged && !self.ready) [self offerInstall];
-        else if (!up && self.preparing && !self.ready) [self failed:VIMLocalized(@"fw.detach.sign-in", @"Sign in to Windows first. If you are signed in, check that the QEMU guest agent is installed in Windows.")];
-    };
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ result(NO); });
-    [c connectWithCompletion:^(NSError *error) {
-        if (error) { result(NO); return; }
-        // Erst wenn jemand angemeldet ist, kann der Helfer laufen.
-        [c execute:@"guest-get-users" arguments:@{} completion:^(id users, NSError *failure) { result(!failure && [users isKindOfClass:NSArray.class] && [users count]); }];
-    }];
-}
-- (void)offerInstall {
     self.installing = YES;
-    NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.programs.setup-title", @"Set up Windows for program windows?");
-    a.informativeText = VIMLocalized(@"fw.programs.setup-detail", @"Fensterwerk installs a small helper in “C:\\Program Files\\Fensterwerk”. It starts when you sign in to Windows, reports open windows to this Mac and moves or closes them. It does not use the network.");
-    [a addButtonWithTitle:VIMLocalized(@"fw.programs.setup", @"Set Up")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
-    VIMPresentAlert(a, self.desktop, ^(NSModalResponse r) {
-        self.installing = NO;
-        if (r == NSAlertFirstButtonReturn && self.engaged) [self install]; else [self abandon];
-    });
+    [VIMFWSetup probe:_agent completion:^(BOOL up) {
+        if (!self.started) return;
+        self.installing = NO; self->_waiting = NSDate.date;
+        if (!self.engaged || self.ready) return;
+        // Windows startet noch oder der Gast-Agent fehlt. Beim Start wartet die App weiter, auf einen Klick hin bietet sie die CD an.
+        if (up) [self install:YES]; else if (self.preparing) { [self abandon]; [VIMFWSetup offerDiscForMachine:self.machine window:self.desktop]; }
+    }];
 }
-- (void)failed:(NSString *)reason {
-    [_installer close]; _installer = nil; self.installing = NO; [self note:reason]; [self abandon];
-    NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.programs.setup-failed", @"Windows could not be set up"); a.informativeText = reason; VIMPresentAlert(a, self.desktop, nil);
-}
-/// Legt den Quelltext ueber den Gast-Agenten in Windows ab. Windows uebersetzt ihn mit seinem eigenen Compiler.
-- (void)install {
+- (void)install:(BOOL)ask {
     self.installing = YES; self.ready = NO;
-    NSData *source = [NSData dataWithContentsOfFile:[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Zusatz/pjfenster.cs"]];
-    NSString *silent = VIMLocalized(@"fw.programs.agent-silent", @"The guest agent in Windows does not respond. Check that the QEMU guest agent is installed and Windows has finished starting.");
-    if (!source.length) { [self failed:VIMLocalized(@"fw.programs.source-missing", @"pjfenster.cs is missing from the app.")]; return; }
-    NSString *temporary = [NSString stringWithFormat:@"C:\\Windows\\Temp\\pjfenster-%@.cs", NSUUID.UUID.UUIDString];
-    VIMQMPConnection *c = [[VIMQMPConnection alloc] initWithGuestAgentSocketPath:_agent]; _installer = c;
-    [c connectWithCompletion:^(NSError *error) {
-        if (error) { [self failed:silent]; return; }
-        [c execute:@"guest-file-open" arguments:@{@"path": temporary, @"mode": @"wb"} completion:^(id handle, NSError *e1) {
-            if (e1 || ![handle isKindOfClass:NSNumber.class]) { [self failed:e1.localizedDescription ?: silent]; return; }
-            [c execute:@"guest-file-write" arguments:@{@"handle": handle, @"buf-b64": [source base64EncodedStringWithOptions:0]} completion:^(id written, NSError *e2) {
-                [c execute:@"guest-file-close" arguments:@{@"handle": handle} completion:^(id closed, NSError *e3) {
-                    if (e2 || e3 || ![written isKindOfClass:NSDictionary.class] || ![written[@"count"] isEqual:@(source.length)]) { [self failed:(e2 ?: e3).localizedDescription ?: silent]; return; }
-                    [self compile:temporary connection:c];
-                }];
-            }];
-        }];
-    }];
-}
-- (void)compile:(NSString *)temporary connection:(VIMQMPConnection *)c {
-    // Die Aufgabe laeuft fuer jeden, der sich anmeldet (S-1-5-32-545), mit dessen hoechsten Rechten: Nur damit darf der Helfer den Anschluss oeffnen und Fenster bewegen, die als Administrator laufen.
-    NSString *script = [NSString stringWithFormat:@"$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8\n"
-        "$s='%@';$n='Fensterwerk Fenster';$d=\"$env:ProgramFiles\\Fensterwerk\";New-Item -ItemType Directory $d -Force|Out-Null\n"
-        "Stop-ScheduledTask $n -EA 0;Get-Process pjfenster -EA 0|Stop-Process -Force;Start-Sleep 1\n"
-        "$f=\"$env:SystemRoot\\Microsoft.NET\\Framework64\\v4.0.30319\";if(-not(Test-Path \"$f\\csc.exe\")){$f=\"$env:SystemRoot\\Microsoft.NET\\Framework\\v4.0.30319\"}\n"
-        "$o=& \"$f\\csc.exe\" /nologo /optimize /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll \"/out:$d\\pjfenster.exe\" $s\n"
-        "$e=$LASTEXITCODE;Remove-Item $s -Force;if($e -ne 0){Write-Output \"$o\";exit 4}\n"
-        "$p=New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Highest\n"
-        "$t=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -Priority 4\n"
-        "Register-ScheduledTask $n -Action (New-ScheduledTaskAction -Execute \"$d\\pjfenster.exe\") -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Principal $p -Settings $t -Force|Out-Null\n"
-        "Start-ScheduledTask $n;Write-Output EINGERICHTET", temporary];
-    NSString *encoded = [[script dataUsingEncoding:NSUTF16LittleEndianStringEncoding] base64EncodedStringWithOptions:0];
-    [c execute:@"guest-exec" arguments:@{@"path": @"powershell.exe", @"arg": @[@"-NoProfile", @"-NonInteractive", @"-OutputFormat", @"Text", @"-EncodedCommand", encoded], @"capture-output": @YES} completion:^(id result, NSError *error) {
-        NSNumber *pid = [result isKindOfClass:NSDictionary.class] ? result[@"pid"] : nil;
-        if (![pid isKindOfClass:NSNumber.class]) { [self failed:error.localizedDescription ?: VIMLocalized(@"fw.unknown-error", @"Unknown error.")]; return; }
-        [self poll:c pid:pid until:[NSDate dateWithTimeIntervalSinceNow:120]];
-    }];
-}
-- (void)poll:(VIMQMPConnection *)c pid:(NSNumber *)pid until:(NSDate *)end {
-    [c execute:@"guest-exec-status" arguments:@{@"pid": pid} completion:^(id r, NSError *error) {
-        if (self->_installer != c) return;
-        if (error || ![r isKindOfClass:NSDictionary.class] || (![r[@"exited"] boolValue] && end.timeIntervalSinceNow < 0)) { [self failed:error.localizedDescription ?: VIMLocalized(@"fw.programs.setup-timeout", @"Windows did not finish within two minutes.")]; return; }
-        if (![r[@"exited"] boolValue]) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self poll:c pid:pid until:end]; }); return; }
-        NSMutableString *text = [NSMutableString string];
-        for (NSString *key in @[@"out-data", @"err-data"]) { NSData *d = [r[key] isKindOfClass:NSString.class] ? [[NSData alloc] initWithBase64EncodedString:r[key] options:0] : nil; [text appendString:d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"" : @""]; }
-        if (![r[@"exitcode"] isEqual:@0] || [text rangeOfString:@"EINGERICHTET"].location == NSNotFound) { [self failed:text.length ? VIMFWText(text, 600) : VIMLocalized(@"fw.unknown-error", @"Unknown error.")]; return; }
-        [c close]; self->_installer = nil; self.installing = NO; self->_waiting = NSDate.date;
-        [VIMFWProtocol machine:self.machine.URL note:VIMLocalized(@"fw.programs.setup-log", @"Windows set up for program windows (helper in C:\\Program Files\\Fensterwerk, starts at sign-in)")];
-        [self->_link send:@{@"t": @"hello"}];
+    [VIMFWSetup installForMachine:self.machine agent:_agent window:self.desktop ask:ask completion:^(BOOL done) {
+        if (!self.started) return;
+        self.installing = NO; self->_waiting = NSDate.date;
+        if (done) [self->_link send:@{@"t": @"hello"}]; else [self abandon];
     }];
 }
 @end

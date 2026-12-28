@@ -23,15 +23,38 @@ NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
 + (void)performAs:(NSString *)source block:(void (NS_NOESCAPE ^)(void))block;
 @end
 
-/// Ordner und Zwischenablage ueber den SPICE-WebDAV-Dienst in Windows.
+/// Ordner, Zwischenablage und abgelegte Dateien. Der eigene Helfer in Windows (pjaustausch) erreicht freigabe.py ueber eine Adresse, die es nur im Netz der VM gibt.
 @interface VIMFWExchange : NSObject
-+ (BOOL)wantedForConfiguration:(NSDictionary *)configuration;
+/// Windows ab 7. Aelteres Windows tauscht nur ueber VMware Tools aus.
++ (BOOL)supportsGuest:(nullable NSString *)guest;
 /// Grund, warum der Austausch nicht starten kann, oder nil.
 + (nullable NSString *)problemForConfiguration:(NSDictionary *)configuration;
-- (instancetype)initWithSocketPath:(NSString *)path;
+/// direct: Die VM haengt am gemeinsamen Netz von QEMU. In anderen Netzen bleibt nur ein vorhandener SPICE-WebDAV-Dienst in Windows.
+- (instancetype)initWithDirectory:(NSString *)directory direct:(BOOL)direct;
 - (NSArray<NSString *> *)arguments;
-- (void)startWithConfiguration:(NSDictionary *)configuration log:(nullable NSFileHandle *)log;
+/// Zusatz fuer das Netz der VM (-netdev user), leer ohne direct.
+- (NSString *)networkOption;
+- (void)startWithLog:(nullable NSFileHandle *)log;
+/// Gilt sofort, auch in der laufenden VM. clipboard: NO, solange VMware Tools die Zwischenablage abgleichen.
+- (void)updateConfiguration:(NSDictionary *)configuration clipboard:(BOOL)clipboard;
+/// Fassung des Helfers in Windows, 0 solange er sich nicht meldet.
+@property(nonatomic, readonly) NSInteger helper;
+@property(nonatomic, copy, nullable) void (^helperChanged)(void);
+/// Schickt Dateien nach Windows. Die Stelle gilt in Pixeln des Windows-Schirms.
+- (BOOL)dropFiles:(NSArray<NSURL *> *)files at:(CGPoint)point;
 - (void)stop;
+@end
+
+/// Richtet Windows einmal ein: ueber den Gast-Agenten, sonst mit einer CD.
+@interface VIMFWSetup : NSObject
+/// YES: Der Gast-Agent antwortet und jemand ist in Windows angemeldet.
++ (void)probe:(NSString *)agent completion:(void (^)(BOOL ready))completion;
+/// Installiert die Helfer. ask: vorher fragen. Fehler zeigt die Methode selbst. done: NO bei Abbruch oder Fehler.
++ (void)installForMachine:(VIMMachine *)machine agent:(NSString *)agent window:(nullable NSWindow *)window ask:(BOOL)ask completion:(void (^)(BOOL done))completion;
+/// Bietet die CD zum Einrichten an, fuer ein Windows ohne Gast-Agenten.
++ (void)offerDiscForMachine:(VIMMachine *)machine window:(nullable NSWindow *)window;
+/// Probiert erst den Gast-Agenten, dann die CD.
++ (void)runForMachine:(VIMMachine *)machine agent:(NSString *)agent window:(nullable NSWindow *)window completion:(nullable void (^)(BOOL done))completion;
 @end
 
 /// Import der Platte eines eigenen PCs: Datei waehlen, pruefen, bestaetigen, kopieren.

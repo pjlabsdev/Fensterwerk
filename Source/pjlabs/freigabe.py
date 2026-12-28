@@ -59,6 +59,7 @@ WRITES = {'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'PROPPATCH', 'LOCK'}
 class Dav(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     server_version = 'PJ-WebDAV'
+    timeout = 90  # Verbindungen, die Windows ohne Abmeldung aufgibt, sollen keinen Prozess binden
     def log_message(self, *a): pass
     def address_string(self): return 'vm'
     def fs(self, url=None):

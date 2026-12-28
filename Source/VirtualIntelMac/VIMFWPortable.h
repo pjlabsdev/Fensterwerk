@@ -51,7 +51,7 @@ static inline NSArray *VIMFWLocalFolders(NSDictionary *c, NSString *home, BOOL (
 static inline NSDictionary *VIMFWHostAccess(NSDictionary *c, NSString *home, BOOL (^exists)(NSString *path)) {
     NSMutableArray *folders = [NSMutableArray array], *images = [NSMutableArray array];
     NSNumber *sharing = c[@"SharedFoldersEnabled"];
-    if ((sharing ? sharing.boolValue : YES) || [c[@"DriveShareEnabled"] boolValue])
+    if (sharing ? sharing.boolValue : YES)
         for (NSDictionary *f in c[@"SharedFolders"]) {
             NSString *local = VIMFWLocalPath(f[@"Path"], home, exists);
             if (local) [folders addObject:@{@"Path": local, @"ReadOnly": @([f[@"ReadOnly"] boolValue])}];
@@ -65,7 +65,7 @@ static inline NSDictionary *VIMFWHostAccess(NSDictionary *c, NSString *home, BOO
 static inline BOOL VIMFWUsesHost(NSDictionary *access) { return [access[@"Folders"] count] || [access[@"Images"] count] || [access[@"Microphone"] boolValue]; }
 /// Einstellungen, mit denen die VM nichts von diesem Mac verwendet.
 static inline NSDictionary *VIMFWWithoutHost(NSDictionary *c) {
-    NSMutableDictionary *off = [@{@"SharedFoldersEnabled": @NO, @"DriveShareEnabled": @NO, @"OpticalMedia": @"", @"AudioInputDevice": @"disabled"} mutableCopy];
+    NSMutableDictionary *off = [@{@"SharedFoldersEnabled": @NO, @"ClipboardSyncEnabled": @NO, @"OpticalMedia": @"", @"AudioInputDevice": @"disabled"} mutableCopy];
     if ([c[@"AdditionalMedia"] count]) off[@"AdditionalMedia"] = @[];
     return off;
 }

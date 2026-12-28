@@ -6,6 +6,7 @@
 #import <CommonCrypto/CommonDigest.h>
 #import "VIMSession.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWPrograms.h"
 #import "VIMDebugServer.h"
 #import "VIMSymbolImages.h"
 #import "VIMToolbarAppearance.h"
@@ -245,6 +246,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
 @property(copy) NSString *launchedPriorityExecutables;
 @property NSTask *task;
 @property VIMFWExchange *fwExchange;
+@property BOOL windowsSetupOffered;
 @property VIMFWProgramMode *fwPrograms;
 @property(copy) NSString *waitingProgram;
 @property NSFileHandle *log;
@@ -1617,6 +1619,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             if(session.task.running&&!session.shutdownRequested)[session refreshGuestStatus];
             [session publishDebugSessionSnapshot];
             [session.performanceMonitor noteSessionStateChanged];
+            [session updateExchange];
             if(session.vmwareTools.connected&&!session.pointerDeviceSynced) {
                 session.pointerDeviceSynced=YES;
                 [session selectPointerDevice];
@@ -1659,15 +1662,20 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         VIMSession *session=weakSelf;if(!session||!session.task.running)return;
         [session.vmwareTools syncHostClipboardIfNeeded];
     };
+    // VMware Tools can hand files to the program under the pointer. Without
+    // them the Fensterwerk helper in Windows saves them there.
     self.displayView.dragEnteredHandler=^NSDragOperation(NSArray<NSURL *> *fileURLs, CGPoint guestPoint) {
         VIMSession *session=weakSelf;
-        if(!session||!session.task.running||!session.vmwareTools)return NSDragOperationNone;
+        if(!session||!session.task.running)return NSDragOperationNone;
+        if(session.dropsThroughHelper)return NSDragOperationCopy;
+        if(!session.vmwareTools)return NSDragOperationNone;
         return [session.vmwareTools beginHostDragWithFileURLs:fileURLs atGuestPoint:guestPoint]
             ? NSDragOperationCopy
             : NSDragOperationNone;
     };
     self.displayView.dragUpdatedHandler=^NSDragOperation(NSArray<NSURL *> *fileURLs, CGPoint guestPoint) {
         VIMSession *session=weakSelf;
+        if(session.task.running&&session.dropsThroughHelper)return NSDragOperationCopy;
         if(!session||!session.task.running||!session.vmwareTools||
            ![session.vmwareTools canAcceptHostDragWithFileURLs:fileURLs])
             return NSDragOperationNone;
@@ -1676,11 +1684,12 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     };
     self.displayView.dragExitedHandler=^{
         VIMSession *session=weakSelf;
-        if(!session||!session.vmwareTools)return;
+        if(!session||!session.vmwareTools||session.dropsThroughHelper)return;
         [session.vmwareTools cancelHostDrag];
     };
     self.displayView.dragDropHandler=^BOOL(NSArray<NSURL *> *fileURLs, CGPoint guestPoint) {
         VIMSession *session=weakSelf;
+        if(session.task.running&&session.dropsThroughHelper)return [session.fwExchange dropFiles:fileURLs at:guestPoint];
         if(!session||!session.task.running||!session.vmwareTools)return NO;
         return [session.vmwareTools performHostDropWithFileURLs:fileURLs atGuestPoint:guestPoint];
     };
@@ -2019,6 +2028,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         BOOL useAHCI=!useIDE&&!useVirtioBlk&&!useNVMe;
         NSString *gpuPref=NSProcessInfo.processInfo.environment[@"VIM_WINDOWS_GPU"]?:config[@"WindowsGPU"];
         BOOL stdVGA=[gpuPref isEqual:@"vga"];
+        NSSize detachDesktop=NSZeroSize;
         NSString *winMemory=isWinXP?[NSString stringWithFormat:@"%lu",(unsigned long)MAX((NSUInteger)512,MIN((NSUInteger)memory.integerValue,VIMXPMaximumMemoryMiB))]:memory;
         uint32_t initialRefreshMHz=VIMConfiguredRefreshRateMHz(self.machine.editableConfiguration,self.window.screen?:NSScreen.mainScreen);
         self.lastRequestedRefreshMHz=initialRefreshMHz;
@@ -2048,7 +2058,19 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         }
         if(stdVGA) {
             NSSize fixed=VIMFWResolution(config[@"DisplayResolution"]);
-            [baseArguments addObjectsFromArray:@[@"-device",NSEqualSizes(fixed,NSZeroSize)?@"VGA,vgamem_mb=32":
+            // Without a graphics driver Windows keeps the resolution of the
+            // firmware. Rows for detached windows must be there from the start.
+            NSInteger rows=0;
+            if(uefiWindows&&[config[@"DetachRoomEnabled"] boolValue]&&VIMFWSupportsPrograms(self.machine)&&
+               config[VIMFWProgramWindowsKey]&&![config[VIMFWProgramWindowsKey] boolValue]) {
+                detachDesktop=NSEqualSizes(fixed,NSZeroSize)?VIMFWFixedDesktop(self.displayView.bounds.size):fixed;
+                rows=VIMFWSplitRows(detachDesktop.height);
+                if(!rows)detachDesktop=NSZeroSize;
+            }
+            // 50 Hz keep the pixel clock of the tall mode within EDID limits.
+            if(rows)[baseArguments addObjectsFromArray:@[@"-device",[NSString stringWithFormat:@"VGA,vgamem_mb=64,xres=%d,yres=%d,refresh_rate=50000",
+                (int)detachDesktop.width,(int)(detachDesktop.height+rows)]]];
+            else [baseArguments addObjectsFromArray:@[@"-device",NSEqualSizes(fixed,NSZeroSize)?@"VGA,vgamem_mb=32":
                 [NSString stringWithFormat:@"VGA,vgamem_mb=64,xres=%d,yres=%d",(int)fixed.width,(int)fixed.height]]];
         }
         BOOL passPowerStatus=VIMGuestSupportsBatteryPassthrough(self.machine.guest)&&[config[@"PassPowerStatus"] boolValue];
@@ -2151,13 +2173,25 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 @"-device",@"virtio-serial-pci,id=guestserial",
                 @"-chardev",[NSString stringWithFormat:@"socket,id=qga0,path=%@,server=on,wait=off",VIMOptionPath(qgaPath)],
                 @"-device",@"virtserialport,bus=guestserial.0,chardev=qga0,name=org.qemu.guest_agent.0"]];
-            if([VIMFWExchange wantedForConfiguration:config]) {
-                self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];
+            // QEMU's own network can forward single addresses to this app, even
+            // when the VM is isolated. Other networks need a VirtIO port.
+            BOOL direct=[VIMNetworkMode(config) isEqual:@"shared"];
+            if([VIMFWExchange supportsGuest:self.machine.guest]) {
+                self.fwExchange=[[VIMFWExchange alloc] initWithDirectory:self.runtimeDirectory direct:direct];
+                self.fwExchange.helperChanged=^{
+                    VIMSession *session=weakSelf;if(!session)return;
+                    [session refreshSharingToolbarMenu];
+                    [NSNotificationCenter.defaultCenter postNotificationName:@"VIMFWExchangeChanged" object:session.machine];
+                };
                 [baseArguments addObjectsFromArray:self.fwExchange.arguments];
+                [network appendString:self.fwExchange.networkOption];
             }
             if(VIMFWSupportsPrograms(self.machine)) {
                 self.fwPrograms=[[VIMFWProgramMode alloc] initWithMachine:self.machine view:self.displayView directory:self.runtimeDirectory agent:qgaPath log:self.log];
                 self.fwPrograms.controller=self;
+                self.fwPrograms.direct=direct;
+                self.fwPrograms.fixedDesktop=detachDesktop;
+                [network appendString:self.fwPrograms.networkOption];
                 __weak VIMSession *programSession=self;
                 self.fwPrograms.screenChanged=^{[programSession syncWindowsRefreshRate];[programSession scheduleResize];};
                 [baseArguments addObjectsFromArray:self.fwPrograms.arguments];
@@ -2856,7 +2890,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         }];
     });};
     if(![self.task launchAndReturnError:error]) { [self cleanUp];return NO; }
-    [self.fwExchange startWithConfiguration:config log:self.log];
+    [self.fwExchange startWithLog:self.log];
+    [self updateExchange];
     [self.fwPrograms startWithControl:self.control];
     if(self.waitingProgram){[self.fwPrograms runProgram:self.waitingProgram];self.waitingProgram=nil;}
     [self publishDebugSessionSnapshot];
@@ -5277,7 +5312,7 @@ static NSString *VIMWindowsXPVMwareToolsISOPath(void) {
 - (void)populateSharedFoldersMenu:(NSMenu *)menu {
     NSDictionary *cfg=self.machine.editableConfiguration;
     BOOL sfEnabled=VIMWindowsPreferenceEnabled(cfg,@"SharedFoldersEnabled");
-    NSMenuItem *toggle=[self addDeviceItem:VIMLocalized(@"session.enable-shared-folders", @"Enable Shared Folders (\\\\vmware-host)") action:@selector(toggleSharedFolders:) toMenu:menu];
+    NSMenuItem *toggle=[self addDeviceItem:VIMLocalized(@"session.enable-shared-folders", @"Share Folders") action:@selector(toggleSharedFolders:) toMenu:menu];
     toggle.state=sfEnabled?NSControlStateValueOn:NSControlStateValueOff;
     [menu addItem:NSMenuItem.separatorItem];
     NSArray<NSDictionary<NSString *,id> *> *folders=cfg[@"SharedFolders"]?:@[];
@@ -5318,6 +5353,8 @@ static NSString *VIMWindowsXPVMwareToolsISOPath(void) {
     NSMenuItem *af=[self addDeviceItem:VIMLocalized(@"session.auto-fit-resolution", @"Auto-Fit Resolution") action:@selector(toggleAutoFitResolution:) toMenu:menu];
     af.state=afEnabled?NSControlStateValueOn:NSControlStateValueOff;
     [menu addItem:NSMenuItem.separatorItem];
+    if(self.fwExchange&&!self.fwExchange.helper&&!self.vmwareTools.connected)
+        [self addDeviceItem:VIMLocalized(@"fw.setup.menu", @"Set Up Windows…") action:@selector(setUpWindows:) toMenu:menu];
     [self addDeviceItem:VIMLocalized(@"session.shared-folders-settings", @"Shared Folders Settings…") action:@selector(showSharingSettings:) toMenu:menu];
 }
 - (void)refreshSharingToolbarMenu {
@@ -5550,6 +5587,8 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
                     session.resizeTimer=nil;
                 }
             }
+            [session updateExchange];
+            [session offerWindowsSetupForChanges:changes];
             [session refreshSharingToolbarMenu];
         }
         [machine notifySettingsResult:result];
@@ -5558,6 +5597,32 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     if(error)*error=failure;
     return failure==nil;
 }
+- (BOOL)dropsThroughHelper {return self.fwExchange.helper>0&&!self.vmwareTools.connected;}
+// Both the VMware Tools and the helper would copy the same text back and forth.
+- (void)updateExchange {
+    [self.fwExchange updateConfiguration:self.machine.editableConfiguration clipboard:!self.vmwareTools.connected];
+}
+// A switch that needs the helper offers to install it, once per start.
+- (void)offerWindowsSetupForChanges:(NSDictionary *)changes {
+    NSDictionary *c=self.machine.editableConfiguration;
+    BOOL folders=(changes[@"SharedFolders"]||changes[@"SharedFoldersEnabled"])&&VIMWindowsPreferenceEnabled(c,@"SharedFoldersEnabled")&&[c[@"SharedFolders"] count];
+    BOOL clipboard=changes[@"ClipboardSyncEnabled"]&&VIMWindowsPreferenceEnabled(c,@"ClipboardSyncEnabled");
+    if((!folders&&!clipboard)||self.windowsSetupOffered||!self.fwExchange||self.fwExchange.helper||self.vmwareTools.connected)return;
+    self.windowsSetupOffered=YES;
+    dispatch_async(dispatch_get_main_queue(),^{[self setUpWindows:nil];});
+}
+- (IBAction)setUpWindows:(id)sender {
+    if(!self.task.running||!self.fwExchange)return;
+    [VIMFWSetup runForMachine:self.machine agent:self.debugQGAPath window:NSApp.keyWindow?:self.window completion:nil];
+}
++ (void)setUpWindowsForMachine:(VIMMachine *)machine {[sessions[SessionKey(machine)] setUpWindows:nil];}
++ (void)exchangeSettingsChangedForMachine:(VIMMachine *)machine {
+    VIMSession *session=sessions[SessionKey(machine)];if(!session.task.running)return;
+    session.vmwareTools.sharedFoldersEnabled=VIMWindowsPreferenceEnabled(machine.editableConfiguration,@"SharedFoldersEnabled");
+    session.vmwareTools.clipboardSyncEnabled=VIMWindowsPreferenceEnabled(machine.editableConfiguration,@"ClipboardSyncEnabled");
+    [session updateExchange];[session refreshSharingToolbarMenu];
+}
++ (NSInteger)exchangeHelperForMachine:(VIMMachine *)machine {return sessions[SessionKey(machine)].fwExchange.helper;}
 - (void)commitSharingEdit:(VIMSettingsEdit)edit {
     NSError *error=nil;
     if(![VIMSession saveSharingEdit:edit forMachine:self.machine error:&error])VIMPresentError(error,self.window);
@@ -5938,7 +6003,7 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
     };
 }
 - (void)requestWindowsResolution:(NSSize)pixels {
-    if(!self.dynamicResolutionEnabled){[self.fwPrograms endSplit];return;}
+    if(!self.dynamicResolutionEnabled){if(NSEqualSizes(self.fwPrograms.fixedDesktop,NSZeroSize))[self.fwPrograms endSplit];return;}
     BOOL changed=!NSEqualSizes(pixels,self.lastRequestedSize);
     if(changed) {
         self.lastRequestedSize=pixels;

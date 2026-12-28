@@ -13935,13 +13935,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gemeinsame Ordner einschalten (\\\\vmware-host)"
+            "value": "Ordner teilen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable Shared Folders (\\\\vmware-host)"
+            "value": "Share Folders"
           }
         }
       }
@@ -18186,24 +18186,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drive %lu:"
-          }
-        }
-      }
-    },
-    "settings.enable-vmware-shared-folders": {
-      "comment": "VIMMachineSettings.m: Enable Shared Folders (\\\\vmware-host\\Shared Folders)",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinsame Ordner einschalten (\\\\vmware-host\\Shared Folders)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable Shared Folders (\\\\vmware-host\\Shared Folders)"
           }
         }
       }
@@ -25577,24 +25559,6 @@
         }
       }
     },
-    "fw.problem.no-folder": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Ordner eingetragen. Unter „Freigabe“ einen Ordner hinzufügen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No folder is set. Add one under “Sharing”."
-          }
-        }
-      }
-    },
     "fw.problem.folder-missing": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -26153,60 +26117,6 @@
         }
       }
     },
-    "fw.setting.drive": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac-Ordner als Laufwerk"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac folder as drive"
-          }
-        }
-      }
-    },
-    "fw.setting.drive-folder": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordner für das Laufwerk"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folder for the drive"
-          }
-        }
-      }
-    },
-    "fw.setting.text-clipboard": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwischenablage für Text"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clipboard for text"
-          }
-        }
-      }
-    },
     "fw.setting.claude": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -26477,42 +26387,6 @@
         }
       }
     },
-    "fw.value.read-only": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " (nur lesen)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " (read only)"
-          }
-        }
-      }
-    },
-    "fw.value.no-folder": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Ordner eingetragen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No folder set"
-          }
-        }
-      }
-    },
     "fw.pane.ahci": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -26653,42 +26527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Isolate: no access to the Mac, home network or internet"
-          }
-        }
-      }
-    },
-    "fw.pane.drive": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac-Ordner als Laufwerk in Windows"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac folder as a drive in Windows"
-          }
-        }
-      }
-    },
-    "fw.pane.exchange-hint": {
-      "comment": "VIMFensterwerk.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Braucht in Windows den SPICE-WebDAV-Dienst (UTM-Gasttools). Den Rest richtet Claude auf Wunsch ein: „Richte den Austausch in Windows ein.“"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs the SPICE WebDAV service in Windows (UTM guest tools). Claude can set up the rest: “Set up sharing in Windows.”"
           }
         }
       }
@@ -31949,24 +31787,6 @@
         }
       }
     },
-    "settings.exchange-without-tools": {
-      "comment": "VIMMachineSettings.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ohne VMware Tools"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without VMware Tools"
-          }
-        }
-      }
-    },
     "settings.claude-access": {
       "comment": "VIMMachineSettings.m",
       "extractionState": "manual",
@@ -34235,42 +34055,6 @@
         }
       }
     },
-    "fw.programs.setup-title": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Windows für Programmfenster einrichten?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set up Windows for program windows?"
-          }
-        }
-      }
-    },
-    "fw.programs.setup-detail": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fensterwerk installiert einen kleinen Helfer unter „C:\\Program Files\\Fensterwerk“. Er startet mit der Anmeldung in Windows, meldet offene Fenster an diesen Mac und verschiebt oder schließt sie. Das Netzwerk benutzt er nicht."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fensterwerk installs a small helper in “C:\\Program Files\\Fensterwerk”. It starts when you sign in to Windows, reports open windows to this Mac and moves or closes them. It does not use the network."
-          }
-        }
-      }
-    },
     "fw.programs.setup": {
       "comment": "VIMFWProgramMode.m",
       "extractionState": "manual",
@@ -34321,60 +34105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The guest agent in Windows does not respond. Check that the QEMU guest agent is installed and Windows has finished starting."
-          }
-        }
-      }
-    },
-    "fw.programs.source-missing": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pjfenster.cs fehlt in der App."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pjfenster.cs is missing from the app."
-          }
-        }
-      }
-    },
-    "fw.programs.setup-timeout": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Windows wurde nicht innerhalb von zwei Minuten fertig."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Windows did not finish within two minutes."
-          }
-        }
-      }
-    },
-    "fw.programs.setup-log": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Windows für Programmfenster eingerichtet (Helfer in C:\\Program Files\\Fensterwerk, startet mit der Anmeldung)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Windows set up for program windows (helper in C:\\Program Files\\Fensterwerk, starts at sign-in)"
           }
         }
       }
@@ -34566,13 +34296,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Windows hat den höheren Bildschirm nicht übernommen. Prüfen, ob die VMware Tools in Windows installiert sind."
+            "value": "Windows hat den höheren Bildschirm nicht übernommen. Ohne Grafiktreiber bietet es nur eine Auflösung an. Die VM herunterfahren, in ihren Einstellungen unter „Anzeige“ die „Standard-VGA“ wählen und „Platz für abgekoppelte Fenster freihalten“ einschalten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Windows did not switch to the taller screen. Check that VMware Tools is installed in Windows."
+            "value": "Windows did not switch to the taller screen. Without a graphics driver it only offers one resolution. Shut down the VM, choose “Standard VGA” under “Display” in its settings and turn on “Keep room for detached windows”."
           }
         }
       }
@@ -34699,24 +34429,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attach All"
-          }
-        }
-      }
-    },
-    "fw.detach.sign-in": {
-      "comment": "VIMFWProgramMode.m",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuerst in Windows anmelden. Ist das erledigt, prüfen, ob der QEMU-Gast-Agent in Windows installiert ist."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to Windows first. If you are signed in, check that the QEMU guest agent is installed in Windows."
           }
         }
       }
@@ -35653,6 +35365,420 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show All License Texts in Finder"
+          }
+        }
+      }
+    },
+    "fw.exchange.section": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung zu Windows"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection to Windows"
+          }
+        }
+      }
+    },
+    "fw.exchange.off": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM ist aus. Änderungen gelten sofort, auch während sie läuft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM is off. Changes apply immediately, even while it is running."
+          }
+        }
+      }
+    },
+    "fw.exchange.connected": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows ist verbunden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows is connected."
+          }
+        }
+      }
+    },
+    "fw.exchange.tools": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows ist über die VMware Tools verbunden. Sie werden dafür nicht mehr gebraucht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows is connected through VMware Tools. They are no longer needed."
+          }
+        }
+      }
+    },
+    "fw.exchange.missing": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows meldet sich noch nicht. In Windows anmelden oder es einmal einrichten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows does not answer yet. Sign in to Windows, or set it up once."
+          }
+        }
+      }
+    },
+    "fw.setup.menu": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows einrichten …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Windows…"
+          }
+        }
+      }
+    },
+    "fw.setup.title": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows für Fensterwerk einrichten?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Windows for Fensterwerk?"
+          }
+        }
+      }
+    },
+    "fw.setup.detail": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk installiert zwei kleine Helfer unter „C:\\Program Files\\Fensterwerk“. Sie starten mit der Anmeldung in Windows und kümmern sich um gemeinsame Ordner, die Zwischenablage, abgelegte Dateien und einzelne Fenster. Sie sprechen nur mit Fensterwerk auf diesem Mac. VMware Tools und Treiber sind nicht nötig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk installs two small helpers in “C:\\Program Files\\Fensterwerk”. They start when you sign in to Windows and handle shared folders, the clipboard, dropped files and single windows. They only talk to Fensterwerk on this Mac. No VMware Tools and no drivers are needed."
+          }
+        }
+      }
+    },
+    "fw.setup.log": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows für Austausch und Programmfenster eingerichtet (zwei Helfer in C:\\Program Files\\Fensterwerk, starten mit der Anmeldung)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows set up for sharing and program windows (two helpers in C:\\Program Files\\Fensterwerk, start at sign-in)"
+          }
+        }
+      }
+    },
+    "fw.setup.file-missing": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fehlt in der App."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is missing from the app."
+          }
+        }
+      }
+    },
+    "fw.setup.timeout": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows ist nach drei Minuten nicht fertig geworden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows did not finish within three minutes."
+          }
+        }
+      }
+    },
+    "fw.setup.disc-title": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows mit einer CD einrichten?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Windows with a disc?"
+          }
+        }
+      }
+    },
+    "fw.setup.disc-detail": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows antwortet nicht direkt. Zuerst in Windows anmelden und es noch einmal versuchen. Hilft das nicht, legt Fensterwerk eine CD ein: In Windows das CD-Laufwerk öffnen und „Einrichten“ doppelt anklicken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows does not answer directly. Sign in to Windows first and try again. If that does not help, Fensterwerk inserts a disc: open the CD drive in Windows and double-click “Einrichten”."
+          }
+        }
+      }
+    },
+    "fw.setup.insert": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CD einlegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert Disc"
+          }
+        }
+      }
+    },
+    "fw.setting.detach-room": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platz für abgekoppelte Fenster"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room for detached windows"
+          }
+        }
+      }
+    },
+    "settings.share-folders": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner mit Windows teilen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share folders with Windows"
+          }
+        }
+      }
+    },
+    "settings.no-folders-drives": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Ordner. Jeder Ordner erscheint in Windows als eigenes Laufwerk, von Z: abwärts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folders added. Each folder appears in Windows as its own drive, from Z: downward."
+          }
+        }
+      }
+    },
+    "settings.share-clipboard": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopierten Text und Bilder mit diesem Mac teilen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share copied text and images with this Mac"
+          }
+        }
+      }
+    },
+    "settings.detach-room": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platz für abgekoppelte Fenster freihalten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep room for detached windows"
+          }
+        }
+      }
+    },
+    "settings.single-windows": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einzelne Fenster:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single windows:"
+          }
+        }
+      }
+    },
+    "settings.detach-room-hint": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geht ohne Grafiktreiber, sobald Windows auf der Seite „Freigabe“ eingerichtet ist. Die Auflösung bleibt dann bis zum nächsten Start fest."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works without a graphics driver, once Windows has been set up on the “Sharing” page. The resolution then stays fixed until the next start."
+          }
+        }
+      }
+    },
+    "fw.programs.after-restart": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmfenster gelten ab dem nächsten Start der VM"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Program windows start with the next start of the VM"
+          }
+        }
+      }
+    },
+    "fw.programs.after-restart-detail": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei diesem Start ist Platz für abgekoppelte Fenster freigehalten. Die VM herunterfahren und neu starten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This start keeps room for detached windows. Shut down the VM and start it again."
           }
         }
       }

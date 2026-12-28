@@ -157,6 +157,12 @@ FOUNDATION_EXPORT NSNotificationName const VIMSharingStateInvalidated;
 + (void)ejectOpticalMediaForMachine:(VIMMachine *)machine window:(NSWindow *)window;
 + (void)installVMwareToolsForMachine:(VIMMachine *)machine window:(nullable NSWindow *)window;
 + (NSString *)connectedOpticalMediaForMachine:(VIMMachine *)machine;
+/// Installs the Fensterwerk helpers in a running Windows after asking.
++ (void)setUpWindowsForMachine:(VIMMachine *)machine;
+/// Applies sharing switches that were saved outside the settings window.
++ (void)exchangeSettingsChangedForMachine:(VIMMachine *)machine;
+/// Version of the helper that currently answers from Windows, or 0.
++ (NSInteger)exchangeHelperForMachine:(VIMMachine *)machine;
 + (NSArray<NSDictionary *> *)connectedImagesForMachine:(VIMMachine *)machine;
 + (void)chooseImageForMachine:(VIMMachine *)machine slot:(NSUInteger)slot window:(NSWindow *)window;
 + (void)ejectImageForMachine:(VIMMachine *)machine slot:(NSUInteger)slot window:(NSWindow *)window;

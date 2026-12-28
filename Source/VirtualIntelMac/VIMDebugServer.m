@@ -434,6 +434,7 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
             completion(@{@"ok": @NO, @"error": result.error.localizedDescription ?: @"rejected"});
             return;
         }
+        [VIMSession exchangeSettingsChangedForMachine:machine];
         completion(@{@"ok": @YES, @"pending": @(result.state == VIMSettingsQueued), @"fensterwerk": VIMFWSummary(machine.editableConfiguration)});
         return;
     }

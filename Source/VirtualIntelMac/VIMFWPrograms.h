@@ -3,7 +3,7 @@
 #pragma once
 #import <Foundation/Foundation.h>
 
-static const NSInteger VIMFWProgramsVersion = 2;
+static const NSInteger VIMFWProgramsVersion = 3;
 static NSString *const VIMFWProgramsPort = @"dev.pjlabs.fensterwerk.fenster";
 static const NSUInteger VIMFWProgramsLineLimit = 1 << 20, VIMFWProgramsWindowLimit = 200;
 
@@ -102,6 +102,10 @@ static const CGFloat VIMFWSplitScreenLimit = 2880, VIMFWSplitLeast = 300, VIMFWS
 static inline NSInteger VIMFWSplitRows(CGFloat height) {
     CGFloat rows = floor(MIN(height, VIMFWSplitScreenLimit - height) / 2) * 2;
     return height > 0 && rows >= VIMFWSplitLeast ? (NSInteger)rows : 0;
+}
+/// Desktop einer VM ohne Grafiktreiber, die gleich mit dem hoeheren Schirm startet: so gross wie das VM-Fenster. Die Firmware nimmt nur Breiten, die durch 8 teilbar sind.
+static inline NSSize VIMFWFixedDesktop(NSSize window) {
+    return NSMakeSize(floor(MIN(2560, MAX(1280, window.width)) / 8) * 8, floor(MIN(1600, MAX(800, window.height)) / 2) * 2);
 }
 /// Groesste Flaeche fuer ein Fenster, dessen linke obere Ecke bleibt: bis zum naechsten Nachbarn rechts und bis zum Ende des Streifens.
 static inline NSSize VIMFWSplitRoom(NSPoint corner, NSArray<NSValue *> *others, NSSize strip) {

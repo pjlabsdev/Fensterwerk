@@ -20,8 +20,14 @@ BOOL VIMFWSupportsPrograms(VIMMachine *machine);
 /// Befehle der VM fuer das Symbol in der Menueleiste, eine VIMSession.
 @property(nonatomic, weak) NSWindowController *controller;
 - (instancetype)initWithMachine:(VIMMachine *)machine view:(VIMMetalView *)view directory:(NSString *)directory agent:(NSString *)agent log:(nullable NSFileHandle *)log;
-/// Argumente fuer QEMU. Nur VMs, in denen die Ansicht schon einmal gewaehlt war, starten mit dem Anschluss.
+/// Die VM haengt am gemeinsamen Netz von QEMU, der Helfer meldet sich ueber eine Adresse, die es nur dort gibt. Sonst braucht Windows den Treiber fuer den seriellen VirtIO-Anschluss.
+@property(nonatomic) BOOL direct;
+/// Desktop einer VM, die ohne Grafiktreiber gleich mit dem hoeheren Schirm startet, sonst NSZeroSize. Der Streifen darueber bleibt dauerhaft verborgen.
+@property(nonatomic) NSSize fixedDesktop;
+/// Argumente fuer QEMU. Ohne direct starten nur VMs mit dem Anschluss, in denen die Ansicht schon einmal gewaehlt war.
 - (NSArray<NSString *> *)arguments;
+/// Zusatz fuer das Netz der VM (-netdev user), leer ohne direct.
+- (NSString *)networkOption;
 /// Nach dem Start von QEMU.
 - (void)startWithControl:(VIMQMPConnection *)control;
 /// Wechselt zwischen Programmfenstern und Desktop. Richtet Windows beim ersten Mal nach Rueckfrage ein.

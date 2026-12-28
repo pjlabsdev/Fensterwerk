@@ -280,6 +280,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         self.guestUsername=[NSUserDefaults.standardUserDefaults stringForKey:[@"VIMGuestUsername-" stringByAppendingString:machine.URL.path]]?:@"";
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionStateChanged:) name:@"VIMLibraryChanged" object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionStateChanged:) name:@"VIMNetworkChanged" object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(exchangeChanged:) name:@"VIMFWExchangeChanged" object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(machineSettingsChanged:) name:VIMMachineSettingsChanged object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(machineSettingsChanged:) name:VIMSharingStateInvalidated object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(packageRelocated:) name:@"VIMMachineRelocated" object:nil];
@@ -300,6 +301,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     }
     _actions.machine=self.machine;return _actions;
 }
+- (void)exchangeChanged:(NSNotification *)note {if(note.object==self.machine)[self render];}
 - (void)machineSettingsChanged:(NSNotification *)note {
     if(![note.userInfo[@"Identifier"] isEqual:self.machine.configuration[@"Identifier"]])return;
     NSSet *keys=note.userInfo[@"Keys"];
@@ -600,7 +602,14 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [rows addObjectsFromArray:@[
             @[VIMCaption(VIMLocalized(@"fw.pane.gpu", @"Graphics card:")),gpu],
             @[VIMCaption(VIMLocalized(@"fw.pane.resolution", @"Resolution:")),resolution],
-            @[NSGridCell.emptyContentView,[self stoppedHint]],
+            @[NSGridCell.emptyContentView,[self stoppedHint]]]];
+        if([@[@"win10",@"win11"] containsObject:self.machine.guest?:@""]&&[summary[@"WindowsGPU"] isEqual:@"vga"]) {
+            NSButton *room=[self check:@"DetachRoomEnabled" title:VIMLocalized(@"settings.detach-room", @"Keep room for detached windows") on:[summary[@"DetachRoomEnabled"] boolValue]];
+            room.enabled=stopped;
+            [rows addObject:@[VIMCaption(VIMLocalized(@"settings.single-windows", @"Single windows:")),room]];
+            [rows addObject:@[NSGridCell.emptyContentView,VIMHint(VIMLocalized(@"settings.detach-room-hint", @"Works without a graphics driver, once Windows has been set up on the “Sharing” page. The resolution then stays fixed until the next start."))]];
+        }
+        [rows addObjectsFromArray:@[
             @[VIMCaption(VIMLocalized(@"settings.scaling-filter", @"Scaling Filter:")),filter],
             @[VIMCaption(VIMLocalized(@"settings.refresh-rate", @"Refresh Rate:")),refresh]]];
         NSGridView *grid=VIMForm(rows);
@@ -967,7 +976,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
 }
 - (NSView *)windowsSharedFoldersPane {
     NSDictionary *c=self.renderValues?:self.machine.editableConfiguration;
-    NSButton *enabled=[self toggle:@"SharedFoldersEnabled" title:VIMLocalized(@"settings.enable-vmware-shared-folders", @"Enable Shared Folders (\\\\vmware-host\\Shared Folders)")];
+    NSButton *enabled=[self toggle:@"SharedFoldersEnabled" title:VIMLocalized(@"settings.share-folders", @"Share folders with Windows")];
     NSTextField *sectionTitle=VIMText(VIMLocalized(@"settings.shared-folders", @"Shared Folders"),YES);
     [sectionTitle setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     [sectionTitle setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
@@ -984,7 +993,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSArray<NSDictionary *> *folders=c[@"SharedFolders"]?:@[];
     NSArray *liveFolders=[VIMSession runningVMwareToolsForMachine:self.machine].sharedFolders;
     if(!folders.count) {
-        [rows addObject:VIMText(VIMLocalized(@"settings.no-shared-folders-configured", @"No shared folders added. Add a folder to access it in Windows at \\\\vmware-host\\Shared Folders."),NO)];
+        [rows addObject:VIMText([VIMFWExchange supportsGuest:self.machine.guest]?VIMLocalized(@"settings.no-folders-drives", @"No folders added. Each folder appears in Windows as its own drive, from Z: downward."):VIMLocalized(@"settings.no-shared-folders-configured", @"No shared folders added. Add a folder to access it in Windows at \\\\vmware-host\\Shared Folders."),NO)];
     } else {
         NSMutableArray<NSView *> *cards=[NSMutableArray arrayWithCapacity:folders.count];
         for(NSDictionary *entry in folders) {
@@ -1083,29 +1092,26 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     }
     return col;
 }
-// Folder and text exchange for a Windows without VMware Tools.
+// One line tells whether Windows takes part, one button sets it up.
 - (NSView *)exchangeSection {
-    NSDictionary *c=self.renderValues?:self.machine.editableConfiguration,*summary=VIMFWSummary(c);
-    BOOL stopped=![VIMSession isRunningMachine:self.machine];
-    NSMutableArray *folders=[NSMutableArray array];
-    for(NSDictionary *folder in c[@"SharedFolders"]?:@[])
-        [folders addObject:@[folder[@"Name"],[folder[@"Name"] stringByAppendingString:[folder[@"ReadOnly"] boolValue]?VIMLocalized(@"fw.value.read-only", @" (read only)"):@""]]];
-    if(!folders.count)[folders addObject:@[@"",VIMLocalized(@"fw.value.no-folder", @"No folder set")]];
-    NSButton *drive=[self check:@"DriveShareEnabled" title:VIMLocalized(@"fw.pane.drive", @"Mac folder as a drive in Windows") on:[summary[@"DriveShareEnabled"] boolValue]];
-    NSPopUpButton *folder=[self choice:@"DriveFolderName" options:folders value:summary[@"DriveFolder"][@"Name"]?:@""];
-    NSButton *text=[self check:@"TextClipboardEnabled" title:VIMLocalized(@"fw.setting.text-clipboard", @"Clipboard for text") on:[summary[@"TextClipboardEnabled"] boolValue]];
-    drive.enabled=text.enabled=stopped;folder.enabled=stopped&&[summary[@"DriveFolder"] count]>0;
-    NSString *problem=[VIMFWExchange wantedForConfiguration:c]?[VIMFWExchange problemForConfiguration:c]:nil;
-    NSTextField *hint=VIMText(problem?:VIMLocalized(@"fw.pane.exchange-hint", @"Needs the SPICE WebDAV service in Windows (UTM guest tools). Claude can set up the rest: “Set up sharing in Windows.”"),NO);
-    if(problem)hint.textColor=NSColor.systemRedColor;
-    return VIMSection(VIMLocalized(@"settings.exchange-without-tools", @"Without VMware Tools"),@[hint,drive,folder,text,[self stoppedHint]]);
+    BOOL running=[VIMSession isRunningMachine:self.machine],tools=[VIMSession runningVMwareToolsForMachine:self.machine].connected;
+    NSInteger helper=[VIMSession exchangeHelperForMachine:self.machine];
+    NSString *problem=[VIMFWExchange problemForConfiguration:self.renderValues?:self.machine.editableConfiguration];
+    NSString *state=!running?VIMLocalized(@"fw.exchange.off", @"The VM is off. Changes apply immediately, even while it is running."):
+        helper?VIMLocalized(@"fw.exchange.connected", @"Windows is connected."):
+        tools?VIMLocalized(@"fw.exchange.tools", @"Windows is connected through VMware Tools. They are no longer needed."):
+        VIMLocalized(@"fw.exchange.missing", @"Windows does not answer yet. Sign in to Windows, or set it up once.");
+    NSTextField *line=VIMText(problem?:state,NO);if(problem)line.textColor=NSColor.systemRedColor;
+    NSButton *setup=[self button:VIMLocalized(@"fw.setup.menu", @"Set Up Windows…") action:@selector(setUpWindows:)];setup.enabled=running;
+    return VIMSection(VIMLocalized(@"fw.exchange.section", @"Connection to Windows"),@[line,setup]);
 }
+- (void)setUpWindows:(id)sender {[VIMSession setUpWindowsForMachine:self.machine];}
 - (NSView *)sharingPage {
     BOOL windows=self.machine.windowsGuest;NSMutableArray *sections=[NSMutableArray array];
     if(windows)[sections addObject:[self windowsSharedFoldersPane]];
     else for(NSNumber *host in @[@YES,@NO])[sections addObject:[self sharingContentForHost:host.boolValue files:YES]];
-    [sections addObject:VIMSection(VIMLocalizedLabel(@"Clipboard"),@[[self toggle:windows?@"ClipboardSyncEnabled":@"ClipboardEnabled" title:VIMLocalized(@"settings.share-copied-text-with-this-mac", @"Share copied text with this Mac")]])];
-    if(windows)[sections addObject:[self exchangeSection]];
+    [sections addObject:VIMSection(VIMLocalizedLabel(@"Clipboard"),@[[self toggle:windows?@"ClipboardSyncEnabled":@"ClipboardEnabled" title:windows?VIMLocalized(@"settings.share-clipboard", @"Share copied text and images with this Mac"):VIMLocalized(@"settings.share-copied-text-with-this-mac", @"Share copied text with this Mac")]])];
+    if([VIMFWExchange supportsGuest:self.machine.guest])[sections addObject:[self exchangeSection]];
     for(NSNumber *host in @[@NO,@YES])[sections addObject:[self sharingContentForHost:host.boolValue files:NO]];
     return VIMPage(sections);
 }
