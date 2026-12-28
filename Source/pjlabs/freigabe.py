@@ -7,7 +7,7 @@ Auf stdin kommt je Zeile ein JSON-Objekt von der App:
   {"ordner": [{"name", "path", "ro"}], "zwischenablage": bool}   gilt sofort
   {"ablegen": {"dateien": [Pfade], "x": Pixel, "y": Pixel}}      Dateien, die auf das VM-Fenster gezogen wurden
 Auf stdout stehen Zeilen fuer das Protokoll, dazu {"helfer": Version}, sobald sich pjaustausch aus Windows meldet."""
-import base64, json, os, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, mimetypes
+import base64, json, os, re, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, mimetypes
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, unquote, urlsplit
@@ -19,6 +19,8 @@ ROOT = '/'  # nur die Liste der Ordner, kein Pfad auf dem Mac
 HOSTS = {'localhost', '127.0.0.1', '10.0.2.100'}
 def say(o): print(o if isinstance(o, str) else json.dumps(o, ensure_ascii=False), flush=True)
 def key(n): return unicodedata.normalize('NFC', n).casefold()
+# Solche Namen kann Windows nicht anlegen, und in einer XML-Antwort machen sie die ganze Liste unlesbar (macOS: "Icon\r").
+BAD = re.compile('[\x00-\x1f\ud800-\udfff\ufffe\uffff]')
 
 class State:
     """Was die App gerade freigibt. v zaehlt jede Aenderung, die der Helfer in Windows wissen muss."""
@@ -33,7 +35,7 @@ class State:
         # Verknuepfungen bleiben draussen: Sie koennten auf Dateien zeigen, die niemand abgelegt hat.
         out, files = [], []
         def add(p, rel):
-            if os.path.islink(p): return
+            if os.path.islink(p) or BAD.search(os.path.basename(p)): return
             d = os.path.isdir(p); files.append(p)
             out.append({'n': len(files) - 1, 'pfad': unicodedata.normalize('NFC', rel), 'ordner': d, 'groesse': 0 if d else os.path.getsize(p)})
             if d:
@@ -67,6 +69,7 @@ class State:
 STATE = State()
 
 CHUNK = 60000
+BODY = 32 << 20  # groesster Inhalt, der im Speicher gesammelt wird (Zwischenablage)
 WRITES = {'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'PROPPATCH', 'LOCK'}
 
 class Dav(BaseHTTPRequestHandler):
@@ -99,6 +102,7 @@ class Dav(BaseHTTPRequestHandler):
         if 'chunked' in self.headers.get('Transfer-Encoding', '').lower():
             while True:
                 n = int(self.rfile.readline().split(b';')[0], 16)
+                if n < 0: raise ValueError
                 if n == 0:
                     while self.rfile.readline().strip(): pass
                     return
@@ -109,11 +113,18 @@ class Dav(BaseHTTPRequestHandler):
                 self.rfile.readline()
         else:
             n = int(self.headers.get('Content-Length') or 0)
+            if n < 0: raise ValueError
             while n:
                 b = self.rfile.read(min(n, 1 << 20))
                 if not b: raise ConnectionError
                 n -= len(b); yield b
-    def body(self): return b''.join(self.chunks())
+    def body(self):
+        # Alles ausser PUT einer Datei bleibt klein. Die Grenze gilt auch ohne Content-Length.
+        b = bytearray()
+        for c in self.chunks():
+            b += c
+            if len(b) > BODY: raise ValueError
+        return bytes(b)
     def handle_one_request(self):
         try: super().handle_one_request()
         except (ConnectionError, BrokenPipeError, ValueError): self.close_connection = True
@@ -126,8 +137,9 @@ class Dav(BaseHTTPRequestHandler):
             if at is None or at[2] and self.command in WRITES - {'COPY'}: self.body(); return self.reply(403)
             p, self.root, _ = at
             try: return fn(self, p)
-            except FileNotFoundError: return self.reply(404)
+            except (FileNotFoundError, NotADirectoryError): return self.reply(404)
             except PermissionError: return self.reply(403)
+            except ConnectionError: raise  # abgebrochener Inhalt: nur die Verbindung schliessen
             except OSError as e: return self.reply(507 if e.errno == 28 else 500)
         return run
     def do_OPTIONS(self):
@@ -151,6 +163,7 @@ class Dav(BaseHTTPRequestHandler):
     @guard
     def do_PROPFIND(self, p):
         self.body(); base = unquote(urlsplit(self.path).path); deep = self.headers.get('Depth', '1') != '0'
+        if BAD.search(base): return self.reply(404)
         own = next((n for n, r, _ in STATE.shares.values() if r == p), None) if p != ROOT else None
         out = [self.entry(p, base, own)]
         if p == ROOT:
@@ -159,6 +172,7 @@ class Dav(BaseHTTPRequestHandler):
                 except OSError: pass
         elif os.path.isdir(p) and deep:
             for n in sorted(os.listdir(p)):
+                if BAD.search(n): continue
                 c = os.path.join(p, n); r = os.path.realpath(c)
                 if not r.startswith(self.root.rstrip(os.sep) + os.sep): continue
                 try: out.append(self.entry(c, base.rstrip('/') + '/' + n))
@@ -254,7 +268,6 @@ class Dav(BaseHTTPRequestHandler):
 
 class Clip:
     """Zwischenablage: Text und Bilder (PNG). Der Inhalt bleibt im Speicher."""
-    LIMIT = 32 << 20
     def __init__(self):
         self.c, self.v, self.t, self.kind, self.p = threading.Condition(), 0, b'', '', None
         exe = OPT.zwischenablage
@@ -278,7 +291,7 @@ class Clip:
         ok = v >= 0 and n != v and STATE.clip
         h.reply(200 if ok else 204, t if ok else b'', kind, [('X-V', str(n))])
     def put(self, h):
-        if int(h.headers.get('Content-Length') or 0) > self.LIMIT: h.close_connection = True; return h.reply(413)
+        if int(h.headers.get('Content-Length') or 0) > BODY: h.close_connection = True; return h.reply(413)
         b = h.body(); png = h.headers.get('Content-Type', '') == 'image/png'
         if self.p and STATE.clip and b and (png or len(b) <= 1000000):
             o = {'png': base64.b64encode(b).decode()} if png else {'t': b.decode('utf-8', 'replace')}
