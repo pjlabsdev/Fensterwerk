@@ -14,6 +14,7 @@
 #import "VIMHostAudio.h"
 #import "VIMAlerts.h"
 #import "VIMFensterwerk.h"
+#import "VIMFWAdmission.h"
 #import "VIMFWBackup.h"
 #import "VIMDiskMaintenance.h"
 #import "VIMHostSupport.h"
@@ -1119,6 +1120,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     [rows addObject:@[NSGridCell.emptyContentView,VIMHint(VIMLocalized(@"settings.claude-connection-hint", @"Paste the entry into the MCP configuration of the Claude app. It is the same for all VMs."))]];
     return VIMPage(@[VIMForm(rows)]);
 }
+- (void)convertVM:(id)sender { VIMFWOfferConversion(self.machine,self.window,nil); }
 - (NSView *)transferPage {
     BOOL stopped=![VIMSession isRunningMachine:self.machine];
     NSButton *export=[NSButton buttonWithTitle:VIMLocalized(@"fw.pane.export", @"Export VM…") target:self.actions action:@selector(export:)];export.enabled=stopped;
@@ -1126,6 +1128,11 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     NSMutableArray *sections=[NSMutableArray arrayWithObject:VIMSection(VIMLocalized(@"settings.whole-vm", @"Whole VM"),@[
         VIMText(VIMLocalized(@"fw.pane.move-hint", @"All settings and the log are stored in the VM and move with it."),NO),
         [NSStackView stackViewWithViews:@[export,log]]])];
+    if(VIMFWCanConvert(self.machine)) {
+        NSButton *convert=[NSButton buttonWithTitle:VIMLocalized(@"fw.convert.menu", @"Convert to .fewe…") target:self action:@selector(convertVM:)];convert.enabled=stopped;
+        [sections addObject:VIMSection(VIMLocalized(@"fw.convert.section", @"File format"),@[
+            VIMText(VIMLocalized(@"fw.convert.hint", @"This VM uses the older .vintelmac format and keeps working. As a .fewe file it opens on any Mac with Fensterwerk."),NO),convert])];
+    }
     NSButton *save=[NSButton buttonWithTitle:VIMLocalized(@"fw.backup.save", @"Back Up Configuration…") target:self action:@selector(saveConfiguration:)];
     NSButton *import=[NSButton buttonWithTitle:VIMLocalized(@"fw.backup.import", @"Import Configuration…") target:self action:@selector(importConfiguration:)];import.enabled=stopped;
     NSMutableArray *commands=[NSMutableArray arrayWithObjects:save,import,nil];

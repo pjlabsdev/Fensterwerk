@@ -1,3 +1,4 @@
+#import "VIMFWAdmission.h"
 #import "VIMLocalization.h"
 #import "VIMGuestFamilies.h"
 #import "VIMWindowsTools.h"
@@ -1118,7 +1119,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     NSString *key=SessionKey(machine);
     VIMSession *existing=sessions[key];
     if(existing.task.running||existing.networkStarting) { [existing showWindow:nil];[existing.window makeKeyAndOrderFront:nil];return YES; }
-    if(![machine prepareConfigurationForLaunch:error])return NO;
+    if(!VIMFWAdmitMachine(machine,error)||![machine prepareConfigurationForLaunch:error])return NO;
     machine=[VIMMachine loadURL:machine.URL error:error];if(!machine)return NO;
     if(![machine.configuration[@"Identifier"] isEqual:key])return VIMLaunchIdentityChanged(error);
     NSError *cleanupError=nil;
@@ -1140,7 +1141,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
         sessions[key]=session;[session showStoppedScreen];
         [self syncPerformanceMonitorForSession:session];
         NSString *bridge=machine.configuration[@"BridgeInterface"];
-        if(!bridge.length)bridge=VIMNetworkDefaultBridge()?:@"";
+        // Another Mac can name its interfaces differently.
+        if(!bridge.length||![[VIMNetworkBridgeInterfaces() valueForKey:@"Identifier"] containsObject:bridge])bridge=VIMNetworkDefaultBridge()?:bridge?:@"";
         [session.networkClient startMode:VIMNetworkMode(machine.configuration) bridge:bridge completion:^(NSError *failure){
             if(!session.networkStarting)return;session.networkStarting=NO;
             if(!failure&&[session launch:&failure])return;
@@ -1885,8 +1887,16 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     // default route that can black-hole connections on IPv4-only host networks.
     NSMutableString *network=[NSMutableString stringWithString:windowsGuest&&[config[@"NetworkIsolated"] boolValue]?@"user,id=net0,restrict=on,ipv6=off":@"user,id=net0,ipv6=off"];
     NSString *mac=VIMNetworkMACAddress(config);
-    if([config[@"SSHEnabled"] boolValue])[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:22",[config[@"SSHPort"] integerValue]];
-    if([config[@"FileSharingEnabled"] boolValue])[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:445",[config[@"FileSharingPort"] integerValue]];
+    // QEMU does not start with a taken port. Windows also runs without the
+    // forwarding, so a VM from another Mac must not fail here.
+    BOOL (^forwards)(NSString *,NSString *)=^BOOL(NSString *enabled,NSString *port) {
+        if(![config[enabled] boolValue])return NO;
+        if(!windowsGuest||VIMNetworkPortAvailable([config[port] unsignedIntegerValue]))return YES;
+        [self.log writeData:[[NSString stringWithFormat:@"\n[Fensterwerk] Port %@ is in use on this Mac. This start runs without the forwarding.\n",config[port]] dataUsingEncoding:NSUTF8StringEncoding]];
+        return NO;
+    };
+    if(forwards(@"SSHEnabled",@"SSHPort"))[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:22",[config[@"SSHPort"] integerValue]];
+    if(forwards(@"FileSharingEnabled",@"FileSharingPort"))[network appendFormat:@",hostfwd=tcp:127.0.0.1:%ld-:445",[config[@"FileSharingPort"] integerValue]];
     if(![VIMNetworkMode(config) isEqual:@"shared"])network=[NSMutableString stringWithString:@"socket,id=net0,fd=0"];
     NSString *cpu=VIMEmulatedCPUModel(self.machine.guest,appleSilicon);
     // Use one virtual timestamp rate on ARM. At the default 1 GHz, early
@@ -1958,8 +1968,14 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     NSUInteger configuredMemory=MAX((NSUInteger)1024,[config[@"MemoryMiB"] unsignedIntegerValue]);
     NSUInteger effectiveCPU=(appleSilicon&&!emulation)?MIN(configuredCPU,VIMHybridMaximumVCPUs):configuredCPU;
     NSUInteger effectiveMemory=(appleSilicon&&!emulation)?MIN(configuredMemory,VIMHybridMaximumMemoryMiB):configuredMemory;
+    if(windowsGuest) {
+        // A VM from a larger Mac keeps its settings and starts with what this one has.
+        NSUInteger hostMiB=(NSUInteger)(NSProcessInfo.processInfo.physicalMemory>>20);
+        effectiveCPU=MIN(effectiveCPU,MAX((NSUInteger)1,NSProcessInfo.processInfo.processorCount));
+        if(effectiveMemory>=hostMiB)effectiveMemory=MAX((NSUInteger)1024,hostMiB*3/4/1024*1024);
+    }
     if(effectiveCPU!=configuredCPU||effectiveMemory!=configuredMemory)
-        [self.log writeData:[[NSString stringWithFormat:@"\n[Fensterwerk] Hybrid Hypervisor capped CPU/memory for this boot: %lu cores, %lu MB (configured %lu cores, %lu MB)\n",
+        [self.log writeData:[[NSString stringWithFormat:@"\n[Fensterwerk] CPU/memory capped for this boot: %lu cores, %lu MB (configured %lu cores, %lu MB)\n",
             (unsigned long)effectiveCPU,(unsigned long)effectiveMemory,(unsigned long)configuredCPU,(unsigned long)configuredMemory] dataUsingEncoding:NSUTF8StringEncoding]];
     memory=[NSString stringWithFormat:@"%lu",(unsigned long)effectiveMemory];
     BOOL earlyAppleXHCI=[@[@"lion",@"mountainlion",@"mavericks",@"yosemite"] containsObject:self.machine.guest];

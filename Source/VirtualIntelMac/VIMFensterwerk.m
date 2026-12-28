@@ -1,4 +1,5 @@
 #import "VIMFensterwerk.h"
+#import "VIMFWPortable.h"
 #import "VIMLocalization.h"
 #import "VIMMachine.h"
 #import "VIMMachineSettings.h"
@@ -130,12 +131,6 @@ static NSString *currentSource;
 @end
 
 #pragma mark - Rechte fuer Claude
-// Dieselbe Datei liest der MCP-Server vor jeder Aktion. Nicht im VM-Paket, damit ein Export keine Rechte mitbringt.
-@interface VIMFWRights : NSObject
-@property(class, readonly) NSArray<NSArray<NSString *> *> *all;
-@property(class, readonly) NSURL *file;
-@property(class, readonly) NSDictionary *stored;
-@end
 @implementation VIMFWRights
 + (NSArray<NSArray<NSString *> *> *)all {
     return @[@[@"bedienen", VIMLocalized(@"fw.right.input", @"Use mouse and keyboard")], @[@"lesen", VIMLocalized(@"fw.right.read", @"Read files in Windows")], @[@"schreiben", VIMLocalized(@"fw.right.write", @"Write files in Windows")],
@@ -537,12 +532,12 @@ static const void *RunningReadKey = &RunningReadKey;
 }
 - (void)export:(NSButton *)sender {
     if ([VIMSession isRunningMachine:self.machine]) return;
-    NSSavePanel *s = [NSSavePanel savePanel]; s.nameFieldStringValue = self.machine.URL.lastPathComponent; s.prompt = VIMLocalized(@"fw.export.button", @"Export");
-    s.message = VIMLocalized(@"fw.export.message", @"Copies the whole VM with its settings and log. On the other Mac, add it in Fensterwerk with File → Open VM….");
+    NSSavePanel *s = [NSSavePanel savePanel]; s.nameFieldStringValue = [self.machine.URL.lastPathComponent.stringByDeletingPathExtension stringByAppendingPathExtension:VIMPackageExtension]; s.prompt = VIMLocalized(@"fw.export.button", @"Export");
+    s.message = VIMLocalized(@"fw.export.message", @"Copies the whole VM with its settings and hardware identifiers into a .fewe file. It opens with a double-click on any Mac with Fensterwerk.");
     NSURL *source = self.machine.URL; NSWindow *window = self.window;
     [s beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) {
         if (r != NSModalResponseOK) return;
-        NSURL *target = [s.URL.pathExtension.lowercaseString isEqual:@"vintelmac"] ? s.URL : [s.URL URLByAppendingPathExtension:@"vintelmac"];
+        NSURL *target = [VIMIsPackageExtension(s.URL.pathExtension) ? s.URL.URLByDeletingPathExtension : s.URL URLByAppendingPathExtension:VIMPackageExtension];
         NSAlert *(^message)(NSString *, NSString *) = ^(NSString *m, NSString *i) { NSAlert *a = [NSAlert new]; a.messageText = m; a.informativeText = i; return a; };
         if ([NSFileManager.defaultManager fileExistsAtPath:target.path]) { [message(VIMLocalized(@"fw.export.exists", @"A VM with this name already exists there."), VIMLocalized(@"fw.export.rename", @"Choose another name.")) beginSheetModalForWindow:window completionHandler:nil]; return; }
         [VIMFWProtocol machine:source note:VIMLocalized(@"fw.log.exported", @"VM exported")];

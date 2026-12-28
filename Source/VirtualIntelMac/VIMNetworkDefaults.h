@@ -12,6 +12,8 @@ NSDictionary *_Nullable VIMNetworkConfigurationWithDefaults(NSDictionary *config
 /// Stable default, or the validated user override. Does not change on rename.
 NSString *VIMNetworkMACAddress(NSDictionary *configuration);
 BOOL VIMNetworkMACAddressIsValid(NSString *address);
+/// Whether a server could bind this local port right now.
+BOOL VIMNetworkPortAvailable(uint16_t port);
 NSString *VIMNetworkMode(NSDictionary *configuration);
 NSArray<NSDictionary<NSString *,NSString *> *> *VIMNetworkBridgeInterfaces(void);
 NSString *_Nullable VIMNetworkDefaultBridge(void);

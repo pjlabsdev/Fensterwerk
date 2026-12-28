@@ -1,4 +1,5 @@
 #import "VIMNetworkDefaults.h"
+#import "VIMFWPortable.h"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
@@ -67,7 +68,7 @@ NSString *VIMNetworkMACAddress(NSDictionary *configuration) {
     return mac.uppercaseString;
 }
 
-static BOOL Available(uint16_t port) {
+BOOL VIMNetworkPortAvailable(uint16_t port) {
     int fd=socket(AF_INET,SOCK_STREAM,0);if(fd<0)return NO;
     struct sockaddr_in address={0};address.sin_len=sizeof(address);
     address.sin_family=AF_INET;address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
@@ -83,7 +84,7 @@ static NSDictionary<NSString *,NSNumber *> *SuggestedPorts(NSURL *library,NSURL 
     NSArray *entries=[NSFileManager.defaultManager contentsOfDirectoryAtURL:library
         includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:nil];
     for(NSURL *entry in entries) {
-        if(![entry.pathExtension isEqual:@"vintelmac"]||
+        if(!VIMIsPackageExtension(entry.pathExtension)||
            [entry.URLByResolvingSymlinksInPath isEqual:excludingMachine.URLByResolvingSymlinksInPath])continue;
         NSDictionary *config=[NSDictionary dictionaryWithContentsOfURL:[entry URLByAppendingPathComponent:@"Machine.plist"]];
         for(NSString *key in @[@"SSHPort",@"FileSharingPort"])
@@ -94,7 +95,7 @@ static NSDictionary<NSString *,NSNumber *> *SuggestedPorts(NSURL *library,NSURL 
         NSUInteger first=[key isEqual:@"SSHPort"]?2222:1445;
         // Bound work on the UI thread. Leave exhausted ranges unassigned.
         for(NSUInteger port=first;port<first+256;port++) {
-            if([reserved containsObject:@(port)]||!Available(port))continue;
+            if([reserved containsObject:@(port)]||!VIMNetworkPortAvailable(port))continue;
             result[key]=@(port);[reserved addObject:@(port)];break;
         }
     }

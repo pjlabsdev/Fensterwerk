@@ -18,9 +18,10 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst unter „Freigabe“
 - Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
 - Einstellungen als kleine `.fensterwerk`-Datei sichern und importieren, mit Vergleich vor dem Übernehmen und „Import rückgängig“ (Menü „Ablage“ oder „Umzug und Sicherung“)
+- Jede neue VM ist eine eigenständige [`.fewe`-Datei](docs/fewe.md) mit Windows-Platte, Einstellungen, Hardwarekennungen und Protokoll. Sie öffnet sich auf jedem Mac mit Fensterwerk per Doppelklick
 - Änderungsprotokoll und Export unter „Umzug und Sicherung“; das Protokoll liegt in der VM
 
-Ordner, Zwischenablage und MCP brauchen die Xcode-Befehlszeilentools. Bundle-ID: `dev.pjlabs.fensterwerk`. VMs im Format `.vintelmac` und die Bibliothek sind mit den Ursprungsprojekten kompatibel. Eine VM darf immer nur in einer App laufen.
+Ordner, Zwischenablage und MCP brauchen die Xcode-Befehlszeilentools. Bundle-ID: `dev.pjlabs.fensterwerk`. VMs im Format `.vintelmac` laufen weiter und bleiben mit den Ursprungsprojekten kompatibel. `.fewe` öffnet nur Fensterwerk ab dieser Fassung. Eine VM darf immer nur in einer App laufen.
 
 ## Bauen
 

@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMGuestFamilies.h"
 #import "VIMNewMachineWindow.h"
 #import "VIMCPUBackend.h"
@@ -2954,7 +2955,7 @@ static void VIMRemoveAbandonedPreparation(NSURL *root,NSURL *library,NSString *j
     NSArray *packages=[fm contentsOfDirectoryAtURL:[VIMLibraryLocation machinesURLForLibrary:library] includingPropertiesForKeys:nil options:0 error:nil];
     if(!packages)return; // Offline/unreadable library: never infer unused media.
     for(NSURL *package in packages) {
-        if(![package.pathExtension isEqual:@"vintelmac"])continue;
+        if(!VIMIsPackageExtension(package.pathExtension))continue;
         NSDictionary *config=[NSDictionary dictionaryWithContentsOfURL:[package URLByAppendingPathComponent:@"Machine.plist"]];
         NSString *media=config[@"InstallerMedia"];
         if(!config)return; // Unreadable configuration: keep everything.

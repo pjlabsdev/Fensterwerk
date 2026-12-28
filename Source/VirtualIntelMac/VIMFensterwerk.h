@@ -54,4 +54,12 @@ NSString *VIMFWSettingValue(id _Nullable value, NSString *key);
 - (void)showProtocol:(nullable id)sender;
 - (void)editIdentity:(nullable id)sender;
 @end
+/// Rechte fuer Claude ohne Rueckfrage. Dieselbe Datei liest der MCP-Server vor jeder Aktion. Nicht im VM-Paket, damit ein Export keine Rechte mitbringt.
+@interface VIMFWRights : NSObject
+@property(class, readonly) NSArray<NSArray<NSString *> *> *all;
+@property(class, readonly) NSURL *file;
+@property(class, readonly) NSDictionary *stored;
++ (NSArray<NSString *> *)kindsForMachine:(nullable NSString *)identifier;
++ (BOOL)setKinds:(NSArray *)kinds forMachine:(NSString *)identifier error:(NSError **)error;
+@end
 NS_ASSUME_NONNULL_END

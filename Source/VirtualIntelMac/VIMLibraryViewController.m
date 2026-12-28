@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
 #import "VIMLibraryViewController.h"
 #import "VIMLibraryLocation.h"
@@ -364,7 +365,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 - (NSString *)catalogKey {return [@"VIMLibraryKnown-" stringByAppendingString:VIMLibraryLocation.currentURL.path];}
 - (NSString *)orderKey {return [@"VIMLibraryOrder-" stringByAppendingString:VIMLibraryLocation.currentURL.path];}
 - (void)registerPackageURL:(NSURL *)URL {
-    if(!URL.isFileURL||![URL.pathExtension.lowercaseString isEqual:@"vintelmac"])return;
+    if(!URL.isFileURL||!VIMIsPackageExtension(URL.pathExtension))return;
     NSMutableArray *paths=[[NSUserDefaults.standardUserDefaults arrayForKey:@"VIMRegisteredPackages"] mutableCopy]?:[NSMutableArray array];
     NSString *path=URL.URLByResolvingSymlinksInPath.path;if(![paths containsObject:path])[paths addObject:path];
     [NSUserDefaults.standardUserDefaults setObject:paths forKey:@"VIMRegisteredPackages"];[self reloadLibrary];
@@ -372,7 +373,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
 - (void)importWindowsDisk:(id)sender {[VIMFWImport chooseForWindow:self.view.window];}
 - (void)openExistingMac:(id)sender {
     NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.canChooseFiles=YES;panel.allowsMultipleSelection=YES;
-    panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:@"vintelmac"]];panel.prompt=VIMLocalized(@"library.add-to-library", @"Add to Library");
+    panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:VIMPackageExtension],[UTType typeWithFilenameExtension:VIMLegacyPackageExtension]];panel.prompt=VIMLocalized(@"library.add-to-library", @"Add to Library");
     panel.message=VIMLocalized(@"library.choose-existing-mac-packages-their-disks-stay-in-their-current", @"Choose existing VM packages. Their disks stay in their current locations.");
     [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response){
         if(response==NSModalResponseOK)for(NSURL *URL in panel.URLs)[self registerPackageURL:URL];
@@ -385,7 +386,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [table setDropRow:-1 dropOperation:NSTableViewDropOn];
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
-        if([ext isEqual:@"vintelmac"])return NSDragOperationLink;
+        if(VIMIsPackageExtension(ext))return NSDragOperationLink;
         if([@[@"iso",@"wim",@"esd"] containsObject:ext])return NSDragOperationCopy;
     }
     return NSDragOperationNone;
@@ -398,7 +399,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     BOOL accepted=NO;
     for(NSURL *URL in [info.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}]) {
         NSString *ext=URL.pathExtension.lowercaseString;
-        if([ext isEqual:@"vintelmac"]){[self registerPackageURL:URL];accepted=YES;}
+        if(VIMIsPackageExtension(ext)){[self registerPackageURL:URL];accepted=YES;}
         else if([@[@"iso",@"wim",@"esd"] containsObject:ext]){[VIMNewMachineWindow showWithInstaller:URL guest:nil];accepted=YES;break;}
     }
     return accepted;
@@ -443,7 +444,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
         NSError *error=nil;NSArray *files=[NSFileManager.defaultManager contentsOfDirectoryAtURL:library includingPropertiesForKeys:nil
             options:NSDirectoryEnumerationSkipsHiddenFiles error:&error];
         NSMutableSet *paths=[NSMutableSet setWithArray:known.allKeys];[paths addObjectsFromArray:registered];
-        for(NSURL *URL in files)if([URL.pathExtension.lowercaseString isEqual:@"vintelmac"])[paths addObject:URL.URLByResolvingSymlinksInPath.path];
+        for(NSURL *URL in files)if(VIMIsPackageExtension(URL.pathExtension))[paths addObject:URL.URLByResolvingSymlinksInPath.path];
         NSMutableArray *machines=[NSMutableArray array];NSMutableDictionary *updated=[NSMutableDictionary dictionary];NSUInteger unavailable=0;
         NSMutableSet *identifiers=[NSMutableSet set];NSMutableArray *missing=[NSMutableArray array];
         for(NSString *path in paths) {
@@ -716,7 +717,7 @@ static NSString *VIMLibraryResources(VIMMachine *machine) {
     [alert addButtonWithTitle:VIMLocalized(@"library.locate", @"Locate…")];[alert addButtonWithTitle:VIMLocalized(@"library.try-again", @"Try Again")];[alert addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
     [alert beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response){
         if(response==NSAlertSecondButtonReturn){[self reloadLibrary];return;}if(response!=NSAlertFirstButtonReturn)return;
-        NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:@"vintelmac"]];
+        NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=YES;panel.allowedContentTypes=@[[UTType typeWithFilenameExtension:VIMPackageExtension],[UTType typeWithFilenameExtension:VIMLegacyPackageExtension]];
         [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse choice){
             if(choice!=NSModalResponseOK)return;NSError *failure=nil;
             if(![VIMMachine loadURL:panel.URL error:&failure]){VIMPresentError(failure,self.view.window);return;}

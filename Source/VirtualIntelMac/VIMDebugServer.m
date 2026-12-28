@@ -1,4 +1,5 @@
 #import "VIMDebugServer.h"
+#import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
 #import "VIMLibraryLocation.h"
 #import "VIMMachine.h"
@@ -301,7 +302,7 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
     for (id path in [NSUserDefaults.standardUserDefaults arrayForKey:@"VIMRegisteredPackages"])
         if ([path isKindOfClass:NSString.class] && [path isAbsolutePath]) [paths addObject:[NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path];
     for (NSString *path in paths) {
-        if (![path.pathExtension.lowercaseString isEqualToString:@"vintelmac"]) continue;
+        if (!VIMIsPackageExtension(path.pathExtension)) continue;
         VIMMachine *m = [VIMMachine loadURL:[NSURL fileURLWithPath:path] error:NULL];
         if (m) [list addObject:m];
     }
@@ -310,7 +311,7 @@ static void VIMDebugWriteJSONLine(int fd, NSDictionary *obj) {
 
 - (nullable VIMMachine *)findMachineForQuery:(NSString *)query {
     if (!query.length) return nil;
-    if (query.isAbsolutePath && [query.pathExtension.lowercaseString isEqualToString:@"vintelmac"]) {
+    if (query.isAbsolutePath && VIMIsPackageExtension(query.pathExtension)) {
         return [VIMMachine loadURL:[NSURL fileURLWithPath:query] error:NULL];
     }
     NSArray<VIMMachine *> *machines = [self allLibraryMachines];

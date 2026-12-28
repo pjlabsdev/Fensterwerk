@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMLibraryLocation.h"
 #import "VIMAlerts.h"
 #include <sys/file.h>
@@ -56,7 +57,7 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     if(!moves)return finish(LocationError(error,1,VIMLocalized(@"librarylocation.the-library-s-layout-record-is-unreadable-its-files-have", @"The library’s layout record is unreadable. Its files have not been removed.")));
     if(!record) {
         for(NSURL *item in [fm contentsOfDirectoryAtURL:previousRoot includingPropertiesForKeys:nil options:0 error:nil]?:@[])
-            if([item.pathExtension isEqual:@"vintelmac"]&&![item.URLByDeletingLastPathComponent.path isEqual:machines.path])moves[item.path]=[machines URLByAppendingPathComponent:item.lastPathComponent].path;
+            if(VIMIsPackageExtension(item.pathExtension)&&![item.URLByDeletingLastPathComponent.path isEqual:machines.path])moves[item.path]=[machines URLByAppendingPathComponent:item.lastPathComponent].path;
         NSURL *downloads=[previousRoot URLByAppendingPathComponent:@"Downloads"],*preparation=[downloads URLByAppendingPathComponent:@"Preparation"];
         if([fm fileExistsAtPath:preparation.path])moves[preparation.path]=[root URLByAppendingPathComponent:@"Installers"].path;
         if(![downloads.path isEqual:[root URLByAppendingPathComponent:@"Downloads"].path]&&[fm fileExistsAtPath:downloads.path])moves[downloads.path]=[root URLByAppendingPathComponent:@"Downloads"].path;
@@ -73,10 +74,10 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
         BOOL original=[fm fileExistsAtPath:old],destination=[fm fileExistsAtPath:new];
         if(original&&destination)return finish(LocationError(error,1,VIMLocalized(@"librarylocation.two-library-items-have-the-same-name-nothing-will-be", @"Two library items have the same name. Nothing will be overwritten. Rename the duplicate and try again.")));
         if(!original&&!destination)return finish(LocationError(error,1,VIMLocalized(@"librarylocation.a-library-item-is-missing-reconnect-its-drive-before-trying", @"A library item is missing. Reconnect its drive before trying again.")));
-        if([old.pathExtension isEqual:@"vintelmac"])[packages addObject:original?old:new];
+        if(VIMIsPackageExtension(old.pathExtension))[packages addObject:original?old:new];
     }
     for(NSURL *item in [fm contentsOfDirectoryAtURL:machines includingPropertiesForKeys:nil options:0 error:nil]?:@[])
-        if([item.pathExtension isEqual:@"vintelmac"])[packages addObject:item.path];
+        if(VIMIsPackageExtension(item.pathExtension))[packages addObject:item.path];
     for(NSString *package in packages) {
             int fd=open([[package stringByAppendingPathComponent:@"State"] stringByAppendingPathComponent:@"Session.lock"].fileSystemRepresentation,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);
             if(fd<0||fstat(fd,&info)||!S_ISREG(info.st_mode)||info.st_nlink!=1||flock(fd,LOCK_EX|LOCK_NB)) {
@@ -95,7 +96,7 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
     // Only property lists belonging to a machine are rewritten. Guest disks,
     // firmware, downloaded package bytes and image contents are never touched.
     for(NSURL *package in [fm contentsOfDirectoryAtURL:machines includingPropertiesForKeys:nil options:0 error:error]?:@[]) {
-        if(![package.pathExtension isEqual:@"vintelmac"])continue;
+        if(!VIMIsPackageExtension(package.pathExtension))continue;
         NSMutableArray *plists=[NSMutableArray arrayWithObject:[package URLByAppendingPathComponent:@"Machine.plist"]];
         for(NSString *subdir in @[@"Installation",@"State"])
             for(NSURL *file in [fm enumeratorAtURL:[package URLByAppendingPathComponent:subdir] includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil])
@@ -121,7 +122,7 @@ static BOOL PrepareRoot(NSURL *root,NSURL *previousRoot,NSError **error) {
         if(![key isEqual:newKey]||![value isEqual:updated])[defaults setObject:updated forKey:newKey];
     }
     if(!WriteLocationPlist(@{@"FormatVersion":@2},[root URLByAppendingPathComponent:LayoutMarker],error))return finish(NO);
-    for(NSString *old in moves)if([old.pathExtension isEqual:@"vintelmac"]) {
+    for(NSString *old in moves)if(VIMIsPackageExtension(old.pathExtension)) {
         NSURL *url=[NSURL fileURLWithPath:moves[old]];
         NSString *identifier=[NSDictionary dictionaryWithContentsOfURL:[url URLByAppendingPathComponent:@"Machine.plist"]][@"Identifier"];
         if(identifier)dispatch_async(dispatch_get_main_queue(),^{[NSNotificationCenter.defaultCenter postNotificationName:@"VIMMachineRelocated" object:nil userInfo:@{@"OldURL":[NSURL fileURLWithPath:old],@"URL":url,@"Identifier":identifier}];});

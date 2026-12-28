@@ -28,7 +28,7 @@ void VIMPresentAlert(NSAlert *alert,NSWindow *window,void (^completion)(NSModalR
     }
 }
 void VIMPresentError(NSError *error,NSWindow *window) {
-    if(!error)return;
+    if(!error||([error.domain isEqual:NSCocoaErrorDomain]&&error.code==NSUserCancelledError))return;
     VIMMachine *machine=error.userInfo[@"RetryMachine"];
     NSError *(^retryLiveEdit)(void)=error.userInfo[@"RetryLiveEdit"];
     if(!machine&&!retryLiveEdit){VIMPresentAlert([NSAlert alertWithError:error],window,nil);return;}

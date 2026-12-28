@@ -1,5 +1,6 @@
 // Prueft die Datei .fensterwerk ohne App und ohne VM: sichern und importieren ergibt dieselben Werte, fehlerhafte Dateien werden abgewiesen.
 #import "VIMFWBackupFile.h"
+#import "VIMFWPortable.h"
 static int failed, checks;
 static void Is(id got, id want, NSString *what) {
     checks++; if (got == want || [got isEqual:want]) return;
@@ -61,5 +62,24 @@ int main(void) { @autoreleasepool {
         @"Ordner ohne Pfad": JSON(File(@{@"SharedFolders": @[@{@"Name": @"A"}]})), @"Einstellungen als Liste": JSON(@{@"Format": VIMFWBackupFormat, @"Version": @1, @"Machines": @[@{@"Name": @"A", @"Guest": @"win11", @"Settings": @[]}]}),
         @"fremde App-Einstellung": JSON(@{@"Format": VIMFWBackupFormat, @"Version": @1, @"Machines": @[], @"App": @{@"Pfad": @"/"}}), @"fremde Sprache": JSON(@{@"Format": VIMFWBackupFormat, @"Version": @1, @"Machines": @[], @"App": @{@"Language": @"fr"}})};
     for (NSString *what in bad) Is(Read(bad[what]), nil, what);
+    // .fewe von einem anderen Mac
+    for (NSString *e in @[@"fewe", @"FEWE", @"vintelmac"]) Is(@(VIMIsPackageExtension(e)), @YES, e);
+    for (NSString *e in @[@"", @"fensterwerk", @"iso"]) Is(@(VIMIsPackageExtension(e)), @NO, e);
+    BOOL (^here)(NSString *) = ^BOOL(NSString *p) { return [@[@"/Users/neu/Documents/Plaene", @"/Volumes/Daten", @"/Volumes/w.iso"] containsObject:p]; };
+    Is(VIMFWLocalPath(@"/Users/alt/Documents/Plaene", @"/Users/neu", here), @"/Users/neu/Documents/Plaene", @"Ordner im eigenen Benutzerordner");
+    Is(VIMFWLocalPath(@"/Volumes/Daten", @"/Users/neu", here), @"/Volumes/Daten", @"Vorhandener Ordner bleibt");
+    for (NSString *p in @[@"/Users/alt/Bilder", @"/Users/alt", @"/Volumes/weg", @""]) Is(VIMFWLocalPath(p, @"/Users/neu", here), nil, p);
+    NSDictionary *moved = @{@"SharedFolders": @[@{@"Name": @"P", @"Path": @"/Users/alt/Documents/Plaene", @"ReadOnly": @YES}, @{@"Name": @"W", @"Path": @"/Volumes/weg"}]};
+    Is(VIMFWLocalFolders(moved, @"/Users/neu", here), (@[@{@"Name": @"P", @"Path": @"/Users/neu/Documents/Plaene", @"ReadOnly": @YES}, @{@"Name": @"W", @"Path": @"/Volumes/weg"}]), @"Fehlender Ordner bleibt eingetragen");
+    Is(VIMFWLocalFolders(@{@"SharedFolders": VIMFWLocalFolders(moved, @"/Users/neu", here)}, @"/Users/neu", here), nil, @"Zweiter Start aendert nichts");
+    Is(VIMFWHostAccess(moved, @"/Users/neu", here)[@"Folders"], (@[@{@"Path": @"/Users/neu/Documents/Plaene", @"ReadOnly": @YES}]), @"Gefragt wird nach dem Ordner dieses Macs");
+    NSDictionary *greedy = @{@"SharedFolders": moved[@"SharedFolders"], @"OpticalMedia": @"/Volumes/w.iso", @"AdditionalMedia": @[@"/Volumes/w.iso", @"/weg.iso"], @"AudioInputDevice": @"default"};
+    NSDictionary *access = VIMFWHostAccess(greedy, @"/Users/neu", here);
+    Is(@([access[@"Images"] count]), @2, @"Abbilder"); Is(access[@"Microphone"], @YES, @"Mikrofon"); Is(@(VIMFWUsesHost(access)), @YES, @"Rueckfrage noetig");
+    NSMutableDictionary *closed = [greedy mutableCopy]; [closed addEntriesFromDictionary:VIMFWWithoutHost(greedy)];
+    Is(@(VIMFWUsesHost(VIMFWHostAccess(closed, @"/Users/neu", here))), @NO, @"Ohne Zugriff bleibt nichts uebrig");
+    Is(@(VIMFWUsesHost(VIMFWHostAccess(@{@"Guest": @"win11", @"AudioInputDevice": @"disabled"}, @"/Users/neu", here))), @NO, @"Einfache VM fragt nicht");
+    Is(VIMFWHostAccess(@{@"Guest": @"win11"}, @"/Users/neu", here)[@"Microphone"], @YES, @"Ohne Eintrag ist das Mikrofon an");
+    Is(VIMFWHostAccess(@{@"Guest": @"win11", @"AudioEnabled": @NO}, @"/Users/neu", here)[@"Microphone"], @NO, @"Ton aus");
     printf("%d Pruefungen, %d Fehler\n", checks, failed); return failed != 0;
 } }

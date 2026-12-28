@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMDiagnostics.h"
 #import "VIMLibraryLocation.h"
 #import "VIMAlerts.h"
@@ -91,7 +92,7 @@ static BOOL WriteRecord(NSDictionary *record,NSURL *URL,NSError **error) {
                 for(NSURL *machine in [fm contentsOfDirectoryAtURL:library includingPropertiesForKeys:@[NSURLIsSymbolicLinkKey] options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL]) {
                     if(!ok||index>=100)break;
                     NSNumber *link=nil;[machine getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:NULL];
-                    if(link.boolValue||![machine.pathExtension isEqual:@"vintelmac"])continue;
+                    if(link.boolValue||!VIMIsPackageExtension(machine.pathExtension))continue;
                     NSURL *out=[folder URLByAppendingPathComponent:[NSString stringWithFormat:@"Mac %lu",(unsigned long)++index]];
                     ok=[fm createDirectoryAtURL:out withIntermediateDirectories:NO attributes:nil error:&error];
                     NSDictionary *config=ReadRecord([machine URLByAppendingPathComponent:@"Machine.plist"]);

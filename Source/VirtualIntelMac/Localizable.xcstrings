@@ -919,24 +919,6 @@
         }
       }
     },
-    "app.choose-a-virtual-intel-mac-package-vintelmac": {
-      "comment": "AppDelegate.m: Choose a Virtual Intel Mac package (.vintelmac).",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Fensterwerk-Paket wählen (.vintelmac)."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a Fensterwerk package (.vintelmac)."
-          }
-        }
-      }
-    },
     "app.default": {
       "comment": "AppDelegate.m: Default",
       "extractionState": "manual",
@@ -20581,24 +20563,6 @@
         }
       }
     },
-    "ui.choose-a-vintelmac-package": {
-      "comment": "Application display text: Choose a .vintelmac package.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein .vintelmac-Paket wählen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a .vintelmac package."
-          }
-        }
-      }
-    },
     "ui.configuration": {
       "comment": "Application display text: “%@” Configuration",
       "extractionState": "manual",
@@ -27813,13 +27777,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopiert die ganze VM mit Einstellungen und Protokoll. Auf dem anderen Mac in Fensterwerk über „Ablage“ → „VM öffnen …“ hinzufügen."
+            "value": "Kopiert die ganze VM mit Einstellungen und Hardwarekennungen in eine .fewe-Datei. Auf jedem Mac mit Fensterwerk öffnet sie sich per Doppelklick."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copies the whole VM with its settings and log. On the other Mac, add it in Fensterwerk with File → Open VM…."
+            "value": "Copies the whole VM with its settings and hardware identifiers into a .fewe file. It opens with a double-click on any Mac with Fensterwerk."
           }
         }
       }
@@ -33724,6 +33688,420 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only ticked settings are imported. The previous values are kept, and “Undo Import” on the “Transfer & Backup” page restores them."
+          }
+        }
+      }
+    },
+    "machine.fewe-external-disk": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Platte der VM liegt außerhalb der .fewe-Datei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM’s disk is outside the .fewe file."
+          }
+        }
+      }
+    },
+    "machine.convert-external-disk": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Platte der VM liegt außerhalb ihres Pakets. Nur eine VM mit eigener Platte kann eine .fewe-Datei werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM’s disk is outside its package. Only a VM with its own disk can become a .fewe file."
+          }
+        }
+      }
+    },
+    "machine.convert-installing": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst die Installation abschließen. Die VM verwendet noch Installationsdateien dieses Macs."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish the installation first. The VM still uses installation files from this Mac."
+          }
+        }
+      }
+    },
+    "machine.convert-exists": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine .fewe-Datei mit diesem Namen gibt es schon. Die VM zuerst umbenennen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A .fewe file with this name already exists. Rename the VM first."
+          }
+        }
+      }
+    },
+    "machine.convert-log": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In eine .fewe-Datei umgewandelt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converted to a .fewe file"
+          }
+        }
+      }
+    },
+    "ui.choose-a-vm-package": {
+      "comment": "VIMMachine.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine VM wählen (.fewe oder .vintelmac)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a VM (.fewe or .vintelmac)."
+          }
+        }
+      }
+    },
+    "app.choose-a-vm-file": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine VM wählen (.fewe oder .vintelmac)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a VM (.fewe or .vintelmac)."
+          }
+        }
+      }
+    },
+    "fw.admit.folder-read": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner %@ lesen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the folder %@"
+          }
+        }
+      }
+    },
+    "fw.admit.folder-write": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner %@ lesen und ändern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read and change the folder %@"
+          }
+        }
+      }
+    },
+    "fw.admit.image": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei %@ lesen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the file %@"
+          }
+        }
+      }
+    },
+    "fw.admit.microphone": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon verwenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the microphone"
+          }
+        }
+      }
+    },
+    "fw.admit.title": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kommt von einem anderen Mac. Was darf die VM hier verwenden?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” comes from another Mac. What may it use here?"
+          }
+        }
+      }
+    },
+    "fw.admit.detail": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Frage erscheint auf diesem Mac nur einmal. Die VM läuft auch ohne diesen Zugriff."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question appears only once on this Mac. The VM runs without this access as well."
+          }
+        }
+      }
+    },
+    "fw.admit.allow": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        }
+      }
+    },
+    "fw.admit.without": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Zugriff öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Without Access"
+          }
+        }
+      }
+    },
+    "fw.admit.source": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstes Öffnen auf diesem Mac"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First opening on this Mac"
+          }
+        }
+      }
+    },
+    "fw.admit.folders-source": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner an diesen Mac angepasst"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders matched to this Mac"
+          }
+        }
+      }
+    },
+    "fw.convert.title": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ in eine .fewe-Datei umwandeln?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert “%@” to a .fewe file?"
+          }
+        }
+      }
+    },
+    "fw.convert.detail": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM bleibt mit Windows-Platte, Einstellungen und Hardwarekennungen in ihrem Ordner. Nur die Dateiendung ändert sich. Fensterwerk 0.4.0 und älter kann die VM danach nicht mehr öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM stays in its folder with its Windows disk, settings and hardware identifiers. Only the file extension changes. Fensterwerk 0.4.0 and earlier can’t open the VM afterwards."
+          }
+        }
+      }
+    },
+    "fw.convert.button": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umwandeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert"
+          }
+        }
+      }
+    },
+    "fw.convert.menu": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In .fewe umwandeln …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert to .fewe…"
+          }
+        }
+      }
+    },
+    "fw.convert.section": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateiformat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File format"
+          }
+        }
+      }
+    },
+    "fw.convert.hint": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese VM verwendet das ältere Format .vintelmac und läuft weiter. Als .fewe-Datei öffnet sie sich auf jedem Mac mit Fensterwerk."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This VM uses the older .vintelmac format and keeps working. As a .fewe file it opens on any Mac with Fensterwerk."
           }
         }
       }

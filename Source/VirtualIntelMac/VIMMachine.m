@@ -1,4 +1,5 @@
 #import "VIMFWDiskImport.h"
+#import "VIMFWPortable.h"
 #import "VIMLocalization.h"
 #import "VIMGuestFamilies.h"
 #import "VIMCPUBackend.h"
@@ -45,7 +46,11 @@ static BOOL Save(NSDictionary *value, NSURL *URL, NSError **error) {
     return WritePlist(value, URL, error) != nil;
 }
 static BOOL PublishPreparedPackage(NSURL *stage, NSURL *destination, NSError **error) {
-    if(!VIMPublishPreparedPackage(stage.fileSystemRepresentation,destination.fileSystemRepresentation))return YES;
+    if(!VIMPublishPreparedPackage(stage.fileSystemRepresentation,destination.fileSystemRepresentation)) {
+        // Created on this Mac, so its folders were chosen here.
+        VIMFWRemember([NSDictionary dictionaryWithContentsOfURL:[destination URLByAppendingPathComponent:@"Machine.plist"]][@"Identifier"]);
+        return YES;
+    }
     int failure=errno;
     if(failure==EEXIST||failure==ENOTEMPTY)
         return Fail(error,VIMLocalized(@"vimmachine.another-item-already-uses-this-mac-s-name-try", @"Another item already uses this VM’s name. Try again with a different name."));
@@ -86,14 +91,17 @@ static BOOL StandaloneHostDisk(NSURL *url, uint64_t bytes) {
     return bytes&&CFSwapInt64BigToHost(capacity)==bytes&&
         (header[7]==2||!(CFSwapInt64BigToHost(features)&(1ULL<<2)));
 }
-static NSURL *NewPackageURL(NSURL *library, NSString *name) {
+// A name is taken when either kind of package has it. The library shows names only.
+static NSURL *NewPackageURL(NSURL *library, NSString *name, NSString *extension) {
     NSArray *parts=[name componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/:\n\r"]];
     NSString *base=[[parts componentsJoinedByString:@"-"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if(!base.length||[base hasPrefix:@"."])base=[@"Mac " stringByAppendingString:base];
     for(NSUInteger i=1;;i++) {
         NSString *candidate=i==1?base:[NSString stringWithFormat:@"%@ %lu",base,(unsigned long)i];
-        NSURL *url=[library URLByAppendingPathComponent:[candidate stringByAppendingString:@".vintelmac"]];
-        if(![NSFileManager.defaultManager fileExistsAtPath:url.path])return url;
+        BOOL taken=NO;
+        for(NSString *kind in @[VIMPackageExtension,VIMLegacyPackageExtension])
+            taken|=[NSFileManager.defaultManager fileExistsAtPath:[library URLByAppendingPathComponent:[candidate stringByAppendingPathExtension:kind]].path];
+        if(!taken)return [library URLByAppendingPathComponent:[candidate stringByAppendingPathExtension:extension]];
     }
 }
 #ifdef VIM_MACHINE_CONFIGURATION_PROBE
@@ -504,6 +512,11 @@ static NSDictionary *ValidatedPackage(NSURL *URL, NSData *data, NSError **error)
     for (NSString *key in fileKeys) {
         id path = c[key];
         if([key isEqual:@"Disk"]&&[c[@"DiskExternal"] isEqual:@YES]) {
+            // A .fewe package carries its disk. Another Mac could not find it,
+            // and a foreign package must not name a file on this one.
+            if([URL.pathExtension.lowercaseString isEqual:VIMPackageExtension]) {
+                Fail(error,VIMLocalized(@"machine.fewe-external-disk", @"The VM’s disk is outside the .fewe file."));return nil;
+            }
             if(![path isKindOfClass:NSString.class]||![path isAbsolutePath]) {
                 Fail(error,VIMLocalized(@"ui.the-package-contains-an-invalid-file-path", @"The package contains an invalid file path."));return nil;
             }
@@ -573,7 +586,7 @@ static BOOL RemovePreparedMedia(NSString *path,NSURL *owner) {
     NSString *creatingMedia=creation[@"Media"];
     if([creatingMedia isKindOfClass:NSString.class]&&[creatingMedia.stringByResolvingSymlinksInPath hasPrefix:prefix])return NO;
     for(NSURL *sibling in [fm contentsOfDirectoryAtURL:owner.URLByDeletingLastPathComponent includingPropertiesForKeys:nil options:0 error:nil]?:@[]) {
-        if(![sibling.pathExtension isEqual:@"vintelmac"]||[sibling.URLByResolvingSymlinksInPath.path isEqual:owner.URLByResolvingSymlinksInPath.path])continue;
+        if(!VIMIsPackageExtension(sibling.pathExtension)||[sibling.URLByResolvingSymlinksInPath.path isEqual:owner.URLByResolvingSymlinksInPath.path])continue;
         NSDictionary *config=[NSDictionary dictionaryWithContentsOfURL:[sibling URLByAppendingPathComponent:@"Machine.plist"]];
         if(!config)return NO;
         NSString *other=config[@"InstallerMedia"];
@@ -666,8 +679,8 @@ static BOOL RemovePreparedMedia(NSString *path,NSURL *owner) {
 }
 
 + (instancetype)loadURL:(NSURL *)URL error:(NSError **)error {
-    if (!URL.isFileURL || ![URL.pathExtension isEqual:@"vintelmac"]) {
-        Fail(error, VIMLocalized(@"ui.choose-a-vintelmac-package", @"Choose a .vintelmac package.")); return nil;
+    if (!URL.isFileURL || !VIMIsPackageExtension(URL.pathExtension)) {
+        Fail(error, VIMLocalized(@"ui.choose-a-vm-package", @"Choose a VM (.fewe or .vintelmac).")); return nil;
     }
     URL = URL.URLByResolvingSymlinksInPath;
     NSData *data = ReadMachineData(URL, error);
@@ -1272,6 +1285,40 @@ static NSDictionary *ValidatedFolderEdit(NSDictionary *settings, NSDictionary *b
     } @finally { close(fd); }
 }
 
+// The layout is the same, so this only renames the package on its own volume.
+- (BOOL)convertToPortablePackage:(NSError **)error {
+    if ([self.URL.pathExtension.lowercaseString isEqual:VIMPackageExtension]) return YES;
+    if (![self applyPendingChanges:error]) return NO;
+    NSURL *old = self.URL;
+    BOOL busy = NO;
+    int session = AcquireSessionLock(old, &busy, error);
+    if (session < 0) return NO;
+    int edit = ConfigurationLock(old, error);
+    if (edit < 0) { close(session); return NO; }
+    @try {
+        NSDictionary *base = [self latestBase:error];
+        if (!base) return NO;
+        if ([base[@"DiskExternal"] isEqual:@YES])
+            return Fail(error, VIMLocalized(@"machine.convert-external-disk", @"The VM’s disk is outside its package. Only a VM with its own disk can become a .fewe file."));
+        if (base[@"InstallerMedia"])
+            return Fail(error, VIMLocalized(@"machine.convert-installing", @"Finish the installation first. The VM still uses installation files from this Mac."));
+        NSURL *destination = [old.URLByDeletingPathExtension URLByAppendingPathExtension:VIMPackageExtension];
+        if ([NSFileManager.defaultManager fileExistsAtPath:destination.path])
+            return Fail(error, VIMLocalized(@"machine.convert-exists", @"A .fewe file with this name already exists. Rename the VM first."));
+        NSError *failure = nil;
+        if (![NSFileManager.defaultManager moveItemAtURL:old toURL:destination error:&failure]) {
+            if (error) *error = MachineSettingsError(@"Rename", @"Name",
+                VIMLocalized(@"vimmachine.rename-failed", @"Could not rename the VM. Check write access to its parent folder."), failure);
+            return NO;
+        }
+        _URL = destination;
+        VIMFWRemember(base[@"Identifier"]);
+    } @finally { close(edit); close(session); }
+    RelocatedPackage(old, self.URL, self.configuration[@"Identifier"]);
+    [VIMFWProtocol machine:self.URL note:VIMLocalized(@"machine.convert-log", @"Converted to a .fewe file")];
+    return YES;
+}
+
 - (BOOL)prepareConfigurationForLaunch:(NSError **)error {
     return [self publishPendingForLaunch:YES result:nil error:error];
 }
@@ -1539,7 +1586,7 @@ static NSError *SupersededError(NSString *key, NSError *issue) {
     if (!requested && [[NSUUID alloc] initWithUUIDString:stem]) requested = config[@"Name"];
     [config removeObjectForKey:@"Name"];
     NSURL *destination = old;
-    if (requested && ![requested isEqual:stem]) destination = NewPackageURL(old.URLByDeletingLastPathComponent, requested);
+    if (requested && ![requested isEqual:stem]) destination = NewPackageURL(old.URLByDeletingLastPathComponent, requested, old.pathExtension);
     BOOL moved = ![destination isEqual:old];
     NSFileManager *fm = NSFileManager.defaultManager;
     // Persist a resolved collision suffix before moving. Otherwise a leftover
@@ -1875,7 +1922,7 @@ static NSError *SupersededError(NSString *key, NSError *issue) {
         NSArray *siblings=[fm contentsOfDirectoryAtURL:self.URL.URLByDeletingLastPathComponent includingPropertiesForKeys:nil options:0 error:error];
         if(!siblings)return NO;
         for(NSURL *sibling in siblings) {
-            if(![sibling.pathExtension isEqual:@"vintelmac"]||[sibling.URLByResolvingSymlinksInPath.path isEqual:self.URL.path])continue;
+            if(!VIMIsPackageExtension(sibling.pathExtension)||[sibling.URLByResolvingSymlinksInPath.path isEqual:self.URL.path])continue;
             NSDictionary *config=[NSDictionary dictionaryWithContentsOfURL:[sibling URLByAppendingPathComponent:@"Machine.plist"]];
             if(!config)return Fail(error,VIMLocalized(@"ui.another-mac-s-configuration-could-not-be-checked-media-was-retained", @"Another VM's configuration could not be checked. Media was retained."));
             for(NSString *key in @[@"InstallerMedia",@"BootMedia",@"Disk",@"Firmware",@"NVRAM"]) {
@@ -1915,7 +1962,7 @@ static NSError *SupersededError(NSString *key, NSError *issue) {
     }
     NSString *identifier = NSUUID.UUID.UUIDString;
     NSURL *stage = [library URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.importing", identifier]];
-    NSURL *destination = NewPackageURL(library,name);
+    NSURL *destination = NewPackageURL(library,name,VIMPackageExtension);
     name=destination.lastPathComponent.stringByDeletingPathExtension;
     if (![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error]) return nil;
     // Import is a snapshot copy: qemu-img reads/locks the entire source chain.
@@ -2118,7 +2165,7 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
     }
     NSString *identifier=NSUUID.UUID.UUIDString;
     NSURL *stage=[library URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.creating",identifier]];
-    NSURL *destination=NewPackageURL(library,name);
+    NSURL *destination=NewPackageURL(library,name,VIMPackageExtension);
     if(![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error])return nil;
     BOOL ok=YES;
     for(NSString *folder in @[@"Disks",@"State",@"Logs"])
@@ -2242,7 +2289,7 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
     }
     NSString *identifier=NSUUID.UUID.UUIDString;
     NSURL *stage=[library URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.creating",identifier]];
-    NSURL *destination=NewPackageURL(library,name);
+    NSURL *destination=NewPackageURL(library,name,VIMPackageExtension);
     name=destination.lastPathComponent.stringByDeletingPathExtension;
     if(![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error])return nil;
     for(NSString *folder in @[@"Disks",@"Firmware",@"State",@"Logs",@"Installation"])
@@ -2345,7 +2392,7 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
             // the result. The receipt follows the Mac even after a rename.
             for(NSURL *url in [fm contentsOfDirectoryAtURL:library includingPropertiesForKeys:nil
                 options:NSDirectoryEnumerationSkipsHiddenFiles error:nil]) {
-                if(![url.pathExtension isEqual:@"vintelmac"]||!RegularDirectory(url))continue;
+                if(!VIMIsPackageExtension(url.pathExtension)||!RegularDirectory(url))continue;
                 NSDictionary *receipt=[NSDictionary dictionaryWithContentsOfURL:[url URLByAppendingPathComponent:@"State/HostAssembly.plist"]];
                 if(![receipt[@"CreationJobIdentifier"] isEqual:uuid.UUIDString])continue;
                 VIMMachine *published=[self loadURL:url error:error];
@@ -2381,7 +2428,7 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
         if(receipt[@"CreationJobIdentifier"]&&![receipt[@"CreationJobIdentifier"] isEqual:uuid.UUIDString]) {
             Fail(error,VIMLocalized(@"vimmachine.the-prepared-mac-belongs-to-a-different-installation-job", @"The prepared VM belongs to a different installation job."));return nil;
         }
-        NSURL *destination=NewPackageURL(library,name);
+        NSURL *destination=NewPackageURL(library,name,VIMPackageExtension);
         NSMutableDictionary *settings=[config mutableCopy];
         [settings removeObjectsForKeys:@[@"Name",@"SSHPort",@"FileSharingPort"]];
         settings[@"CPUCount"]=@(cores);settings[@"MemoryMiB"]=@(memory);

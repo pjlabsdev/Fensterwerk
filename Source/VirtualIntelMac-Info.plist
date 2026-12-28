@@ -3,6 +3,12 @@
 <plist version="1.0"><dict>
     <key>NSRemovableVolumesUsageDescription</key><string>Allow a USB drive you choose to be connected to a Fensterwerk virtual machine instead of this Mac.</string>
     <key>CFBundleDocumentTypes</key><array><dict>
+        <key>CFBundleTypeName</key><string>Fensterwerk VM</string>
+        <key>CFBundleTypeRole</key><string>Editor</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSItemContentTypes</key><array><string>dev.pjlabs.fensterwerk.vm</string></array>
+        <key>LSTypeIsPackage</key><true/>
+    </dict><dict>
         <key>CFBundleTypeName</key><string>Fensterwerk Machine</string>
         <key>CFBundleTypeRole</key><string>Editor</string>
         <key>LSHandlerRank</key><string>Alternate</string>
@@ -15,6 +21,13 @@
 <key>LSItemContentTypes</key><array><string>dev.pjlabs.fensterwerk.configuration</string></array>
 </dict></array>
     <key>UTExportedTypeDeclarations</key><array><dict>
+        <key>UTTypeIdentifier</key><string>dev.pjlabs.fensterwerk.vm</string>
+        <key>UTTypeDescription</key><string>Fensterwerk VM</string>
+        <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>fewe</string></array>
+        </dict>
+    </dict><dict>
         <key>UTTypeIdentifier</key><string>com.mac.virtualintelmac.machine</string>
         <key>UTTypeDescription</key><string>Fensterwerk Machine</string>
         <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>

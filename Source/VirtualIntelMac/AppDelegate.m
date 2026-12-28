@@ -1,4 +1,5 @@
 #import "VIMLocalization.h"
+#import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
 #import "VIMFWBackup.h"
 #import "AppDelegate.h"
@@ -360,8 +361,8 @@ static NSString *VIMChosenLanguage(void) {
             [self openConfiguration:URL attempts:10];
             continue;
         }
-        if(!URL.isFileURL||![ext isEqual:@"vintelmac"]) {
-            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-virtual-intel-mac-package-vintelmac", @"Choose a Fensterwerk package (.vintelmac).")}];
+        if(!URL.isFileURL||!VIMIsPackageExtension(ext)) {
+            error=[NSError errorWithDomain:@"VirtualIntelMac.Documents" code:1 userInfo:@{NSLocalizedDescriptionKey:VIMLocalized(@"app.choose-a-vm-file", @"Choose a VM (.fewe or .vintelmac).")}];
         } else {
             [self.libraryController registerPackageURL:URL];
             VIMMachine *machine=[VIMMachine loadURL:URL error:&error];

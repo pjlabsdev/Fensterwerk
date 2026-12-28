@@ -145,6 +145,9 @@ typedef NS_ENUM(NSUInteger, VIMSettingsState) {
 - (BOOL)sharedFolderEditIsCurrent:(VIMSettingsResult *)result error:(NSError **)error;
 - (BOOL)restoreSharedFolderEdit:(VIMSettingsResult *)result error:(NSError **)error;
 - (BOOL)saveSettings:(NSDictionary *)settings error:(NSError **)error;
+/// Renames a stopped .vintelmac package to .fewe, only on the user's request.
+/// Older app versions and the original projects cannot open it afterwards.
+- (BOOL)convertToPortablePackage:(NSError **)error;
 /// The write rules without a write, for settings read from a file.
 + (BOOL)settingsValid:(NSDictionary *)settings guest:(NSString *)guest error:(NSError **)error;
 /// Import and undo of a stopped VM: every value in one write, or none. NSNull
