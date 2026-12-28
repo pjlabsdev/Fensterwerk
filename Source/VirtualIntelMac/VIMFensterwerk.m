@@ -191,7 +191,7 @@ static NSString *Bytes(id n) { return [NSByteCountFormatter stringFromByteCount:
     BOOL bios = [d[@"WindowsFirmware"] isEqual:@"bios"];
     NSTextField *name = [NSTextField textFieldWithString:disk.lastPathComponent.stringByDeletingPathExtension]; [name.widthAnchor constraintEqualToConstant:280].active = YES;
     NSPopUpButton *guest = [NSPopUpButton new], *bus = [NSPopUpButton new];
-    for (NSString *g in VIMSupportedGuests()) if (VIMIsWindowsGuest(g) && (bios || !VIMIsXPWindowsGuest(g))) { [guest addItemWithTitle:VIMReleaseNameForGuest(g)]; guest.lastItem.representedObject = g; }
+    for (NSString *g in VIMSupportedGuests()) if (VIMIsWindowsGuest(g) && !VIMIsARMGuest(g) && (bios || !VIMIsXPWindowsGuest(g))) { [guest addItemWithTitle:VIMReleaseNameForGuest(g)]; guest.lastItem.representedObject = g; }
     [guest selectItemAtIndex:MAX(0, [guest indexOfItemWithRepresentedObject:@"win10"])];
     for (NSArray *b in @[@[@"ahci", @"SATA"], @[@"nvme", @"NVMe"], @[@"ide", @"IDE"]]) { [bus addItemWithTitle:b[1]]; bus.lastItem.representedObject = b[0]; }
     NSGridView *g = [NSGridView gridViewWithViews:@[@[[NSTextField labelWithString:VIMLocalized(@"fw.label.name", @"Name:")], name], @[[NSTextField labelWithString:@"Windows:"], guest], @[[NSTextField labelWithString:VIMLocalized(@"fw.disk.old-bus", @"Connection in the old PC:")], bus]]];

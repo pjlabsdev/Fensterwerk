@@ -433,6 +433,42 @@
         }
       }
     },
+    "arm.install.media": {
+      "comment": "VIMNewMachineWindow.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine ARM64-Installations-ISO wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an ARM64 installation ISO."
+          }
+        }
+      }
+    },
+    "settings.auto-fit-linux": {
+      "comment": "VIMMachineSettings.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desktop automatisch an die Fenstergröße anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically resize the desktop to match the window"
+          }
+        }
+      }
+    },
     "windows.install.intro": {
       "comment": "VIMNewMachineWindow.m",
       "extractionState": "manual",

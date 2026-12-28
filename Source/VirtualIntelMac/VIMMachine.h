@@ -100,6 +100,10 @@ typedef NS_ENUM(NSUInteger, VIMSettingsState) {
     library:(NSURL *)library firmware:(NSURL *)firmware nvram:(NSURL *)nvram
     bootMedia:(NSURL *)bootMedia qemuImage:(NSURL *)qemuImage error:(NSError **)error;
 /// Creates a Windows virtual machine package (sparse qcow2 disk + VMware SVGA3D/Tools defaults) from a local ISO.
+/// Windows 11 ARM oder Linux ARM mit leerer Platte; die ISO wird als Laufwerk eingelegt.
++ (instancetype)createARMGuest:(NSString *)guest name:(NSString *)name diskGiB:(NSUInteger)diskGiB
+    cores:(NSUInteger)cores memoryMiB:(NSUInteger)memoryMiB installerISO:(NSURL *)installerISO
+    library:(NSURL *)library qemuImage:(NSURL *)qemuImage error:(NSError **)error;
 + (nullable instancetype)createWindowsGuest:(NSString *)guest name:(NSString *)name diskGiB:(NSUInteger)diskGiB
     cores:(NSUInteger)cores memoryMiB:(NSUInteger)memoryMiB installerISO:(nullable NSURL *)installerISO
     library:(NSURL *)library qemuImage:(NSURL *)qemuImage error:(NSError **)error;

@@ -490,7 +490,7 @@ static NSDictionary *ValidatedPackage(NSURL *URL, NSData *data, NSError **error)
         return nil;
     }
     NSMutableArray *fileKeys=[NSMutableArray arrayWithArray:@[@"Disk",@"Firmware",@"NVRAM",@"BootMedia"]];
-    if(VIMIsWindowsGuest(c[@"Guest"])||[@[@"seabios",@"ovmf"] containsObject:c[@"FirmwareSource"]?:@""]) {
+    if(VIMIsPCGuest(c[@"Guest"])||[@[@"seabios",@"ovmf"] containsObject:c[@"FirmwareSource"]?:@""]) {
         fileKeys=[NSMutableArray arrayWithArray:@[@"Disk"]];
     } else if([c[@"FirmwareSource"] isEqual:@"application"]) {
         [fileKeys removeObjectsInArray:@[@"Firmware",@"BootMedia"]];
@@ -601,7 +601,7 @@ static BOOL RemovePreparedMedia(NSString *path,NSURL *owner) {
     return [[NSUUID alloc] initWithUUIDString:stem]&&self.configuration[@"Name"]?self.configuration[@"Name"]:stem;
 }
 - (NSString *)guest { return self.configuration[@"Guest"]; }
-- (BOOL)windowsGuest { return VIMIsWindowsGuest(self.guest); }
+- (BOOL)windowsGuest { return VIMIsPCGuest(self.guest); }
 - (BOOL)preMetalGuest {return VIMGuestUsesOpenGLDesktop(self.guest);}
 - (BOOL)passthroughOpenGLEnabled {
     id choice=self.configuration[@"PassthroughOpenGLEnabled"]?:self.configuration[@"LegacyDirectGLBridge"];
@@ -2263,6 +2263,59 @@ static BOOL CreateAlignedXPDisk(NSURL *stage, NSURL *qemuImage, NSUInteger diskG
         [fm removeItemAtURL:stage error:nil];return nil;
     }
     if(!PublishPreparedPackage(stage,destination,error)) {
+        [fm removeItemAtURL:stage error:nil];return nil;
+    }
+    return [self loadURL:destination error:error];
+}
++ (instancetype)createARMGuest:(NSString *)guest name:(NSString *)name diskGiB:(NSUInteger)diskGiB
+    cores:(NSUInteger)cores memoryMiB:(NSUInteger)memoryMiB installerISO:(NSURL *)installerISO
+    library:(NSURL *)library qemuImage:(NSURL *)qemuImage error:(NSError **)error {
+    if(!VIMIsARMGuest(guest)||!NameValid(name)||diskGiB<20||diskGiB>2048||!library.isFileURL) {
+        Fail(error,VIMLocalized(@"machine.windows-options", @"Choose a supported Windows version, a valid name, and a disk size from 20 to 2048 GB."));return nil;
+    }
+    NSFileManager *fm=NSFileManager.defaultManager;
+    library=[VIMLibraryLocation machinesURLForLibrary:library];
+    if(![fm createDirectoryAtURL:library withIntermediateDirectories:YES attributes:nil error:error])return nil;
+    NSNumber *regular=nil;
+    if(!qemuImage.isFileURL||![qemuImage.URLByResolvingSymlinksInPath getResourceValue:&regular forKey:NSURLIsRegularFileKey error:error]||!regular.boolValue) {
+        Fail(error,VIMLocalized(@"machine.qemu-img-missing", @"The qemu-img disk tool is missing from the application runtime."));return nil;
+    }
+    if(installerISO) {
+        NSNumber *isoRegular=nil;
+        if(!installerISO.isFileURL||![installerISO.URLByResolvingSymlinksInPath getResourceValue:&isoRegular forKey:NSURLIsRegularFileKey error:error]||!isoRegular.boolValue) {
+            Fail(error,VIMLocalized(@"machine.iso-missing", @"The selected Windows ISO image could not be found."));return nil;
+        }
+    }
+    NSString *identifier=NSUUID.UUID.UUIDString;
+    NSURL *stage=[library URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.creating",identifier]];
+    NSURL *destination=NewPackageURL(library,name,VIMPackageExtension);
+    if(![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error])return nil;
+    BOOL ok=YES;
+    for(NSString *folder in @[@"Disks",@"State",@"Logs"])
+        if(!(ok=[fm createDirectoryAtURL:[stage URLByAppendingPathComponent:folder] withIntermediateDirectories:NO attributes:nil error:error]))break;
+    if(ok)ok=Run(qemuImage,@[@"create",@"-f",@"qcow2",[stage URLByAppendingPathComponent:@"Disks/System.qcow2"].path,
+        [NSString stringWithFormat:@"%luG",(unsigned long)diskGiB]],[stage URLByAppendingPathComponent:@"Logs/CreateDisk.log"],error);
+    if(!ok){[fm removeItemAtURL:stage error:nil];return nil;}
+    BOOL windows=VIMIsWindowsGuest(guest);
+    NSMutableDictionary *base=[@{
+        @"FormatVersion":@1, @"Identifier":identifier, @"Guest":guest,
+        @"CPUCount":@(MAX((NSUInteger)1,MIN(cores?:4,VIMMaximumProcessorCount(nil,YES)))),
+        @"MemoryMiB":@(MAX((NSUInteger)1024,MIN(memoryMiB?:4096,VIMMaximumMemoryMiB(@{@"Guest":guest},YES)))),
+        @"Disk":@"Disks/System.qcow2", @"DiskFormat":@"qcow2", @"DiskGiB":@(diskGiB),
+        @"NetworkAdapter":@"virtio-net-pci", @"InstallState":@"installed",
+        @"DisplayMode":@"scaled", @"RetinaEnabled":@NO, @"DynamicResolutionEnabled":@(!windows),
+        @"DisplayRefreshRate":@"auto", @"AudioEnabled":@YES, @"NetworkConnected":@YES,
+        @"AutoFitEnabled":@YES,
+    } mutableCopy];
+    if(installerISO.path.length)base[@"OpticalMedia"]=installerISO.URLByResolvingSymlinksInPath.path;
+    NSDictionary *configuration=VIMNetworkConfigurationWithDefaults(base,library,destination);
+    if(!configuration) {
+        [fm removeItemAtURL:stage error:nil];
+        Fail(error,VIMLocalized(@"machine.no-ports", @"No local connection ports are available. Close unused VMs or network services, then try again."));
+        return nil;
+    }
+    if(!Save(configuration,[stage URLByAppendingPathComponent:@"Machine.plist"],error)||
+       !PublishPreparedPackage(stage,destination,error)) {
         [fm removeItemAtURL:stage error:nil];return nil;
     }
     return [self loadURL:destination error:error];

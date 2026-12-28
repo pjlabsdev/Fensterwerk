@@ -529,14 +529,17 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
     backend.enabled=YES;
     backend.toolTip=!appleSilicon?nil:VIMLocalized(@"vimmachinesettings.uses-emulation-for-unsupported-code-changes-apply-after-restart", @"Uses emulation for unsupported code. Changes apply after restart.");
     [backend.widthAnchor constraintEqualToConstant:MAX(170,backend.intrinsicContentSize.width)].active=YES;
-    NSGridView *grid=[NSGridView gridViewWithViews:@[
-        @[[NSTextField labelWithString:VIMLocalized(@"settings.processors", @"Processors:")],cpu],@[[NSTextField labelWithString:VIMLocalized(@"settings.memory", @"Memory:")],memoryColumn],
-        @[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.cpu-backend", @"CPU Backend:")],backend],
-        @[NSGridCell.emptyContentView,VIMNextStartHint()]]];
+    // ARM-Gäste laufen immer über Apples Hypervisor, da gibt es nichts zu wählen.
+    BOOL arm=VIMIsARMGuest(self.machine.guest);
+    NSMutableArray *hardware=[NSMutableArray arrayWithArray:@[
+        @[[NSTextField labelWithString:VIMLocalized(@"settings.processors", @"Processors:")],cpu],@[[NSTextField labelWithString:VIMLocalized(@"settings.memory", @"Memory:")],memoryColumn]]];
+    if(!arm)[hardware addObject:@[[NSTextField labelWithString:VIMLocalized(@"vimmachinesettings.cpu-backend", @"CPU Backend:")],backend]];
+    [hardware addObject:@[NSGridCell.emptyContentView,VIMNextStartHint()]];
+    NSGridView *grid=[NSGridView gridViewWithViews:hardware];
     grid.columnSpacing=12;grid.rowSpacing=12;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;[grid rowAtIndex:1].yPlacement=NSGridCellPlacementTop;
     NSMutableArray *views=[NSMutableArray arrayWithObject:grid];
     NSTextField *credit=nil;
-    if(appleSilicon&&!VIMCPUUsesEmulation(c,appleSilicon)) {
+    if(appleSilicon&&!arm&&!VIMCPUUsesEmulation(c,appleSilicon)) {
         NSString *copy=VIMLocalized(@"vimmachinesettings.hybrid-hypervisor-is-invented-by-sam-henri-gold-the", @"Hybrid Hypervisor is developed by Sam Henri Gold.");
         credit=VIMText(copy,NO);credit.selectable=YES;credit.allowsEditingTextAttributes=YES;
         NSMutableAttributedString *text=[[NSMutableAttributedString alloc] initWithString:copy
@@ -567,12 +570,23 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
 }
 - (NSView *)systemPage {
     NSMutableArray *sections=[NSMutableArray arrayWithObject:[self processorSection]];
-    if(self.machine.windowsGuest)[sections addObject:[self firmwareForm]];
+    if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest))[sections addObject:[self firmwareForm]];
     if(VIMGuestSupportsBatteryPassthrough(self.machine.guest))[sections addObject:VIMSection(VIMLocalizedLabel(@"Battery"),@[[self batterySection]])];
     return VIMPage(sections);
 }
 - (NSView *)displayPage {
     NSDictionary *c=self.renderValues?:self.machine.editableConfiguration;
+    if(VIMIsARMGuest(self.machine.guest)) {
+        NSPopUpButton *scaling=[NSPopUpButton new];
+        [scaling addItemsWithTitles:@[VIMLocalized(@"settings.nearest-neighbor", @"Nearest Neighbor"),VIMLocalized(@"ui.linear", @"Linear")]];
+        [scaling selectItemAtIndex:[VIMDisplayScalingFilter(c) isEqual:@"nearest"]?0:1];
+        scaling.target=self;scaling.action=@selector(scalingFilterChanged:);
+        NSMutableArray *views=[NSMutableArray arrayWithObject:scaling];
+        // Windows ARM läuft noch ohne Grafiktreiber, die Auflösung folgt dem Fenster nur unter Linux.
+        if([self.machine.guest isEqual:@"linuxarm"])
+            [views addObject:[self toggle:@"DynamicResolutionEnabled" title:VIMLocalized(@"settings.auto-fit-linux", @"Automatically resize the desktop to match the window")]];
+        return VIMColumn(views);
+    }
     if(self.machine.windowsGuest) {
         NSPopUpButton *filter=[NSPopUpButton new];
         [filter addItemsWithTitles:@[VIMLocalized(@"settings.nearest-neighbor", @"Nearest Neighbor"),VIMLocalized(@"ui.linear", @"Linear")]];
@@ -755,7 +769,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [source.widthAnchor constraintEqualToConstant:VIMSettingsControl].active=YES;
         [rows addObject:@[[NSTextField labelWithString:VIMLocalized(@"settings.source", @"Source:")],source]];
     } else if(images.count<VIMImageSlotCount)[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"settings.connect-image", @"Connect Image…") action:@selector(chooseDisc:)]]];
-    if(self.machine.windowsGuest)[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"session.install-vmware-tools", @"Install VMware Tools") action:@selector(installVMwareTools:)]]];
+    if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest))[rows addObject:@[NSGridCell.emptyContentView,[self button:VIMLocalized(@"session.install-vmware-tools", @"Install VMware Tools") action:@selector(installVMwareTools:)]]];
     NSGridView *grid=[NSGridView gridViewWithViews:rows];grid.columnSpacing=12;grid.rowSpacing=12;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;
     return VIMColumn(@[grid,VIMText(VIMLocalized(@"vimmachinesettings.connect-iso-cdr-toast-or-unencrypted-dmg-images", @"Connect ISO, CDR, Toast or unencrypted DMG images."),NO)]);
 }
@@ -791,7 +805,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [rows addObject:@[[NSTextField labelWithString:VIMLocalized(@"settings.controller", @"Controller:")],bus]];
         [rows addObject:@[NSGridCell.emptyContentView,VIMHint(VIMLocalized(@"settings.xp-bus-note", @"IDE is compatible with all retail XP discs. Use AHCI (ICH9) only when ICH7–ICH10 AHCI drivers are installed in XP (e.g. Integral Edition)."))]];
         [rows addObject:@[NSGridCell.emptyContentView,[self stoppedHint]]];
-    } else if(self.machine.windowsGuest) {
+    } else if(self.machine.windowsGuest&&!VIMIsARMGuest(self.machine.guest)) {
         NSPopUpButton *bus=[self choice:@"DiskBus" options:@[@[@"ahci",VIMLocalized(@"fw.pane.ahci", @"SATA (AHCI), default")],@[@"nvme",@"NVMe"],@[@"virtio",@"VirtIO"]] value:VIMFWSummary(self.renderValues?:self.machine.editableConfiguration)[@"DiskBus"]];
         bus.enabled=!running;
         [rows addObject:@[VIMCaption(VIMLocalized(@"settings.controller", @"Controller:")),bus]];
