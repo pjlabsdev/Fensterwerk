@@ -2068,13 +2068,17 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 [self cleanUp];return NO;
             }
         }
+        // Ohne eigene Angabe bleibt die Kennung der ARM-Maschine, wie QEMU sie vorgibt.
+        NSString *smbios=@"";
+        for(NSString *key in @[@"SystemManufacturer",@"SystemProduct",@"SystemSerial",@"SystemUUID"])
+            if(VIMFWIdentityValue(config,key))smbios=VIMFWSystemIdentity(config);
         baseArguments=[VIMARMGuestArguments(self.machine.guest,config,@{
             @"Name":self.machine.name,@"Firmware":code,@"Variables":vars.path,
             @"Disk":[config[@"DiskExternal"] isEqual:@YES]?config[@"Disk"]:[self.machine.URL.path stringByAppendingPathComponent:config[@"Disk"]],
             @"DiskSerial":VIMFWDiskSerial(config),@"Optical":optical?:@"",@"ROMs":bios,
             @"CPUCount":[NSString stringWithFormat:@"%lu",(unsigned long)effectiveCPU],@"MemoryMiB":memory,
             @"MAC":mac,@"Network":network,@"QMP":qmp,@"DebugQMP":debugQMP,@"Agent":qga,
-            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm,@"Unattend":unattend}) mutableCopy];
+            @"Serial":[self.machine.URL.path stringByAppendingPathComponent:@"State/serial.log"],@"TPM":tpm,@"Unattend":unattend,@"SMBIOS":smbios}) mutableCopy];
         // Ordnerfreigabe und Zwischenablage laufen über dieselben Anschlüsse wie beim x86-Windows.
         if([self.machine.guest isEqual:@"win11arm"]&&[VIMFWExchange wantedForConfiguration:config]) {
             self.fwExchange=[[VIMFWExchange alloc] initWithSocketPath:[self.runtimeDirectory stringByAppendingPathComponent:@"austausch"]];

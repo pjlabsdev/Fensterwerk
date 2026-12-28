@@ -1177,7 +1177,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         [commands addObject:undo];
     }
     [sections addObject:VIMSection(VIMLocalized(@"fw.backup.section", @"Settings only"),@[
-        VIMText(VIMLocalized(@"fw.backup.section-hint", @"A small file with the settings, without the Windows disk."),NO),
+        VIMText(VIMLocalized(@"fw.backup.section-hint", @"A small file with the settings, without the virtual disk."),NO),
         [NSStackView stackViewWithViews:commands]])];
     if(self.machine.windowsGuest) {
         NSMutableArray *rows=[NSMutableArray array];

@@ -359,10 +359,10 @@ static NSImage *VIMGuestWallpaperImageWithLabels(NSString *guest,NSString *custo
         NSImage *named=[NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
         if(named)return named;
     }
-    if(!VIMIsWindowsGuest(guest))return [NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
+    if(!VIMIsPCGuest(guest))return [NSImage imageNamed:[guest stringByAppendingString:@"Wallpaper"]];
     NSArray<NSColor *> *colors=VIMWindowsPaletteForGuest(guest);
     NSString *title=customTitle.length?customTitle:(VIMSystemTitleForGuest(guest)?:@"Windows");
-    NSString *subtitle=customSubtitle.length?customSubtitle:(VIMIsUEFIWindowsGuest(guest)?@"VMware SVGA3D · VMware Tools":(VIMIsXPWindowsGuest(guest)?@"BIOS (SeaBIOS) · PIIX3 IDE · VMware Tools":@"Aero Glass · VMware Tools"));
+    NSString *subtitle=customSubtitle.length?customSubtitle:VIMIsARMGuest(guest)?@"ARM64 · UEFI":(VIMIsUEFIWindowsGuest(guest)?@"VMware SVGA3D · VMware Tools":(VIMIsXPWindowsGuest(guest)?@"BIOS (SeaBIOS) · PIIX3 IDE · VMware Tools":@"Aero Glass · VMware Tools"));
     return [NSImage imageWithSize:NSMakeSize(520,380) flipped:NO drawingHandler:^BOOL(NSRect rect){
         NSGradient *bg=[[NSGradient alloc] initWithStartingColor:colors[0] endingColor:colors[1]];
         [bg drawInRect:rect angle:-55];
@@ -1704,7 +1704,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     if(self.creating||self.inspectingImage)return;
     NSOpenPanel *panel=[NSOpenPanel openPanel];panel.canChooseDirectories=NO;panel.canChooseFiles=YES;panel.allowsMultipleSelection=NO;
     panel.canCreateDirectories=NO;panel.resolvesAliases=YES;
-    panel.title=VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
+    panel.title=[CreationGuests()[self.system.indexOfSelectedItem] isEqual:@"linuxarm"]?VIMLocalized(@"creation.choose-image", @"Choose Image…"):VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
     panel.allowedContentTypes=WindowsInstallTypes(nil);
     panel.prompt=VIMLocalized(@"windows.install.use", @"Use Image");
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){
@@ -1899,7 +1899,7 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
     NSString *title=self.activeWindowsProfile[@"title"]?:VIMSystemTitleForGuest(guest);
     self.configurationArtwork.wallpaper=VIMGuestWallpaperImageWithLabels(guest,title,subtitle);
     self.configurationArtwork.needsDisplay=YES;
-    self.systemTitle.stringValue=[NSString stringWithFormat:@"Configure %@",title];
+    self.systemTitle.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.configure-named", @"Configure %@"),title];
     [self updateXPMemoryNoteForGuest:guest];
 }
 - (void)windowsEditionChanged:(id)sender {
@@ -1987,10 +1987,10 @@ static BOOL ShowsVirtualBuddyRecommendation(NSString *guest) {
         [self updateXPMemoryNoteForGuest:guest];
         [self setHardwareRowAtIndex:3 visible:self.detectedImages.count>0];
         [self setHardwareRowAtIndex:4 visible:self.installer!=nil];
-        self.advancedButton.title=self.installer?VIMLocalized(@"windows.install.change", @"Change Image…"):VIMLocalized(@"windows.install.choose", @"Choose Windows Image…");
+        self.advancedButton.title=self.installer?VIMLocalized(@"windows.install.change", @"Change Image…"):VIMIsWindowsGuest(guest)?VIMLocalized(@"windows.install.choose", @"Choose Windows Image…"):VIMLocalized(@"creation.choose-image", @"Choose Image…");
         self.advancedButton.action=@selector(chooseISOForConfiguration:);
         NSString *displayTitle=self.activeWindowsProfile[@"title"]?:VIMSystemTitleForGuest(guest);
-        self.systemTitle.stringValue=[NSString stringWithFormat:@"Configure %@",displayTitle];
+        self.systemTitle.stringValue=[NSString stringWithFormat:VIMLocalized(@"creation.configure-named", @"Configure %@"),displayTitle];
         if(self.installer&&self.activeWindowsProfile) {
             if([self.activeWindowsProfile[@"directSupported"] boolValue])
                 self.configurationIntro.stringValue=[NSString stringWithFormat:VIMLocalized(@"windows.install.auto-detected", @"Auto-adapted from %@ — adjust any setting below before creating."),self.installer.lastPathComponent];

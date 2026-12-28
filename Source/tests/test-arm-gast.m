@@ -51,6 +51,11 @@ int main(int argc,char **argv) { @autoreleasepool {
         @"CPUCount":@"1",@"MemoryMiB":@"1",@"Network":@"user,id=net0"});
     Check(Has(setup,@"file=/r/a,,b.iso")&&Has(setup,@"id=win11-unattend-device"),"Antwortdatei eingelegt");
     Check(!Has(win,@"win11-unattend"),"ohne Antwortdatei kein zweites Laufwerk");
+    NSArray *own=VIMARMGuestArguments(@"linuxarm",@{},@{@"Name":@"x",@"SMBIOS":@"type=1,manufacturer=Acme",@"ROMs":@"/m",@"MAC":@"m",
+        @"CPUCount":@"1",@"MemoryMiB":@"1",@"Network":@"user,id=net0"});
+    Check([own containsObject:@"-smbios"]&&[own containsObject:@"type=1,manufacturer=Acme"],"eigene Hardwarekennung");
+    Check(![win containsObject:@"-smbios"],"ohne eigene Angabe kein -smbios");
+    Check(!VIMGuestSupportsBatteryPassthrough(@"win11arm")&&VIMGuestSupportsBatteryPassthrough(@"win11"),"Batterie nur x86");
     if(!failures)puts("test-arm-gast: ok");
     return failures?1:0;
 }}

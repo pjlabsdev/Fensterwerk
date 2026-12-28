@@ -8,7 +8,7 @@ static inline NSString *VIMARMOption(NSString *s) { return [s stringByReplacingO
 /// Feste Namen (system-disk, cdrom-device, ethernet, usb, xhci, keyboard, tablet) wie bei den
 /// x86-Gästen, damit QMP, Medienwechsel und USB-Durchreichen ohne Sonderfall weiterlaufen.
 /// keys: Name, Firmware (nur lesbarer Code), Variables (beschreibbar), Disk, DiskSerial, Optical (optional),
-/// ROMs, CPUCount, MemoryMiB, MAC, Network (-netdev), QMP, DebugQMP, Agent, Serial, TPM (Socket von swtpm, optional), Unattend (ISO mit Autounattend.xml, optional).
+/// ROMs, CPUCount, MemoryMiB, MAC, Network (-netdev), QMP, DebugQMP, Agent, Serial, SMBIOS (eigene Hardwarekennungen, optional), TPM (Socket von swtpm, optional), Unattend (ISO mit Autounattend.xml, optional).
 static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictionary *config,NSDictionary<NSString *,NSString *> *keys) {
     BOOL windows=[guest isEqual:@"win11arm"];
     NSString *(^file)(NSString *)=^NSString *(NSString *key){return VIMARMOption(keys[key]);};
@@ -66,6 +66,7 @@ static inline NSArray<NSString *> *VIMARMGuestArguments(NSString *guest,NSDictio
         [a addObjectsFromArray:@[@"-drive",[NSString stringWithFormat:@"id=win11-unattend,if=none,media=cdrom,format=raw,readonly=on,file=%@",file(@"Unattend")],
             @"-device",@"usb-bot,id=unattend-usb,bus=usb.0,port=4",
             @"-device",@"scsi-cd,id=win11-unattend-device,bus=unattend-usb.0,drive=win11-unattend"]];
+    if(keys[@"SMBIOS"].length)[a addObjectsFromArray:@[@"-smbios",keys[@"SMBIOS"]]];
     if(keys[@"TPM"].length)
         [a addObjectsFromArray:@[@"-chardev",[NSString stringWithFormat:@"socket,id=tpm,path=%@",file(@"TPM")],
             @"-tpmdev",@"emulator,id=tpm0,chardev=tpm",@"-device",@"tpm-tis-device,tpmdev=tpm0,ppi=off"]];

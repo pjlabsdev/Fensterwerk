@@ -48,7 +48,8 @@ NS_INLINE NSArray<NSString *> *VIMWindowsFirmwareLabels(void) {
 /// (PNP0C0A + ACPI0003). Windows XP through Windows 11 ship inbox CmBatt.sys /
 /// Acpi.sys drivers that natively mirror host MacBook power telemetry.
 NS_INLINE BOOL VIMGuestSupportsBatteryPassthrough(NSString *guest) {
-    return VIMIsWindowsGuest(guest);
+    // Die ARM-Maschine (virt) hat keine virtuelle ACPI-Batterie.
+    return VIMIsWindowsGuest(guest)&&!VIMIsARMGuest(guest);
 }
 
 /// Windows 10 (1607+), Windows 11, and Server 2016+ support live per-monitor
