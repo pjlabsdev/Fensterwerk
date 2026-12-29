@@ -26603,6 +26603,24 @@
         }
       }
     },
+    "fw.pane.mcp": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP"
+          }
+        }
+      }
+    },
     "fw.pane.rights": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
