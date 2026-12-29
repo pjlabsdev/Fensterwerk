@@ -237,7 +237,7 @@ class Dav(BaseHTTPRequestHandler):
         self.remove(p); self.reply(204)
     def transfer(self, p, move):
         self.body(); to = self.fs(self.headers.get('Destination', ''))
-        if to is None or to[2] or p == self.root or to[0] == to[1] or to[0].startswith(p + os.sep): return self.reply(403)
+        if to is None or to[2] or p == self.root or to[0] == to[1] or to[0].startswith(p + os.sep) or p.startswith(to[0] + os.sep): return self.reply(403)
         q = to[0]
         os.stat(p)
         if not os.path.isdir(os.path.dirname(q)): return self.reply(409)
