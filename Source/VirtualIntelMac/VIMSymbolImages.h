@@ -18,7 +18,7 @@ static inline NSImage *VIMSystemSymbolImage(NSString *name,NSString *description
 static inline NSImage *VIMCommandImage(NSString *command,NSString *description) {
     NSString *symbol=@{@"start":@"power",@"pause":@"pause.fill",@"resume":@"play.fill",@"shutdown":@"power.circle",@"stop":@"stop.fill",
         @"reset":@"arrow.counterclockwise",@"firmware":@"cpu",@"configure":@"gearshape",@"performance":@"gauge.with.dots.needle.67percent",
-        @"show":@"macwindow",@"rename":@"pencil",@"reveal":@"folder",@"export":@"square.and.arrow.up",@"delete":@"trash"}[command];
+        @"show":@"macwindow",@"rename":@"pencil",@"reveal":@"folder",@"snapshots":@"clock.arrow.circlepath",@"export":@"square.and.arrow.up",@"delete":@"trash"}[command];
     return symbol?VIMSystemSymbolImage(symbol,description):nil;
 }
 

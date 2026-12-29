@@ -72,6 +72,14 @@ CHUNK = 60000
 BODY = 32 << 20  # groesster Inhalt, der im Speicher gesammelt wird (Zwischenablage)
 WRITES = {'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'PROPPATCH', 'LOCK'}
 
+def within(path, folder):
+    """Liegt path unterhalb von folder? Verglichen wird die Datei selbst: Der Mac kennt fuer denselben Ordner mehrere Schreibweisen."""
+    d = os.path.dirname(path)
+    while d != os.path.dirname(d):
+        if os.path.exists(d) and os.path.exists(folder) and os.path.samefile(d, folder): return True
+        d = os.path.dirname(d)
+    return False
+
 class Dav(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     server_version = 'PJ-WebDAV'
@@ -237,7 +245,7 @@ class Dav(BaseHTTPRequestHandler):
         self.remove(p); self.reply(204)
     def transfer(self, p, move):
         self.body(); to = self.fs(self.headers.get('Destination', ''))
-        if to is None or to[2] or p == self.root or to[0] == to[1] or to[0].startswith(p + os.sep): return self.reply(403)
+        if to is None or to[2] or p == self.root or to[0] == to[1] or within(to[0], p) or within(p, to[0]): return self.reply(403)
         q = to[0]
         os.stat(p)
         if not os.path.isdir(os.path.dirname(q)): return self.reply(409)
