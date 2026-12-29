@@ -164,7 +164,7 @@ static BOOL UsableEntry(id entry) {
         return;
     }
     NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
-    [request setValue:@"VirtualIntelMac/1" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"Fensterwerk/1" forHTTPHeaderField:@"User-Agent"];
     [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data,NSURLResponse *response,NSError *error){
         VIMInstallerCatalog *catalog=nil;
         if(!error && (![response isKindOfClass:NSHTTPURLResponse.class] || [(NSHTTPURLResponse *)response statusCode]!=200))

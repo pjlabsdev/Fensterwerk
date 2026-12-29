@@ -29,6 +29,10 @@ NAMES = set('SATA AHCI ICH NVMe IDE VirtIO UUID BIOS UEFI OpenGL CPU HVDBT QEMU 
             'Claude Fensterwerk Windows macOS Deutsch English exe true'.split())
 
 
+# The app shows its own name. The original projects appear in the About window only, as arguments.
+FORMER = re.compile(r'Chimera|Virtual ?Intel ?Mac', re.I)
+
+
 def is_name(text):
     return all(word in NAMES for word in re.findall(r'[A-Za-zÄÖÜäöüß]{3,}', SPECIFIER.sub(' ', text)))
 
@@ -53,6 +57,9 @@ def main():
             values = {language: item['stringUnit']['value'] for language, item in entry['localizations'].items()}
             if name == 'Localizable':
                 entries[key] = values['en']
+            for language, value in values.items():
+                if FORMER.search(value):
+                    problems.append(f'{name}: {key} still shows the former name in {language}')
             for language in LANGUAGES:
                 if not values.get(language):
                     problems.append(f'{name}: {key} has no {language} text')

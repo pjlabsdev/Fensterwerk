@@ -12,5 +12,6 @@ X="$A/Contents/Resources/Zusatz"; mkdir -p "$X"; cp "$S/pjlabs/freigabe.py" "$S/
 xcrun swiftc -O -target arm64-apple-macos11.0 -o "$X/zwischenablage" "$S/pjlabs/zwischenablage.swift" 2> "$T/log" || { cat "$T/log" >&2; exit 1; }
 codesign -s - -f -i dev.pjlabs.fensterwerk.zwischenablage "$X/zwischenablage"
 mkdir -p "$A/Contents/Resources/Lizenzen"; cp "$S/../LICENSE" "$A/Contents/Resources/Lizenzen/"; cp -R "$S/vendor/licenses/" "$A/Contents/Resources/Lizenzen/vendor"
+mkdir -p "$A/Contents/Resources/Lizenzen/QEMU"; cp "$S/vendor/qemu/COPYING" "$S/vendor/qemu/COPYING.LIB" "$S/vendor/qemu/LICENSE" "$A/Contents/Resources/Lizenzen/QEMU/"
 codesign -s - -f "$A"; codesign --verify --strict "$A"
 mkdir -p "$Z"; [ ! -e "$Z/Fensterwerk.app" ] || mv "$Z/Fensterwerk.app" "$T/alt.app"; ditto "$A" "$Z/Fensterwerk.app"; echo "$Z/Fensterwerk.app ($V)"

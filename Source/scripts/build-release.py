@@ -57,7 +57,7 @@ def finalize(app, destination, receipt, work):
             path.chmod(0o755 if header in magics or header.startswith(b'#!') else 0o644)
     run('codesign', '--verify', '--deep', '--strict', staged_app)
     # Keep the opening instructions alongside the app, not hidden inside it.
-    instructions = SOURCE/'support/How to Open Virtual Intel Mac.webloc'
+    instructions = SOURCE/'support/How to Open Fensterwerk.webloc'
     if not instructions.is_file():
         raise RuntimeError('The release opening-instructions link is missing')
     staged_instructions = release_folder/instructions.name

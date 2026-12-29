@@ -535,17 +535,7 @@ static BOOL VIMConfigurationFormLayoutIsValid(NSView *view) {
         @[NSGridCell.emptyContentView,VIMNextStartHint()]]];
     grid.columnSpacing=12;grid.rowSpacing=12;[grid columnAtIndex:0].xPlacement=NSGridCellPlacementTrailing;[grid columnAtIndex:1].xPlacement=NSGridCellPlacementLeading;[grid rowAtIndex:1].yPlacement=NSGridCellPlacementTop;
     NSMutableArray *views=[NSMutableArray arrayWithObject:grid];
-    NSTextField *credit=nil;
-    if(appleSilicon&&!VIMCPUUsesEmulation(c,appleSilicon)) {
-        NSString *copy=VIMLocalized(@"vimmachinesettings.hybrid-hypervisor-is-invented-by-sam-henri-gold-the", @"Hybrid Hypervisor is developed by Sam Henri Gold.");
-        credit=VIMText(copy,NO);credit.selectable=YES;credit.allowsEditingTextAttributes=YES;
-        NSMutableAttributedString *text=[[NSMutableAttributedString alloc] initWithString:copy
-            attributes:@{NSFontAttributeName:credit.font,NSForegroundColorAttributeName:credit.textColor,NSUnderlineStyleAttributeName:@0}];
-        [text addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://samhenri.gold"] range:[copy rangeOfString:@"Sam Henri Gold"]];
-        credit.attributedStringValue=text;[views addObject:credit];
-    }
     NSStackView *column=VIMColumn(views);
-    if(credit)[credit.widthAnchor constraintEqualToAnchor:column.widthAnchor].active=YES;
     return column;
 }
 - (NSView *)firmwareForm {

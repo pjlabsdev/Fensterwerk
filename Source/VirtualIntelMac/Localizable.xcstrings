@@ -1512,40 +1512,6 @@
         }
       }
     },
-    "appdelegate.developers": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entwickler: %@, %@, %@, %@, %@ und %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Developers: %@, %@, %@, %@, %@, and %@"
-          }
-        }
-      }
-    },
-    "appdelegate.gpu-acceleration-and-app-ui-by-nfzerox-hybrid-hypervisor": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GPU-Beschleunigung und App-Oberfläche von nfzerox\nHybrid Hypervisor von Sam Henri Gold\n%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GPU Acceleration and App UI by nfzerox\nHybrid Hypervisor by Sam Henri Gold\n%@"
-          }
-        }
-      }
-    },
     "appdelegate.use-slower-guest-side-installation-for-troubleshooting": {
       "extractionState": "manual",
       "localizations": {
@@ -20689,24 +20655,6 @@
         }
       }
     },
-    "ui.created-by-nfzerox": {
-      "comment": "Application display text: Created by nfzerox\n%@",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entwickelt von nfzerox\n%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Created by nfzerox\n%@"
-          }
-        }
-      }
-    },
     "ui.disconnect": {
       "comment": "Application display text: Disconnect",
       "extractionState": "manual",
@@ -24046,23 +23994,6 @@
         }
       }
     },
-    "vimmachinesettings.hybrid-hypervisor-is-invented-by-sam-henri-gold-the": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hybrid Hypervisor wird von Sam Henri Gold entwickelt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hybrid Hypervisor is developed by Sam Henri Gold."
-          }
-        }
-      }
-    },
     "vimmachinesettings.mouse-region-accommodation": {
       "extractionState": "manual",
       "localizations": {
@@ -26834,6 +26765,24 @@
         }
       }
     },
+    "fw.pane.mcp": {
+      "comment": "VIMLocalization.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP"
+          }
+        }
+      }
+    },
     "fw.pane.rights": {
       "comment": "VIMFensterwerk.m",
       "extractionState": "manual",
@@ -27633,13 +27582,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt nur für diese VM auf diesem Mac. Was nicht angehakt ist, fragt jedes Mal. Das Netz zu öffnen fragt immer."
+            "value": "Gilt nur für diese VM auf diesem Mac. Was nicht angekreuzt ist, fragt jedes Mal. Ist alles erlaubt, kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Das Öffnen des Netzwerks fragt immer."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies only to this VM on this Mac. Anything not ticked asks every time. Opening the network always asks."
+            "value": "Applies only to this VM on this Mac. Anything not ticked asks every time. With everything allowed, Claude can run any command in Windows and change or delete files, including in Mac folders shared with the VM. Opening the network always asks."
           }
         }
       }
@@ -35542,6 +35491,186 @@
           "stringUnit": {
             "state": "translated",
             "value": "The VM’s disk is outside its package. Only a VM with its own disk can be backed up as a .fewx file."
+          }
+        }
+      }
+    },
+    "fw.rights.all": {
+      "comment": "VIMFensterwerk.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow everything"
+          }
+        }
+      }
+    },
+    "fw.detach.guest": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geht mit Windows 10 und 11"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works with Windows 10 and 11"
+          }
+        }
+      }
+    },
+    "fw.detach.programs-only": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst „Nur Windows-Programme“ ausschalten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “Windows Programs Only” first"
+          }
+        }
+      }
+    },
+    "fw.detach.not-running": {
+      "comment": "VIMSession.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst die VM starten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the VM first"
+          }
+        }
+      }
+    },
+    "fw.detach.vanished": {
+      "comment": "VIMFWProgramMode.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Programm hat sein Fenster geschlossen oder versteckt, als Windows auf den höheren Bildschirm wechselte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program closed or hid its window when Windows switched to the taller screen."
+          }
+        }
+      }
+    },
+    "about.made-by": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine App von PJ Labs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An app by PJ Labs"
+          }
+        }
+      }
+    },
+    "about.licenses": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lizenzen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenses"
+          }
+        }
+      }
+    },
+    "about.origin": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk baut auf %@ von AotianNeo und %@ von nfzerox auf (MIT-Lizenz). GPU-Beschleunigung und ursprüngliche Oberfläche von nfzerox, Hybrid Hypervisor von Sam Henri Gold. Mit Beiträgen von %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterwerk is built on %@ by AotianNeo and %@ by nfzerox (MIT License). GPU acceleration and original app interface by nfzerox, Hybrid Hypervisor by Sam Henri Gold. With contributions by %@."
+          }
+        }
+      }
+    },
+    "about.qemu": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QEMU steht unter der GNU General Public License, Version 2. Der Quelltext liegt im Projekt auf GitHub. Das LZMA SDK ist gemeinfrei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QEMU is licensed under the GNU General Public License, version 2. Its source code is part of the project on GitHub. The LZMA SDK is in the public domain."
+          }
+        }
+      }
+    },
+    "about.show-licenses": {
+      "comment": "AppDelegate.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Lizenztexte im Finder zeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show All License Texts in Finder"
           }
         }
       }

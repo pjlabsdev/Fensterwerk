@@ -1222,7 +1222,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
     CGSize guestSize=session.displayView.currentGuestPixelSize;
     NSDictionary *perf=[session.displayView livePerformanceSnapshot]?:@{};
     NSString *dest=outPath.length?outPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
-        [NSString stringWithFormat:@"chimeravm-shot-%@.png",NSUUID.UUID.UUIDString]];
+        [NSString stringWithFormat:@"fensterwerk-shot-%@.png",NSUUID.UUID.UUIDString]];
     [session.displayView capturePNG:^(NSData *png) {
         if(!png.length) {
             completion(@{@"ok":@NO,@"error":@"no_metal_frame_yet_use_qmp_screendump",@"qmp_socket":session.debugQMPPath?:@""});
@@ -1270,7 +1270,7 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
             completion(@{@"ok":@NO,@"error":@"perf_window_capture_failed"});return;
         }
         NSString *dest=outPath.length?outPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
-            [NSString stringWithFormat:@"chimeravm-perf-%@.png",NSUUID.UUID.UUIDString]];
+            [NSString stringWithFormat:@"fensterwerk-perf-%@.png",NSUUID.UUID.UUIDString]];
         NSError *writeErr=nil;
         if(![png writeToFile:dest options:NSDataWritingAtomic error:&writeErr]) {
             completion(@{@"ok":@NO,@"error":writeErr.localizedDescription?:@"write_failed"});return;
@@ -5952,7 +5952,13 @@ static BOOL ApplyFolderTarget(VIMVMwareToolsController *tools, VIMSettingsResult
 - (BOOL)supportsProgramWindows {return self.fwPrograms&&self.task.running;}
 - (BOOL)showsProgramWindows {return self.fwPrograms.active;}
 - (NSMenu *)programMenu {return self.fwPrograms.active?[self.fwPrograms programMenuForSaving:NO]:nil;}
-- (NSMenu *)detachMenu {return self.supportsProgramWindows?[self.fwPrograms detachMenu]:nil;}
+- (NSMenu *)detachMenu {
+    NSMenu *menu=self.supportsProgramWindows?[self.fwPrograms detachMenu]:nil;if(menu)return menu;
+    // Without a reason the greyed menu item leaves people guessing.
+    NSString *reason=!VIMFWSupportsPrograms(self.machine)?VIMLocalized(@"fw.detach.guest", @"Works with Windows 10 and 11"):
+        self.showsProgramWindows?VIMLocalized(@"fw.detach.programs-only", @"Turn off “Windows Programs Only” first"):VIMLocalized(@"fw.detach.not-running", @"Start the VM first");
+    menu=[NSMenu new];menu.autoenablesItems=NO;[menu addItemWithTitle:reason action:nil keyEquivalent:@""].enabled=NO;return menu;
+}
 // A program window stands in for the VM window.
 - (BOOL)guestWindowIsKey {return self.window.keyWindow||self.displayView.inputProxy.window.keyWindow;}
 + (void)programWindowsChangedForMachine:(VIMMachine *)machine {

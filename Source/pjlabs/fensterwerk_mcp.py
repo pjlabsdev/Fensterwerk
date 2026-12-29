@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Fensterwerk-MCP (PJ Labs): MCP-Server (stdio) fuer Fensterwerk- und ChimeraVM-Maschinen.
-Nutzt nur lokale Unix-Sockets: ChimeraVM-Debug, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
+"""Fensterwerk-MCP (PJ Labs): MCP-Server (stdio) fuer die VMs in Fensterwerk.
+Nutzt nur lokale Unix-Sockets: Debug-Anschluss der App, QEMU-QMP, QEMU-Gast-Agent. Kein Netzwerk.
 Ohne Rueckfrage: Liste, Status, Start, Pause/Weiter, Bildschirmfoto. Alles andere fragt per macOS-Dialog,
 ausser der Nutzer hat das Recht fuer diese VM dauerhaft erteilt."""
 import base64, json, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
 VERSION = '1.3.0'
-# (Name, Pfad, Bundle-ID); Fensterwerk zuerst, ChimeraVM nur, wenn es gerade laeuft oder allein installiert ist
-APPS = [(n, os.path.expanduser(p), b) for n, p, b in (('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk'),
-                                                       ('ChimeraVM', '~/Applications/ChimeraVM.app', 'com.aotianneo.chimeravm'))]
+# (Name, Pfad, Bundle-ID)
+APPS = [('Fensterwerk', '/Applications/Fensterwerk.app', 'dev.pjlabs.fensterwerk')]
 MAXW, OUTMAX = 1440, 60000
 shots = {}
 READ = {'vm_status', 'vm_screenshot', 'vm_config', 'vm_protocol'}  # genügt „Nur ansehen“
@@ -44,7 +43,7 @@ def where(v): return v.get('vm_bundle') or v['id']
 
 def vms():
     apps, out, err = app_running(), {}, None
-    if not apps: raise Err('Weder Fensterwerk noch ChimeraVM läuft. vm_start öffnet die App.')
+    if not apps: raise Err('Fensterwerk läuft nicht. vm_start öffnet die App.')
     for a in apps:
         try: l = debug({'op': 'list'}, app=a)['vms']
         except Err as e: err = e; continue
@@ -58,7 +57,7 @@ def access(v): return (v.get('fensterwerk') or {}).get('MCPAccess', 'ask')
 def need(l):
     a = access(l[0])
     if a == 'off' or a == 'read' and current[0] not in READ:
-        raise Err('Für „%s“ ist in Fensterwerk %s eingestellt (Einstellungen der VM, Seite „Fensterwerk“). Nur der Nutzer kann das dort ändern.' % (l[0]['name'], '„Kein Zugriff“' if a == 'off' else '„Nur ansehen“'))
+        raise Err('Für „%s“ ist in Fensterwerk %s eingestellt (Einstellungen der VM, Seite „MCP“). Nur der Nutzer kann das dort ändern.' % (l[0]['name'], '„Kein Zugriff“' if a == 'off' else '„Nur ansehen“'))
 
 def find(q, running=False):
     l = vms()
@@ -112,36 +111,38 @@ def rights():
         return {k: [x for x in v if x in KINDS] for k, v in d.items() if isinstance(v, list)} if isinstance(d, dict) else {}
     except (OSError, ValueError): return {}
 
-def grant(vm, kind):
-    d = rights(); d[vm['id']] = sorted(set(d.get(vm['id'], [])) | {kind})
+def grant(vm, kinds):
+    d = rights(); d[vm['id']] = sorted(set(d.get(vm['id'], [])) | set(kinds))
     os.makedirs(os.path.dirname(RIGHTS), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(RIGHTS))
     with os.fdopen(fd, 'w') as f: json.dump(d, f, ensure_ascii=False, indent=1)
     os.replace(tmp, RIGHTS)
-    try: debug({'op': 'note', 'vm': where(vm), 'text': 'Recht für Claude dauerhaft erteilt: ' + KINDS[kind]})
+    try: debug({'op': 'note', 'vm': where(vm), 'text': 'Recht für Claude dauerhaft erteilt: ' + ', '.join(KINDS[k] for k in kinds)})
     except Err: pass
 
+# Ein Dialog von macOS hat höchstens drei Knöpfe.
 SCRIPT = '''on run argv
- set b to {"Ablehnen", "Einmal erlauben"}
- if (item 2 of argv) is "1" then set b to {"Ablehnen", "Immer erlauben", "Einmal erlauben"}
- set r to display dialog (item 1 of argv) with title "Fensterwerk: Claude" buttons b default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
+ set r to display dialog (item 1 of argv) with title "Fensterwerk: Claude" buttons (items 2 thru -1 of argv) default button "Ablehnen" cancel button "Ablehnen" with icon caution giving up after 90
  if gave up of r then return "timeout"
  return button returned of r
 end run'''
+
+def ask(msg, *buttons):
+    a = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, msg, 'Ablehnen', *buttons], capture_output=True, text=True).stdout.strip()
+    if a not in buttons:
+        raise Err('Nicht ausgeführt: ' + ('keine Antwort auf die Rückfrage innerhalb von 90 Sekunden.' if a == 'timeout' else 'am Mac abgelehnt.') + ' Nicht auf anderem Weg erneut versuchen.')
+    return a
 
 def confirm(vm, kind, what, detail=''):
     """kind aus KINDS darf dauerhaft erlaubt werden, alles andere fragt jedes Mal."""
     if kind in rights().get(vm['id'], []): return
     if len(detail) > 1200: detail = detail[:800] + '\n\n[... %d Zeichen ausgelassen ...]\n\n' % (len(detail) - 1100) + detail[-300:]
     msg = 'Claude möchte in der VM „%s“:\n\n%s%s' % (vm['name'], what, '\n\n' + detail if detail else '')
-    if kind in KINDS: msg += '\n\n„Immer erlauben“ gilt für: %s. Widerrufen in Fensterwerk unter „Rechte…“.' % KINDS[kind]
-    p = subprocess.run(['/usr/bin/osascript', '-e', SCRIPT, msg, '1' if kind in KINDS else '0'], capture_output=True, text=True)
-    a = p.stdout.strip()
-    if a == 'Immer erlauben' and kind in KINDS: grant(vm, kind)
-    elif a != 'Einmal erlauben':
-        raise Err('Nicht ausgeführt: ' + ('keine Antwort auf die Rückfrage innerhalb von 90 Sekunden.' if a == 'timeout' else 'am Mac abgelehnt.') + ' Nicht auf anderem Weg erneut versuchen.')
+    if ask(msg, *(['Immer erlauben …'] if kind in KINDS else []), 'Einmal erlauben') == 'Einmal erlauben': return
+    a = ask('Was darf Claude in der VM „%s“ ab jetzt ohne Rückfrage?\n\n„Nur das“: %s.\n\n„Alles“: %s.\n\nMit „Alles“ kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Nur das Öffnen des Netzwerks fragt weiter.\n\nWiderrufen in den Einstellungen der VM, Seite „MCP“, „Rechte …“.'
+            % (vm['name'], KINDS[kind], ', '.join(KINDS.values())), 'Alles erlauben', 'Nur das erlauben')
+    grant(vm, list(KINDS) if a == 'Alles erlauben' else [kind])
 
-# ---------- Bild ----------
 def grab(vm):
     with tempfile.TemporaryDirectory(prefix='cmcp') as d:
         p = d + '/a.ppm'; qmp(vm, ('screendump', {'filename': p, 'format': 'ppm'}))
@@ -175,7 +176,7 @@ def pace(codes): time.sleep(2 * len(codes) * HOLD / 1000 + 0.015)
 def text(o): return [{'type': 'text', 'text': o if isinstance(o, str) else json.dumps(o, ensure_ascii=False, indent=1)}]
 
 def t_list(a):
-    if not app_running(): return text('Weder Fensterwerk noch ChimeraVM läuft.')
+    if not app_running(): return text('Fensterwerk läuft nicht.')
     return text([{'name': v['name'], 'id': v['id'], 'ort': where(v), 'gast': v['guest'], 'laeuft': bool(v.get('running')), 'zugriff': access(v)} for v in vms()])
 
 def t_status(a):
@@ -192,7 +193,7 @@ def t_status(a):
 
 def t_start(a):
     if not app_running():
-        subprocess.run(['/usr/bin/open', '-g', next((a[1] for a in APPS if os.path.isdir(a[1])), APPS[0][1])], check=True)
+        subprocess.run(['/usr/bin/open', '-g', APPS[0][1]], check=True)
         for _ in range(30):
             time.sleep(1)
             try: vms(); break
@@ -381,7 +382,7 @@ N = lambda d: {'type': 'number', 'description': d}
 def T(fn, desc, props=None, req=(), ro=False, destr=False): return (fn, {'description': desc, 'inputSchema': {'type': 'object', 'properties': dict(VM, **(props or {})), 'required': list(req)}, 'annotations': {'readOnlyHint': ro, 'destructiveHint': destr, 'openWorldHint': False}})
 ASK = ' Der Nutzer bestätigt am Mac in einem Dialog, außer er hat das Recht dauerhaft erteilt.'
 TOOLS = {
- 'vm_list': T(t_list, 'Listet alle virtuellen Maschinen (Fensterwerk, ChimeraVM) und ob sie laufen.', ro=True),
+ 'vm_list': T(t_list, 'Listet alle virtuellen Maschinen in Fensterwerk und ob sie laufen.', ro=True),
  'vm_status': T(t_status, 'Zustand einer VM: läuft/pausiert, Windows-Version, freier Speicher.', ro=True),
  'vm_start': T(t_start, 'Startet eine VM (öffnet Fensterwerk bei Bedarf) und wartet, bis Windows antwortet.', {'warten_sekunden': N('Wartezeit, Standard 90, höchstens 180')}),
  'vm_config': T(t_config, 'Zeigt die Einstellungen einer VM: Hardware, Netz, Austausch, MCP-Zugriff.', ro=True),

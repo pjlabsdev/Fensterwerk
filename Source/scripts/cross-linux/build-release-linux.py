@@ -893,6 +893,13 @@ def build_appkit_and_package(
     for plist_name in ("HostInstallTimings.plist", "InstallerCatalog.plist"):
         if (vim_src / plist_name).is_file():
             shutil.copyfile(vim_src / plist_name, res / plist_name)
+    # The About window reads and links these license texts.
+    notices = res / "Lizenzen"
+    shutil.copytree(src / "vendor/licenses", notices / "vendor")
+    shutil.copyfile(repo / "LICENSE", notices / "LICENSE")
+    (notices / "QEMU").mkdir()
+    for name in ("COPYING", "COPYING.LIB", "LICENSE"):
+        shutil.copyfile(src / "vendor/qemu" / name, notices / "QEMU" / name)
 
     # 3. Copy & relocate QEMU + transitive dylibs
     bin_out = runtime / "bin"
