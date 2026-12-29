@@ -61,6 +61,20 @@ static inline NSDictionary<NSString *, NSString *> *VIMFWDiskFormats(void) {
     return @{@"vhdx": @"vhdx", @"vhd": @"vpc", @"vmdk": @"vmdk", @"qcow2": @"qcow2", @"img": @"raw", @"raw": @"raw", @"dd": @"raw"};
 }
 
+/// Ein Abbild darf nur aus der Datei selbst und, bei VMDK, aus weiteren .vmdk-Teilen im selben Ordner bestehen.
+static inline BOOL VIMFWOnlyOwnParts(NSDictionary *info, NSURL *source) {
+    NSDictionary *special = info[@"format-specific"], *data = [special isKindOfClass:NSDictionary.class] ? special[@"data"] : nil;
+    if (![data isKindOfClass:NSDictionary.class]) return YES;
+    if (data[@"data-file"]) return NO;
+    NSString *own = source.URLByResolvingSymlinksInPath.path;
+    for (NSDictionary *part in [data[@"extents"] isKindOfClass:NSArray.class] ? data[@"extents"] : @[]) {
+        NSString *name = [part isKindOfClass:NSDictionary.class] ? part[@"filename"] : nil; if (![name isKindOfClass:NSString.class] || !name.isAbsolutePath) return NO;
+        NSString *path = [NSURL fileURLWithPath:name].URLByResolvingSymlinksInPath.path;
+        if (![path isEqual:own] && !([path.pathExtension.lowercaseString isEqual:@"vmdk"] && [path.stringByDeletingLastPathComponent isEqual:own.stringByDeletingLastPathComponent])) return NO;
+    }
+    return YES;
+}
+
 /// Prueft das Abbild. Liefert Format, Größe in Bytes, Platzbedarf und WindowsFirmware ("bios" oder "uefi64").
 /// Das Format folgt aus der Endung und wird nie erraten: Ein Rohabbild koennte sonst Verweise auf fremde Dateien einschleusen.
 static inline NSDictionary *VIMFWInspectDisk(NSURL *source, NSURL *tool, NSError **error) {
@@ -71,6 +85,7 @@ static inline NSDictionary *VIMFWInspectDisk(NSURL *source, NSURL *tool, NSError
     NSDictionary *info = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![info isKindOfClass:NSDictionary.class] || ![info[@"virtual-size"] isKindOfClass:NSNumber.class]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.unreadable", @"The image is unreadable.")); return nil; }
     if (info[@"backing-filename"] || info[@"full-backing-filename"]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.snapshot", @"The image depends on another one (snapshot). Create a complete image.")); return nil; }
+    if (!VIMFWOnlyOwnParts(info, source)) { VIMFWImportFail(error, VIMLocalized(@"fw.image.parts", @"The image refers to files elsewhere on this Mac. All parts must be .vmdk files in the same folder.")); return nil; }
     if ([info[@"encrypted"] boolValue]) { VIMFWImportFail(error, VIMLocalized(@"fw.image.encrypted", @"The image is encrypted.")); return nil; }
     if (!VIMFWRunTool(tool, @[@"measure", @"-f", format, @"-O", @"qcow2", @"--output=json", source.path], &data, nil, nil, error)) return nil;
     NSDictionary *measured = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;

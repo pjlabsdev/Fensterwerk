@@ -2083,9 +2083,8 @@ static NSMenu *WithToolbarMenuTitle(NSMenu *menu,NSString *title) {
                 @"-device",@"acpi-battery,id=acpi-battery0"]];
         }
         if(uefiWindows) {
-            NSString *ovmf=config[@"UEFIFirmware"];
+            // The firmware always comes from the app. A package must not name a file on this Mac.
             NSArray *ovmfCandidates=@[
-                ovmf?:@"",
                 [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Runtime/Firmware/OVMF_CODE.fd"],
                 [bios stringByAppendingPathComponent:@"OVMF_CODE.fd"],
                 root.length?[root stringByAppendingPathComponent:@"prebuilt/firmware/OVMF_CODE.fd"]:@"",

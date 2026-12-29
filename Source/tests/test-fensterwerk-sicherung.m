@@ -81,5 +81,15 @@ int main(void) { @autoreleasepool {
     Is(@(VIMFWUsesHost(VIMFWHostAccess(@{@"Guest": @"win11", @"AudioInputDevice": @"disabled"}, @"/Users/neu", here))), @NO, @"Einfache VM fragt nicht");
     Is(VIMFWHostAccess(@{@"Guest": @"win11"}, @"/Users/neu", here)[@"Microphone"], @YES, @"Ohne Eintrag ist das Mikrofon an");
     Is(VIMFWHostAccess(@{@"Guest": @"win11", @"AudioEnabled": @NO}, @"/Users/neu", here)[@"Microphone"], @NO, @"Ton aus");
+
+    // Herkunft aus dem Internet
+    NSURL *a = [[NSURL fileURLWithPath:NSTemporaryDirectory()] URLByAppendingPathComponent:NSUUID.UUID.UUIDString], *b = [a URLByAppendingPathExtension:@"fewe"];
+    [NSFileManager.defaultManager createDirectoryAtURL:b withIntermediateDirectories:YES attributes:nil error:nil]; [NSData.data writeToURL:a atomically:NO];
+    Is(@(VIMFWIsDownloaded(a)), @NO, @"Eigene Datei"); Is(@(VIMFWCopyDownloaded(a, b)), @YES, @"Nichts zu uebertragen"); Is(@(VIMFWIsDownloaded(b)), @NO, @"Eigene Sicherung bleibt eigen");
+    setxattr(a.fileSystemRepresentation, VIMFWDownloadMark, "0083;0;Safari;", 14, 0, 0);
+    Is(@(VIMFWCopyDownloaded(a, b)), @YES, @"Uebertragen"); Is(@(VIMFWIsDownloaded(b)), @YES, @"VM aus geladener Sicherung"); VIMFWClearDownloaded(b); Is(@(VIMFWIsDownloaded(b)), @NO, @"Nach der Zulassung");
+    [NSFileManager.defaultManager removeItemAtURL:a error:nil]; [NSFileManager.defaultManager removeItemAtURL:b error:nil];
+    for (NSString *n in @[@"win11-hvdbt.aot", @"win11-priority-pages.bin", @"win11-pipelines.cache"]) Is(@(VIMFWIsCache(n)), @YES, n);
+    for (NSString *n in @[@"session.log", @"Install.plist", @"OVMF_IA32_VARS.fd"]) Is(@(VIMFWIsCache(n)), @NO, n);
     printf("%d Pruefungen, %d Fehler\n", checks, failed); return failed != 0;
 } }

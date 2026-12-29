@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prueft den MCP-Server ohne App, ohne VM und ohne Dialog. Aufruf: python3 Source/tests/test_fensterwerk_mcp.py"""
-import base64, gzip, importlib.util, io, json, os, stat, subprocess, sys, tempfile, unittest
+import base64, gzip, importlib.util, io, json, os, shutil, stat, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -21,7 +21,7 @@ class Base(unittest.TestCase):
         self.vm = {'id': 'VM-1', 'name': 'Test', 'guest': 'win10', 'running': False, 'fensterwerk': config}
         self.others = []
         self.sent, self.dialogs, self.answer = [], [], 'Einmal erlauben'
-        for name, value in (('RIGHTS', self.rights), ('app_running', lambda: [m.APPS[0]]), ('debug', self.debug)):
+        for name, value in (('RIGHTS', self.rights), ('app_running', lambda: [m.APPS[0]]), ('debug', self.debug), ('beside', lambda path: True)):
             p = mock.patch.object(m, name, value); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(m.subprocess, 'run', self.dialog); p.start(); self.addCleanup(p.stop)
 
@@ -216,6 +216,46 @@ EPJ = """<?xml version="1.0" encoding="utf-8" ?>
   <O4 A1="4/2"><P11 P11011="en_US@Motor;de_DE@Motorabgang;" P11901_29="??_??@von 2;"/><P49 P1100="A" P1200="S1" P11012="1"/>
    <O17 A1="17/3"><S40x1201 A762="100/217.5"/><P11 P20011="Haupt@schalter"/><P144 P20013="Q" P20014="1"/><P150 P1100="A" P1200="S1" P20013="Q" P20014="1"/><S53x5 A4="1"><S54x505 A961="2"/></S53x5><S31x5 A5="Schutz"/></O17>
    <O17 A1="17/4"><P150 P1100="A" P1200="S1" P20013="Q" P20014="1"/></O17><O30 A1="30/5"/></O4></O14></EplanPxfRoot>"""
+
+
+class LongCommands(Base):
+    """Was der Dialog nicht ganz zeigt, muss vollstaendig danebenstehen."""
+    def shown(self, detail, code=0):
+        seen = []
+        def beside(path): seen.append(Path(path).read_text(encoding='utf-8')); return not code
+        with mock.patch.object(m, 'beside', beside): m.confirm(self.vm, 'powershell', 'etwas tun:', detail)
+        return seen
+
+    def test_long_or_tall_text_is_opened_in_full(self):
+        for detail in ('a' * 900 + 'VERSTECKT' + 'b' * 900, 'harmlos' + '\n' * 60 + 'VERSTECKT'):
+            self.assertEqual(self.shown(detail), [detail]); self.assertIn('gekürzt', str(self.dialogs[-1])); self.assertLess(str(self.dialogs[-1]).count('\\n'), 40)
+
+    def test_short_text_stays_in_the_dialog(self):
+        self.assertEqual(self.shown('Get-Date'), []); self.assertIn('Get-Date', str(self.dialogs[-1]))
+
+    def test_nothing_runs_when_the_text_cannot_be_shown(self):
+        with self.assertRaisesRegex(m.Err, 'nicht anzeigen'): self.shown('a' * 2000, 1)
+        self.assertEqual(self.dialogs, [])
+
+
+@unittest.skipUnless(shutil.which('mcs') and shutil.which('mono'), 'braucht Mono')
+class ReadValues(unittest.TestCase):
+    """Gelesene Werte in PowerShell-Schritten: die Funktion Script aus pjagent.cs, fuer sich uebersetzt."""
+    def test_values_cannot_become_commands(self):
+        s = (SERVER.parent / 'pjagent.cs').read_text(encoding='utf-8'); part = s[s.index('    static readonly Regex Plain'):s.index('    // Eine Bedingung ohne')]
+        cases = [('C:\\Daten\\Plan 1.txt', 1), ('=A1+B2-K1', 1), ('', 1), ('100 €', 1), ('a - b', 1), ('-5', 1), ("x'; calc; '", 0), ('$(calc)', 0), ('a"b', 0), ('a’b', 0), ('a“b', 0), ('a`b', 0), ('a\nb', 0), ('a\n', 0), ('a;b', 0), ('a|b', 0), ('a&b', 0),
+                 ('x -Recurse', 0), ('-Force', 0), ('{b}', 0), ('(1)', 0), ('@x', 0), ('#x', 0)]
+        code = 'using System; using System.Linq; using System.Text; using System.Text.RegularExpressions; using Map = System.Collections.Generic.Dictionary<string, object>;\nclass Fehler : Exception { public Fehler(string s) : base(s) { } }\nclass T {\n' + part + '''
+  static void Main() { string line; while ((line = Console.ReadLine()) != null) { var p = line.Split(' ').Select(x => Encoding.UTF8.GetString(Convert.FromBase64String(x.Substring(1)))).ToArray(); string r;
+    try { r = "+" + Script(p[0], new Map { { "w", p[1] } }); } catch (Fehler e) { r = "!" + e.Message; } Console.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(r))); } } }'''
+        enc = lambda x: '.' + base64.b64encode(x.encode()).decode()
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 't.cs').write_text(code, encoding='utf-8'); subprocess.run(['mcs', '-langversion:5', '-out:' + d + '/t.exe', d + '/t.cs'], check=True, capture_output=True)
+            ask = [("Get-Item '{w}' ${w}", v) for v, _ in cases] + [("Get-Item $werte['w']", "x'; calc; '$1"), ('Get-Date', "x'")]
+            out = subprocess.run(['mono', d + '/t.exe'], input='\n'.join(enc(a) + ' ' + enc(b) for a, b in ask).encode(), check=True, capture_output=True).stdout.split()
+        out = [base64.b64decode(x).decode() for x in out]
+        for (v, ok), r in zip(cases, out): self.assertEqual(r, "+Get-Item '%s' ${w}" % v) if ok else self.assertTrue(r.startswith('!') and '$werte' in r, (v, r))
+        self.assertEqual(out[-2], "+$werte=@{'w'=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s'))}\nGet-Item $werte['w']" % enc("x'; calc; '$1")[1:]); self.assertEqual(out[-1], '+Get-Date')
 
 
 class Turn(unittest.TestCase):

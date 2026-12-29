@@ -185,7 +185,8 @@ static int Progress(void *context, uint64_t done, uint64_t total) { return [(__b
         NSFileManager *fm = [NSFileManager new]; FWXJob job = {.progress = Progress, .context = (__bridge void *)run}; [run begin:VIMLocalized(@"fw.archive.unpacking", @"Unpacking …")];
         FWXResult r = FWXUnpack(file.fileSystemRepresentation, part.fileSystemRepresentation, &job); NSString *problem = r == FWX_OK || r == FWX_CANCELLED ? nil : Reason(r, &job, r == FWX_READ);
         NSError *error = nil;
-        if (r == FWX_OK && ![fm moveItemAtURL:part toURL:target error:&error]) problem = error.localizedDescription ?: @"";
+        if (r == FWX_OK && !VIMFWCopyDownloaded(file, part)) problem = @(strerror(errno));
+        if (r == FWX_OK && !problem && ![fm moveItemAtURL:part toURL:target error:&error]) problem = error.localizedDescription ?: @"";
         if (r != FWX_OK || problem) [fm removeItemAtURL:part error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             [run finish]; if (r == FWX_CANCELLED) return;

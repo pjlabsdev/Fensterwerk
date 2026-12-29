@@ -43,6 +43,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSMutableData *wild = [efi mutableCopy]; memset((uint8_t *)wild.mutableBytes + 512 + 72, 0xff, 16); Is(@(VIMFWReadLayout(wild.bytes, 20480)), @(VIMFWDiskLayoutUnknown), @"Kaputte GPT");
     Is(@(VIMFWMissingSpace(10, 2ULL << 30)), @10, @"Platz fehlt"); Is(@(VIMFWMissingSpace(10, (2ULL << 30) + 10)), @0, @"Platz reicht");
 
+    // Ein Abbild darf keine anderen Dateien dieses Macs hereinholen.
+    NSURL *disk = [NSURL fileURLWithPath:@"/tmp/gibt es nicht/pc.vmdk"];
+    NSDictionary *(^parts)(NSArray *) = ^(NSArray *names) { NSMutableArray *l = [NSMutableArray array]; for (NSString *n in names) [l addObject:@{@"filename": n}]; return @{@"format-specific": @{@"data": @{@"extents": l}}}; };
+    for (NSArray *ok in @[@[disk.path], @[@"/tmp/gibt es nicht/pc-s001.vmdk", @"/tmp/gibt es nicht/pc-s002.vmdk"], @[]]) Is(@(VIMFWOnlyOwnParts(parts(ok), disk)), @YES, ok.description);
+    for (NSString *no in @[@"/tmp/anders/a.vmdk", @"/tmp/gibt es nicht/../a.vmdk", @"/tmp/gibt es nicht/geheim.txt", @"/dev/rdisk0", @"nbd://x/a.vmdk", @"json:{}"]) Is(@(VIMFWOnlyOwnParts(parts(@[disk.path, no]), disk)), @NO, no);
+    Is(@(VIMFWOnlyOwnParts(@{@"format-specific": @{@"data": @{@"data-file": @"/tmp/x"}}}, disk)), @NO, @"Daten in anderer Datei"); Is(@(VIMFWOnlyOwnParts(@{}, disk)), @YES, @"Rohabbild");
+
     NSURL *raw = file(@"quelle, mit Komma.img", efi), *library = [dir URLByAppendingPathComponent:@"Bibliothek"]; int n = 0;
     for (NSArray *f in @[@[@"img", @"raw"], @[@"vhdx", @"vhdx"], @[@"vhd", @"vpc"], @[@"vmdk", @"vmdk"], @[@"qcow2", @"qcow2"]]) {
         NSURL *u = [f[0] isEqual:@"img"] ? raw : [dir URLByAppendingPathComponent:[@"alter PC." stringByAppendingString:f[0]]]; e = nil;

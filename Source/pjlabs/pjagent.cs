@@ -2,7 +2,7 @@
 // Laeuft in der Sitzung des Benutzers, gestartet von der Aufgabe "Fensterwerk Agent". Hoert nur auf den seriellen VirtIO-Anschluss der VM, nie auf das Netz.
 // Eine Nachricht ist eine Zeile JSON mit "id" und "op", die Antwort traegt dieselbe id. C# 5, damit der Compiler genuegt, den Windows 10 und 11 mitbringen.
 using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.IO.Compression; using System.Linq; using System.Management.Automation;
-using System.Management.Automation.Runspaces; using System.Net; using System.Reflection; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+using System.Management.Automation.Runspaces; using System.Net; using System.Reflection; using System.Runtime.InteropServices; using System.Text; using System.Text.RegularExpressions; using System.Threading;
 using System.Web.Script.Serialization; using System.Windows.Automation;
 using Map = System.Collections.Generic.Dictionary<string, object>;
 
@@ -11,7 +11,7 @@ class Fehler : Exception { public Fehler(string s) : base(s) { } }
 class Moved : Exception { public Moved() : base("Angehalten, weil jemand die Maus bewegt hat.") { } }
 
 static class PjAgent {
-    public const int Version = 2; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.agent";
+    public const int Version = 3; const string Port = @"\\.\Global\dev.pjlabs.fensterwerk.agent";
     static readonly object writing = new object(); static IntPtr port = new IntPtr(-1); static readonly object gate = new object();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string n, uint a, uint s, IntPtr sa, uint c, uint f, IntPtr t);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadFile(IntPtr h, IntPtr b, int n, IntPtr done, ref NativeOverlapped o);
@@ -353,6 +353,18 @@ class Flow {
         var a = o as object[]; if (a != null) return a.Select(Fill).ToArray();
         var m = o as Map; if (m != null) return m.ToDictionary(e => e.Key, e => Fill(e.Value)); return o;
     }
+    // Gelesene Werte stammen aus Fenstern und Dateien in Windows. In einen Befehl kommen sie nur, wenn sie dort nichts ausloesen koennen.
+    // Jeder andere Wert geht ueber die Tabelle $werte, dort ist er immer nur Text.
+    static readonly Regex Plain = new Regex(@"\A[\p{L}\p{N} _.:\\/+=%!?*~,°§€²³-]*\z"), Option = new Regex(@"(\A| )-\p{L}");
+    public static string Script(string s, Map values) {
+        foreach (var v in values) {
+            var place = new Regex(@"(?<!\$)\{" + Regex.Escape(v.Key) + @"\}"); if (!place.IsMatch(s)) continue; string text = Convert.ToString(v.Value);
+            if (!Plain.IsMatch(text) || Option.IsMatch(text)) throw new Fehler("Der gelesene Wert „" + v.Key + "“ enthält Zeichen, die in PowerShell eine Bedeutung haben. Im Skript statt {" + v.Key + "} bitte $werte['" + v.Key + "'] verwenden, ohne Anführungszeichen darum.");
+            s = place.Replace(s, text.Replace("$", "$$"));
+        }
+        if (s.IndexOf("$werte", StringComparison.OrdinalIgnoreCase) < 0) return s;
+        return "$werte=@{" + string.Join(";", values.Select(v => "'" + v.Key.Replace("'", "''") + "'=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Convert.ToString(v.Value) ?? "")) + "'))")) + "}\n" + s;
+    }
     // Eine Bedingung ohne „sekunden“ gilt sofort, mit „sekunden“ wird so lange auf sie gewartet.
     bool Holds(Map c) {
         var w = Stopwatch.StartNew(); long wait = Math.Min(300, PjAgent.I(c, "sekunden", 0)) * 1000L;
@@ -382,7 +394,7 @@ class Flow {
                 while (Holds((Map)Fill(raw[kind]))) { if (n++ >= max) { place = here; throw new Fehler("Die Bedingung gilt nach " + max + " Runden immer noch."); } Steps(PjAgent.A(raw, "wiederhole"), here + ".runde" + n + ".", 0); }
                 Note(here, kind, w, n + " Runden"); continue;
             }
-            note = One(kind, (Map)Fill(raw)); string name = PjAgent.S(raw, "als"); if (name != null) values[name] = note;
+            var step = (Map)Fill(raw); if (kind == "powershell") step[kind] = Script(PjAgent.S(raw, kind, ""), values); note = One(kind, step); string name = PjAgent.S(raw, "als"); if (name != null) values[name] = note;
             Note(here, kind, w, note);
         }
     }
