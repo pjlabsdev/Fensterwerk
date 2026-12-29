@@ -15,7 +15,7 @@ static inline NSString *VIMLocalizedLabel(NSString *identifier) {
         @"Display": VIMLocalized(@"category.display", @"Display"),
         @"Storage": VIMLocalized(@"category.storage", @"Storage"),
         @"Input": VIMLocalized(@"category.input", @"Input"),
-        @"Transfer": VIMLocalized(@"category.transfer", @"Backup"),
+        @"Claude": VIMLocalized(@"fw.pane.mcp", @"MCP"), @"Transfer": VIMLocalized(@"category.transfer", @"Backup"),
         @"Sharing": VIMLocalized(@"category.sharing", @"Sharing"),
         @"CPU & Memory": VIMLocalized(@"category.cpu-memory", @"CPU & Memory"),
         @"Graphics": VIMLocalized(@"category.graphics", @"Graphics"),

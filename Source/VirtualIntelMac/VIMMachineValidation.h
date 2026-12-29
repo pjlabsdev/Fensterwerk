@@ -105,6 +105,8 @@ static NSDictionary<NSString *, VIMSettingRule> *EditableSettingRules(void) {
                 return [value isEqual:@""] || !NSEqualSizes(VIMFWResolution(value), NSZeroSize);
             },
             @"ProgramWindowsEnabled": ^BOOL(id value, NSString *guest) { return [@[@"win10", @"win11"] containsObject:guest ?: @""] && ValidSettingBoolean(value); },
+            @"DetachRoomEnabled": ^BOOL(id value, NSString *guest) { return [@[@"win10", @"win11"] containsObject:guest ?: @""] && ValidSettingBoolean(value); },
+            // The Drive and TextClipboard keys only occur in packages from before 0.6.4. Nothing reads them any more.
             @"NetworkIsolated": flag, @"DriveShareEnabled": flag, @"TextClipboardEnabled": flag,
             @"DriveFolderName": SettingText(255), @"MCPAccess": SettingChoice(@[@"off", @"read", @"ask"]),
             @"SystemManufacturer": identity(@"SystemManufacturer"), @"SystemProduct": identity(@"SystemProduct"),

@@ -3,7 +3,7 @@
 #pragma once
 #import <Foundation/Foundation.h>
 
-static const NSInteger VIMFWProgramsVersion = 2;
+static const NSInteger VIMFWProgramsVersion = 3;
 static NSString *const VIMFWProgramsPort = @"dev.pjlabs.fensterwerk.fenster";
 static const NSUInteger VIMFWProgramsLineLimit = 1 << 20, VIMFWProgramsWindowLimit = 200;
 
@@ -14,11 +14,13 @@ static inline NSArray<NSData *> *VIMFWProgramsLines(NSMutableData *buffer, NSDat
     for (NSUInteger i = buffer.length - MIN(buffer.length, data.length); i < buffer.length; i++)
         if (bytes[i] == '\n') { if (i > start) [lines addObject:[buffer subdataWithRange:NSMakeRange(start, i - start)]]; start = i + 1; }
     [buffer replaceBytesInRange:NSMakeRange(0, start) withBytes:NULL length:0];
-    if (buffer.length > VIMFWProgramsLineLimit) buffer.length = 0;
+    // Der Rest einer verworfenen Zeile darf nicht als neue Nachricht gelten: Das Zeichen davor macht sie ungueltig.
+    if (buffer.length > VIMFWProgramsLineLimit) [buffer setData:[NSData dataWithBytes:"!" length:1]];
     return lines;
 }
 static inline BOOL VIMFWNumber(id value, long long low, long long high) {
-    return [value isKindOfClass:NSNumber.class] && [value longLongValue] >= low && [value longLongValue] <= high;
+    // Beide Lesarten muessen passen: Bei Zahlen ueber 64 Bit weicht longLongValue von doubleValue ab, mit dem spaeter gerechnet wird.
+    return [value isKindOfClass:NSNumber.class] && [value longLongValue] >= low && [value longLongValue] <= high && [value doubleValue] >= low && [value doubleValue] <= high;
 }
 static inline NSString *VIMFWText(id value, NSUInteger limit) {
     return [value isKindOfClass:NSString.class] ? ([value length] > limit ? [value substringToIndex:[value rangeOfComposedCharacterSequenceAtIndex:limit].location] : value) : nil;
@@ -29,8 +31,8 @@ static inline NSDictionary *VIMFWProgramsMessage(NSData *line) {
     if (![m isKindOfClass:NSDictionary.class] || ![m[@"t"] isKindOfClass:NSString.class]) return nil;
     NSString *kind = m[@"t"];
     if ([kind isEqual:@"hello"]) return VIMFWNumber(m[@"v"], 1, 1000) ? m : nil;
-    if ([kind isEqual:@"icon"]) return VIMFWText(m[@"id"], 1000) && [m[@"png"] isKindOfClass:NSString.class] ? m : nil;
-    if ([kind isEqual:@"unknown"]) return VIMFWText(m[@"id"], 1000) ? m : nil;
+    if ([kind isEqual:@"icon"]) return [m[@"id"] isKindOfClass:NSString.class] && [m[@"id"] length] <= 1000 && [m[@"png"] isKindOfClass:NSString.class] ? m : nil;
+    if ([kind isEqual:@"unknown"]) return [m[@"id"] isKindOfClass:NSString.class] && [m[@"id"] length] <= 1000 ? m : nil;
     if ([kind isEqual:@"alive"] || [kind isEqual:@"left"] || [kind isEqual:@"problem"]) return m;
     if (![m[@"list"] isKindOfClass:NSArray.class]) return nil;
     NSMutableArray *list = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set];
@@ -102,6 +104,10 @@ static const CGFloat VIMFWSplitScreenLimit = 2880, VIMFWSplitLeast = 300, VIMFWS
 static inline NSInteger VIMFWSplitRows(CGFloat height) {
     CGFloat rows = floor(MIN(height, VIMFWSplitScreenLimit - height) / 2) * 2;
     return height > 0 && rows >= VIMFWSplitLeast ? (NSInteger)rows : 0;
+}
+/// Desktop einer VM ohne Grafiktreiber, die gleich mit dem hoeheren Schirm startet: so gross wie das VM-Fenster. Die Firmware nimmt nur Breiten, die durch 8 teilbar sind.
+static inline NSSize VIMFWFixedDesktop(NSSize window) {
+    return NSMakeSize(floor(MIN(2560, MAX(1280, window.width)) / 8) * 8, floor(MIN(1600, MAX(800, window.height)) / 2) * 2);
 }
 /// Groesste Flaeche fuer ein Fenster, dessen linke obere Ecke bleibt: bis zum naechsten Nachbarn rechts und bis zum Ende des Streifens.
 static inline NSSize VIMFWSplitRoom(NSPoint corner, NSArray<NSValue *> *others, NSSize strip) {

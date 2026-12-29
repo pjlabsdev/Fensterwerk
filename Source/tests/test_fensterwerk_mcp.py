@@ -17,7 +17,7 @@ class Base(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
         self.rights = os.path.join(d.name, 'fw', 'rechte.json')
         config = dict({k: '' for k in IDENTITY}, CPUCount=4, MemoryMiB=4096, WindowsGPU='vga', DisplayResolution='', NetworkIsolated=True,
-                      DriveShareEnabled=False, TextClipboardEnabled=False, MCPAccess='ask')
+                      SharedFoldersEnabled=True, ClipboardSyncEnabled=True, DetachRoomEnabled=False, MCPAccess='ask')
         self.vm = {'id': 'VM-1', 'name': 'Test', 'guest': 'win10', 'running': False, 'fensterwerk': config}
         self.others = []
         self.sent, self.dialogs, self.answer = [], [], 'Einmal erlauben'
@@ -262,9 +262,10 @@ class Copy(Base):
 
     def test_only_queries_reach_the_copy(self):
         self.call('eplan_daten', projekt=self.P, suche='Q1'); before = Path(self.k.place('VM-1', self.P)).read_bytes()
-        for sql in ('DELETE FROM werte', 'DROP TABLE werte', "ATTACH '/tmp/x' AS x", 'PRAGMA user_version=5', "SELECT load_extension('x')", 'SELECT 1; SELECT 2', 'WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT count(*) FROM c'):
+        fremd = self.k.place('VM-1', self.P) + '.fremd'
+        for sql in ('DELETE FROM werte', 'DROP TABLE werte', "ATTACH '%s' AS x" % fremd, 'PRAGMA user_version=5', "SELECT load_extension('x')", 'SELECT 1; SELECT 2', 'WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT count(*) FROM c'):
             with mock.patch.object(self.k, 'SECONDS', 0.2): self.assertTrue(self.call('eplan_daten', projekt=self.P, sql=sql)[0], sql)
-        self.assertEqual(Path(self.k.place('VM-1', self.P)).read_bytes(), before); self.assertFalse(os.path.exists('/tmp/x'))
+        self.assertEqual(Path(self.k.place('VM-1', self.P)).read_bytes(), before); self.assertFalse(os.path.exists(fremd))
 
     def test_search_takes_wildcards_literally(self):
         self.call('eplan_daten', projekt=self.P, suche='Q1'); self.assertIn(' 0 Zeilen', self.call('eplan_daten', projekt=self.P, suche='%')[1]); self.assertIn(' 0 Zeilen', self.call('eplan_daten', projekt=self.P, suche="Q_'")[1])

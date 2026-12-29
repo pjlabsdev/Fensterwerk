@@ -10,6 +10,8 @@
 #import "VIMFWVMImport.h"
 #import "VIMGuestFamilies.h"
 #import "VIMLibraryLocation.h"
+#import "VIMWindowsPreferences.h"
+#import "VIMAlerts.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <objc/runtime.h>
 
@@ -25,26 +27,20 @@ NSSize VIMFWResolution(id value) {
 static NSString *Text(NSDictionary *c, NSString *key, NSString *fallback) {
     id v = c[key]; return [v isKindOfClass:NSString.class] && [v length] ? v : fallback;
 }
-static NSDictionary *DriveFolder(NSDictionary *c) {
-    NSArray *folders = [c[@"SharedFolders"] isKindOfClass:NSArray.class] ? c[@"SharedFolders"] : @[];
-    for (NSDictionary *f in folders) if ([f[@"Name"] isEqual:c[@"DriveFolderName"]]) return f;
-    return folders.firstObject;
-}
 NSDictionary *VIMFWSummary(NSDictionary *c) {
-    NSDictionary *folder = DriveFolder(c);
     NSMutableDictionary *s = [@{@"CPUCount": c[@"CPUCount"] ?: @0, @"MemoryMiB": c[@"MemoryMiB"] ?: @0,
         @"DiskBus": Text(c, @"DiskBus", @"ahci"), @"WindowsGPU": Text(c, @"WindowsGPU", @"vmware-svga"),
         @"DisplayResolution": Text(c, @"DisplayResolution", @""), @"NetworkMode": Text(c, @"NetworkMode", @"shared"),
-        @"NetworkIsolated": @([c[@"NetworkIsolated"] boolValue]), @"DriveShareEnabled": @([c[@"DriveShareEnabled"] boolValue]),
-        @"DriveFolder": folder ? @{@"Name": folder[@"Name"] ?: @"", @"Path": folder[@"Path"] ?: @"", @"ReadOnly": @([folder[@"ReadOnly"] boolValue])} : @{},
-        @"TextClipboardEnabled": @([c[@"TextClipboardEnabled"] boolValue]), @"MCPAccess": Text(c, @"MCPAccess", @"ask"),
+        @"NetworkIsolated": @([c[@"NetworkIsolated"] boolValue]), @"SharedFoldersEnabled": @(VIMWindowsPreferenceEnabled(c, @"SharedFoldersEnabled")),
+        @"SharedFolders": [c[@"SharedFolders"] isKindOfClass:NSArray.class] ? c[@"SharedFolders"] : @[], @"ClipboardSyncEnabled": @(VIMWindowsPreferenceEnabled(c, @"ClipboardSyncEnabled")),
+        @"DetachRoomEnabled": @([c[@"DetachRoomEnabled"] boolValue]), @"MCPAccess": Text(c, @"MCPAccess", @"ask"),
         @"MACAddress": VIMNetworkMACAddress(c)} mutableCopy];
     for (NSString *key in VIMFWIdentityKeys()) s[key] = Text(c, key, @"");
     return s;
 }
 NSSet<NSString *> *VIMFWRemoteKeys(void) {
     // Bewusst ohne MCPAccess, DiskBus und Ordnerpfade.
-    return [NSSet setWithArray:[VIMFWIdentityKeys() arrayByAddingObjectsFromArray:@[@"CPUCount", @"MemoryMiB", @"WindowsGPU", @"DisplayResolution", @"NetworkIsolated", @"DriveShareEnabled", @"TextClipboardEnabled", @"Description", @"MACAddress"]]];
+    return [NSSet setWithArray:[VIMFWIdentityKeys() arrayByAddingObjectsFromArray:@[@"CPUCount", @"MemoryMiB", @"WindowsGPU", @"DisplayResolution", @"NetworkIsolated", @"SharedFoldersEnabled", @"ClipboardSyncEnabled", @"DetachRoomEnabled", @"Description", @"MACAddress"]]];
 }
 
 #pragma mark - Protokoll
@@ -84,50 +80,205 @@ static NSString *currentSource;
 @end
 
 #pragma mark - Austausch mit Windows
-@implementation VIMFWExchange { NSString *_socket; NSTask *_task; }
+static NSString *Option(NSString *path) { return [path stringByReplacingOccurrencesOfString:@"," withString:@",,"]; }
+@implementation VIMFWExchange { NSString *_direct, *_spice; NSTask *_task; NSPipe *_input; NSFileHandle *_log; NSMutableData *_lines; }
 + (NSString *)resource:(NSString *)name { return [[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Zusatz"] stringByAppendingPathComponent:name]; }
-+ (BOOL)wantedForConfiguration:(NSDictionary *)c { return [c[@"DriveShareEnabled"] boolValue] || [c[@"TextClipboardEnabled"] boolValue]; }
++ (BOOL)supportsGuest:(NSString *)guest { return guest && VIMIsWindowsGuest(guest) && !VIMIsXPWindowsGuest(guest) && ![guest isEqual:@"vista"]; }
 + (BOOL)pythonAvailable {
     // /usr/bin/python3 ist ohne Befehlszeilentools nur ein Platzhalter, der einen Installationsdialog oeffnet.
     for (NSString *p in @[@"/Library/Developer/CommandLineTools/usr/bin/python3", @"/Applications/Xcode.app/Contents/Developer/usr/bin/python3"])
         if ([NSFileManager.defaultManager isExecutableFileAtPath:p]) return YES;
     return NO;
 }
++ (NSArray<NSDictionary *> *)foldersOf:(NSDictionary *)c {
+    NSMutableArray *out = [NSMutableArray array];
+    if (VIMWindowsPreferenceEnabled(c, @"SharedFoldersEnabled") && [c[@"SharedFolders"] isKindOfClass:NSArray.class])
+        for (NSDictionary *f in c[@"SharedFolders"]) if ([f[@"Name"] length] && [f[@"Path"] length]) [out addObject:f];
+    return out;
+}
++ (BOOL)exists:(NSString *)path { BOOL dir = NO; return [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&dir] && dir; }
 + (NSString *)problemForConfiguration:(NSDictionary *)c {
     if (![self pythonAvailable]) return VIMLocalized(@"fw.problem.python", @"The Xcode command line tools are missing on this Mac. Run “xcode-select --install” in Terminal.");
-    if ([c[@"DriveShareEnabled"] boolValue]) {
-        NSDictionary *f = DriveFolder(c); BOOL dir = NO;
-        if (!f) return VIMLocalized(@"fw.problem.no-folder", @"No folder is set. Add one under “Sharing”.");
-        if (![NSFileManager.defaultManager fileExistsAtPath:f[@"Path"] isDirectory:&dir] || !dir)
-            return [NSString stringWithFormat:VIMLocalized(@"fw.problem.folder-missing", @"The folder “%@” does not exist on this Mac. Choose another one under “Sharing”."), f[@"Path"]];
-    }
+    for (NSDictionary *f in [self foldersOf:c]) if (![self exists:f[@"Path"]])
+        return [NSString stringWithFormat:VIMLocalized(@"fw.problem.folder-missing", @"The folder “%@” does not exist on this Mac. Choose another one under “Sharing”."), f[@"Path"]];
     return nil;
 }
-- (instancetype)initWithSocketPath:(NSString *)path { if ((self = [super init])) _socket = [path copy]; return self; }
+- (instancetype)initWithDirectory:(NSString *)directory direct:(BOOL)direct {
+    if ((self = [super init])) { _spice = [directory stringByAppendingPathComponent:@"austausch"]; if (direct) _direct = [directory stringByAppendingPathComponent:@"lauschen"]; _lines = [NSMutableData data]; }
+    return self;
+}
 - (NSArray<NSString *> *)arguments {
-    return @[@"-chardev", [NSString stringWithFormat:@"socket,id=fwdav,path=%@,server=on,wait=off", [_socket stringByReplacingOccurrencesOfString:@"," withString:@",,"]],
+    return @[@"-chardev", [NSString stringWithFormat:@"socket,id=fwdav,path=%@,server=on,wait=off", Option(_spice)],
              @"-device", @"virtserialport,bus=guestserial.0,chardev=fwdav,id=fwdavport,name=org.spice-space.webdav.0"];
 }
-- (void)startWithConfiguration:(NSDictionary *)c log:(NSFileHandle *)log {
-    NSString *problem = [VIMFWExchange problemForConfiguration:c];
-    BOOL drive = [c[@"DriveShareEnabled"] boolValue], clip = [c[@"TextClipboardEnabled"] boolValue];
-    if (problem) {
-        [log writeData:[[NSString stringWithFormat:@"[Fensterwerk] Austausch: %@\n", problem] dataUsingEncoding:NSUTF8StringEncoding]];
-        if (![VIMFWExchange pythonAvailable] || !clip) return;
-        drive = NO;
-    }
-    NSDictionary *f = DriveFolder(c);
-    NSMutableArray *a = [NSMutableArray arrayWithObjects:[VIMFWExchange resource:@"freigabe.py"], _socket, nil];
-    if (drive) { [a addObjectsFromArray:@[@"--ordner", f[@"Path"]]]; if ([f[@"ReadOnly"] boolValue]) [a addObject:@"--nur-lesen"]; }
-    if (clip) [a addObjectsFromArray:@[@"--zwischenablage", [VIMFWExchange resource:@"zwischenablage"]]];
+// QEMU startet je Verbindung ein nc. Auf dem Mac ist dafuer kein Port offen, und es geht auch bei abgeschottetem Netz.
+- (NSString *)networkOption { return _direct ? [NSString stringWithFormat:@",guestfwd=tcp:10.0.2.100:9843-cmd:/usr/bin/nc -U '%@'", Option(_direct)] : @""; }
+- (void)log:(NSString *)text { [_log writeData:[[NSString stringWithFormat:@"[Fensterwerk] Austausch: %@\n", text] dataUsingEncoding:NSUTF8StringEncoding]]; }
+- (void)startWithLog:(NSFileHandle *)log {
+    _log = log;
+    if (![VIMFWExchange pythonAvailable]) { [self log:[VIMFWExchange problemForConfiguration:@{}]]; return; }
+    NSMutableArray *a = [NSMutableArray arrayWithObjects:[VIMFWExchange resource:@"freigabe.py"], @"--spice", _spice, @"--zwischenablage", [VIMFWExchange resource:@"zwischenablage"], nil];
+    if (_direct) [a addObjectsFromArray:@[@"--lauschen", _direct]];
     _task = [NSTask new]; _task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"]; _task.arguments = a;
-    _task.standardInput = NSFileHandle.fileHandleWithNullDevice;
-    if (log) _task.standardOutput = _task.standardError = log;
+    _input = [NSPipe pipe]; fcntl(_input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1);
+    NSPipe *output = [NSPipe pipe]; _task.standardInput = _input; _task.standardOutput = output; if (log) _task.standardError = log;
+    __weak typeof(self) weak = self;
+    output.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) {
+        NSData *d = h.availableData; if (!d.length) { h.readabilityHandler = nil; return; }
+        dispatch_async(dispatch_get_main_queue(), ^{ [weak read:d]; });
+    };
     NSError *e = nil;
-    if (![_task launchAndReturnError:&e]) { _task = nil; [log writeData:[[NSString stringWithFormat:@"[Fensterwerk] Austausch startet nicht: %@\n", e.localizedDescription] dataUsingEncoding:NSUTF8StringEncoding]]; }
+    if (![_task launchAndReturnError:&e]) { _task = nil; _input = nil; [self log:e.localizedDescription]; }
 }
-- (void)stop { if (_task.running) [_task terminate]; _task = nil; }
+- (void)read:(NSData *)data {
+    [_lines appendData:data];
+    while (YES) {
+        NSRange end = [_lines rangeOfData:[NSData dataWithBytes:"\n" length:1] options:0 range:NSMakeRange(0, _lines.length)]; if (end.location == NSNotFound) return;
+        NSData *line = [_lines subdataWithRange:NSMakeRange(0, end.location)]; [_lines replaceBytesInRange:NSMakeRange(0, end.location + 1) withBytes:NULL length:0];
+        id o = [NSJSONSerialization JSONObjectWithData:line options:0 error:nil];
+        if (![o isKindOfClass:NSDictionary.class] || ![o[@"helfer"] isKindOfClass:NSNumber.class]) { [self log:[[NSString alloc] initWithData:line encoding:NSUTF8StringEncoding] ?: @"?"]; continue; }
+        NSInteger version = [o[@"helfer"] integerValue]; if (version == _helper) continue;
+        _helper = version; [self log:version ? @"Windows ist verbunden" : @"Windows meldet sich nicht mehr"]; if (self.helperChanged) self.helperChanged();
+    }
+}
+- (BOOL)send:(NSDictionary *)message {
+    if (!_task.running) return NO;
+    NSMutableData *line = [[NSJSONSerialization dataWithJSONObject:message options:0 error:nil] mutableCopy]; [line appendBytes:"\n" length:1];
+    const char *p = line.bytes; size_t left = line.length;
+    while (left) { ssize_t n = write(_input.fileHandleForWriting.fileDescriptor, p, left); if (n < 0) { if (errno == EINTR) continue; return NO; } p += n; left -= (size_t)n; }
+    return YES;
+}
+- (void)updateConfiguration:(NSDictionary *)c clipboard:(BOOL)clipboard {
+    NSMutableArray *folders = [NSMutableArray array];
+    for (NSDictionary *f in [VIMFWExchange foldersOf:c]) if ([VIMFWExchange exists:f[@"Path"]]) [folders addObject:@{@"name": f[@"Name"], @"path": f[@"Path"], @"ro": @([f[@"ReadOnly"] boolValue])}];
+    [self send:@{@"ordner": folders, @"zwischenablage": @(clipboard && VIMWindowsPreferenceEnabled(c, @"ClipboardSyncEnabled"))}];
+}
+- (BOOL)dropFiles:(NSArray<NSURL *> *)files at:(CGPoint)point {
+    NSMutableArray *paths = [NSMutableArray array]; for (NSURL *u in files) if (u.isFileURL) [paths addObject:u.path];
+    return self.helper && paths.count && [self send:@{@"ablegen": @{@"dateien": paths, @"x": @((long)point.x), @"y": @((long)point.y)}}];
+}
+- (void)stop { self.helperChanged = nil; _helper = 0; if (_task.running) [_task terminate]; _task = nil; _input = nil; }
 - (void)dealloc { [self stop]; }
+@end
+
+#pragma mark - Windows einrichten
+static NSArray<NSString *> *SetupFiles(void) { return @[@"pjfenster.cs", @"pjaustausch.cs", @"einrichten.ps1"]; }
+@implementation VIMFWSetup
++ (void)probe:(NSString *)agent completion:(void (^)(BOOL))completion {
+    VIMQMPConnection *c = [[VIMQMPConnection alloc] initWithGuestAgentSocketPath:agent]; __block BOOL answered = NO;
+    void (^result)(BOOL) = ^(BOOL ready) { if (answered) return; answered = YES; [c close]; completion(ready); };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ result(NO); });
+    [c connectWithCompletion:^(NSError *error) {
+        if (error) { result(NO); return; }
+        // Erst wenn jemand angemeldet ist, koennen die Helfer laufen.
+        [c execute:@"guest-get-users" arguments:@{} completion:^(id users, NSError *failure) { result(!failure && [users isKindOfClass:NSArray.class] && [users count]); }];
+    }];
+}
++ (void)runForMachine:(VIMMachine *)machine agent:(NSString *)agent window:(NSWindow *)window completion:(void (^)(BOOL))completion {
+    [self probe:agent completion:^(BOOL ready) {
+        if (ready) { [self installForMachine:machine agent:agent window:window ask:YES completion:completion ?: ^(BOOL done) {}]; return; }
+        [self offerDiscForMachine:machine window:window]; if (completion) completion(NO);
+    }];
+}
++ (void)installForMachine:(VIMMachine *)machine agent:(NSString *)agent window:(NSWindow *)window ask:(BOOL)ask completion:(void (^)(BOOL))completion {
+    void (^start)(void) = ^{
+        VIMQMPConnection *c = [[VIMQMPConnection alloc] initWithGuestAgentSocketPath:agent];
+        __block BOOL ended = NO;
+        void (^finish)(NSString *) = ^(NSString *failure) {
+            if (ended) return;
+            ended = YES; [c close];
+            if (failure) {
+                NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.programs.setup-failed", @"Windows could not be set up"); a.informativeText = failure.length > 600 ? [failure substringToIndex:600] : failure; VIMPresentAlert(a, window, nil);
+            } else {
+                [VIMFWProtocol machine:machine.URL note:VIMLocalized(@"fw.setup.log", @"Windows set up for sharing and program windows (two helpers in C:\\Program Files\\Fensterwerk, start at sign-in)")];
+                // Merkt sich, dass die Helfer da sind. Der Schalter selbst bleibt aus.
+                if ([@[@"win10", @"win11"] containsObject:machine.configuration[@"Guest"] ?: @""] && !machine.editableConfiguration[@"ProgramWindowsEnabled"]) [machine saveSettings:@{@"ProgramWindowsEnabled": @NO} error:nil];
+            }
+            completion(!failure);
+        };
+        [c connectWithCompletion:^(NSError *error) {
+            if (error) { finish(VIMLocalized(@"fw.programs.agent-silent", @"The guest agent in Windows does not respond. Check that the QEMU guest agent is installed and Windows has finished starting.")); return; }
+            [self copy:SetupFiles() to:[NSString stringWithFormat:@"C:\\Windows\\Temp\\fw-%@-", NSUUID.UUID.UUIDString] with:c finish:finish];
+        }];
+    };
+    if (!ask) { start(); return; }
+    NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.setup.title", @"Set up Windows for Fensterwerk?");
+    a.informativeText = VIMLocalized(@"fw.setup.detail", @"Fensterwerk installs two small helpers in “C:\\Program Files\\Fensterwerk”. They start when you sign in to Windows and handle shared folders, the clipboard, dropped files and single windows. They only talk to Fensterwerk on this Mac. No VMware Tools and no drivers are needed.");
+    [a addButtonWithTitle:VIMLocalized(@"fw.programs.setup", @"Set Up")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
+    VIMPresentAlert(a, window, ^(NSModalResponse r) { if (r == NSAlertFirstButtonReturn) start(); else completion(NO); });
+}
+/// Legt die Quelltexte ueber den Gast-Agenten in Windows ab. Windows uebersetzt sie mit seinem eigenen Compiler.
++ (void)copy:(NSArray<NSString *> *)names to:(NSString *)start with:(VIMQMPConnection *)c finish:(void (^)(NSString *))finish {
+    if (!names.count) { [self execute:start with:c finish:finish]; return; }
+    NSString *unknown = VIMLocalized(@"fw.unknown-error", @"Unknown error.");
+    NSData *source = [NSData dataWithContentsOfFile:[VIMFWExchange resource:names[0]]];
+    if (!source.length) { finish([NSString stringWithFormat:VIMLocalized(@"fw.setup.file-missing", @"%@ is missing from the app."), names[0]]); return; }
+    [c execute:@"guest-file-open" arguments:@{@"path": [start stringByAppendingString:names[0]], @"mode": @"wb"} completion:^(id handle, NSError *e1) {
+        if (e1 || ![handle isKindOfClass:NSNumber.class]) { finish(e1.localizedDescription ?: unknown); return; }
+        [c execute:@"guest-file-write" arguments:@{@"handle": handle, @"buf-b64": [source base64EncodedStringWithOptions:0]} completion:^(id written, NSError *e2) {
+            [c execute:@"guest-file-close" arguments:@{@"handle": handle} completion:^(id closed, NSError *e3) {
+                if (e2 || e3 || ![written isKindOfClass:NSDictionary.class] || ![written[@"count"] isEqual:@(source.length)]) { finish((e2 ?: e3).localizedDescription ?: unknown); return; }
+                [self copy:[names subarrayWithRange:NSMakeRange(1, names.count - 1)] to:start with:c finish:finish];
+            }];
+        }];
+    }];
+}
++ (void)execute:(NSString *)start with:(VIMQMPConnection *)c finish:(void (^)(NSString *))finish {
+    NSArray *arguments = @[@"-NoProfile", @"-NonInteractive", @"-ExecutionPolicy", @"Bypass", @"-OutputFormat", @"Text", @"-File", [start stringByAppendingString:@"einrichten.ps1"], @"-Von", start, @"-Aufraeumen"];
+    [c execute:@"guest-exec" arguments:@{@"path": @"powershell.exe", @"arg": arguments, @"capture-output": @YES} completion:^(id result, NSError *error) {
+        NSNumber *pid = [result isKindOfClass:NSDictionary.class] ? result[@"pid"] : nil;
+        if (![pid isKindOfClass:NSNumber.class]) { finish(error.localizedDescription ?: VIMLocalized(@"fw.unknown-error", @"Unknown error.")); return; }
+        [self poll:c pid:pid until:[NSDate dateWithTimeIntervalSinceNow:180] finish:finish];
+    }];
+}
++ (void)poll:(VIMQMPConnection *)c pid:(NSNumber *)pid until:(NSDate *)end finish:(void (^)(NSString *))finish {
+    [c execute:@"guest-exec-status" arguments:@{@"pid": pid} completion:^(id r, NSError *error) {
+        BOOL valid = !error && [r isKindOfClass:NSDictionary.class];
+        if (!valid || (![r[@"exited"] boolValue] && end.timeIntervalSinceNow < 0)) { finish(error.localizedDescription ?: VIMLocalized(@"fw.setup.timeout", @"Windows did not finish within three minutes.")); return; }
+        if (![r[@"exited"] boolValue]) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self poll:c pid:pid until:end finish:finish]; }); return; }
+        NSMutableString *text = [NSMutableString string];
+        for (NSString *key in @[@"out-data", @"err-data"]) { NSData *d = [r[key] isKindOfClass:NSString.class] ? [[NSData alloc] initWithBase64EncodedString:r[key] options:0] : nil; [text appendString:d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"" : @""]; }
+        BOOL good = [r[@"exitcode"] isEqual:@0] && [text rangeOfString:@"EINGERICHTET"].location != NSNotFound;
+        finish(good ? nil : text.length ? text : VIMLocalized(@"fw.unknown-error", @"Unknown error."));
+    }];
+}
+/// Die CD liegt fest auf dem Mac, denn die VM merkt sich, welche eingelegt ist. Eine neue Fassung der App legt eine neue an.
++ (void)makeDisc:(void (^)(NSString *path, NSString *failure))completion {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *version = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"0";
+    NSString *folder = [[files URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject.path stringByAppendingPathComponent:@"Fensterwerk/Einrichtung"], *path = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"Fensterwerk-Einrichtung-%@.iso", version]];
+    if ([files fileExistsAtPath:path]) { completion(path, nil); return; }
+    NSString *from = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString], *made = [from stringByAppendingPathExtension:@"iso"]; NSError *e = nil;
+    BOOL ok = [files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:&e] && [files createDirectoryAtPath:from withIntermediateDirectories:YES attributes:nil error:&e];
+    for (NSString *name in [SetupFiles() arrayByAddingObject:@"Einrichten.cmd"]) ok = ok && [files copyItemAtPath:[VIMFWExchange resource:name] toPath:[from stringByAppendingPathComponent:name] error:&e];
+    NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/hdiutil"];
+    t.arguments = @[@"makehybrid", @"-quiet", @"-iso", @"-joliet", @"-default-volume-name", @"Fensterwerk", @"-o", made, from];
+    t.terminationHandler = ^(NSTask *task) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSError *failure = nil; BOOL done = task.terminationStatus == 0 && [files moveItemAtPath:made toPath:path error:&failure];
+            [files removeItemAtPath:from error:nil];
+            completion(done ? path : nil, done ? nil : failure.localizedDescription ?: VIMLocalized(@"fw.unknown-error", @"Unknown error."));
+        });
+    };
+    if (!ok || ![t launchAndReturnError:&e]) { [files removeItemAtPath:from error:nil]; completion(nil, e.localizedDescription ?: @""); }
+}
++ (void)offerDiscForMachine:(VIMMachine *)machine window:(NSWindow *)window {
+    NSAlert *a = [NSAlert new]; a.messageText = VIMLocalized(@"fw.setup.disc-title", @"Set up Windows with a disc?");
+    a.informativeText = VIMLocalized(@"fw.setup.disc-detail", @"Windows does not answer directly. Sign in to Windows first and try again. If that does not help, Fensterwerk inserts a disc: open the CD drive in Windows and double-click “Einrichten”.");
+    [a addButtonWithTitle:VIMLocalized(@"fw.setup.insert", @"Insert Disc")]; [a addButtonWithTitle:VIMLocalized(@"common.cancel", @"Cancel")];
+    VIMPresentAlert(a, window, ^(NSModalResponse r) {
+        if (r != NSAlertFirstButtonReturn) return;
+        [self makeDisc:^(NSString *path, NSString *failure) {
+            void (^show)(NSString *) = ^(NSString *reason) { NSAlert *b = [NSAlert new]; b.messageText = VIMLocalized(@"fw.programs.setup-failed", @"Windows could not be set up"); b.informativeText = reason; VIMPresentAlert(b, window, nil); };
+            if (!path) { show(failure); return; }
+            void (^insert)(void) = ^{ [VIMSession insertOpticalMedia:path machine:machine completion:^(NSError *error) { if (error) show(error.localizedDescription); }]; };
+            NSString *current = [VIMSession connectedOpticalMediaForMachine:machine];
+            if (!current.length) { insert(); return; }
+            if ([current isEqual:path]) return;
+            [VIMSession insertOpticalMedia:@"" machine:machine completion:^(NSError *error) { if (error) show(error.localizedDescription); else insert(); }];
+        }];
+    });
+}
 @end
 
 #pragma mark - Gespeicherte Ablaeufe
@@ -271,8 +422,8 @@ NSString *VIMFWSettingName(NSString *key) {
         @"InputReleaseShortcut": VIMLocalized(@"fw.setting.release", @"Shortcut that releases the mouse"), @"MouseRegionAccommodation": VIMLocalized(@"fw.setting.mouse-region", @"Mouse region adjustment"),
         @"SharedFoldersEnabled": VIMLocalized(@"fw.setting.folder-sharing", @"Folder sharing"), @"ClipboardSyncEnabled": VIMLocalized(@"fw.setting.clipboard", @"Sync clipboard"), @"ClipboardEnabled": VIMLocalized(@"fw.setting.clipboard", @"Sync clipboard"),
         @"CPUCount": VIMLocalized(@"fw.setting.cpu-count", @"Processor cores"), @"MemoryMiB": VIMLocalized(@"fw.setting.memory", @"Memory (MiB)"), @"DiskBus": VIMLocalized(@"fw.setting.disk-bus", @"Disk connection"), @"WindowsGPU": VIMLocalized(@"fw.setting.gpu", @"Graphics card"),
-        @"DisplayResolution": VIMLocalized(@"fw.setting.resolution", @"Resolution"), @"NetworkIsolated": VIMLocalized(@"fw.setting.isolated", @"Network isolated"), @"NetworkMode": VIMLocalized(@"fw.setting.network-mode", @"Network type"), @"DriveShareEnabled": VIMLocalized(@"fw.setting.drive", @"Mac folder as drive"),
-        @"DriveFolderName": VIMLocalized(@"fw.setting.drive-folder", @"Folder for the drive"), @"TextClipboardEnabled": VIMLocalized(@"fw.setting.text-clipboard", @"Clipboard for text"), @"MCPAccess": VIMLocalized(@"fw.setting.claude", @"Access for Claude"), @"Description": VIMLocalized(@"fw.setting.description", @"Description"),
+        @"DisplayResolution": VIMLocalized(@"fw.setting.resolution", @"Resolution"), @"NetworkIsolated": VIMLocalized(@"fw.setting.isolated", @"Network isolated"), @"NetworkMode": VIMLocalized(@"fw.setting.network-mode", @"Network type"), @"DetachRoomEnabled": VIMLocalized(@"fw.setting.detach-room", @"Room for detached windows"),
+        @"MCPAccess": VIMLocalized(@"fw.setting.claude", @"Access for Claude"), @"Description": VIMLocalized(@"fw.setting.description", @"Description"),
         @"SharedFolders": VIMLocalized(@"fw.setting.shared-folders", @"Shared folders"), @"MACAddress": VIMLocalized(@"fw.setting.mac-address", @"MAC address"), @"SystemManufacturer": VIMLocalized(@"fw.setting.manufacturer", @"Manufacturer"), @"SystemProduct": VIMLocalized(@"fw.setting.model", @"Model"),
         @"SystemSerial": VIMLocalized(@"fw.setting.serial", @"Serial number"), @"SystemUUID": @"UUID", @"DiskSerial": VIMLocalized(@"fw.setting.disk-serial", @"Disk serial number"),
         @"CPUTemplate": VIMLocalized(@"fw.setting.cpu-template", @"CPU template (QEMU)"), @"CPUModel": VIMLocalized(@"fw.setting.cpu-model", @"CPU model"), @"CPUID1EAX": @"CPUID Leaf 1 EAX", @"CPUID1EBX": @"CPUID Leaf 1 EBX", @"CPUID1ECX": @"CPUID Leaf 1 ECX", @"CPUID1EDX": @"CPUID Leaf 1 EDX"}; });
