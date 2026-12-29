@@ -57,7 +57,7 @@ def access(v): return (v.get('fensterwerk') or {}).get('MCPAccess', 'ask')
 def need(l):
     a = access(l[0])
     if a == 'off' or a == 'read' and current[0] not in READ:
-        raise Err('Für „%s“ ist in Fensterwerk %s eingestellt (Einstellungen der VM, Seite „Fensterwerk“). Nur der Nutzer kann das dort ändern.' % (l[0]['name'], '„Kein Zugriff“' if a == 'off' else '„Nur ansehen“'))
+        raise Err('Für „%s“ ist in Fensterwerk %s eingestellt (Einstellungen der VM, Seite „MCP“). Nur der Nutzer kann das dort ändern.' % (l[0]['name'], '„Kein Zugriff“' if a == 'off' else '„Nur ansehen“'))
 
 def find(q, running=False):
     l = vms()
