@@ -230,6 +230,7 @@ static uint64_t VIMMonotonicTimeNs(void) {
 @property NSImageView *relativeCursorView;
 @property NSPoint relativeCursorPoint;
 @property BOOL cursorDecoupled;
+@property BOOL suppressNextRightMouseUp;
 - (void)routeCapturedKey:(NSEvent *)event;
 - (BOOL)releaseKeysTapped:(NSEvent *)event;
 - (BOOL)recaptureOnReleaseTap:(NSEvent *)event;
@@ -1030,6 +1031,7 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     self.relativeMouseMode=NO;
     self.inputCaptured=NO;self.releaseArmed=NO;[self releasePressedKeys];
     self.wheelRemainderX=0;self.wheelRemainderY=0;
+    if(self.precisionTouchpadCancelHandler)self.precisionTouchpadCancelHandler();
     if(self.pausesSystemShortcuts){VIMSetSystemShortcutsPaused(NO);self.pausesSystemShortcuts=NO;}
     [self refreshNativeCursor];
 }
@@ -1647,16 +1649,64 @@ static NSArray<NSArray *> *VIMModifierGroups(void) {
     [self noteGuestInputPulseForced:down];
     [self emit:@[@{@"type":@"btn",@"data":@{@"button":button,@"down":@(down)}}]];
 }
-- (void)mouseDown:(NSEvent *)e { [self button:@"left" event:e down:YES]; }
+- (void)mouseDown:(NSEvent *)e { if(self.precisionTouchpadCancelHandler)self.precisionTouchpadCancelHandler(); [self button:@"left" event:e down:YES]; }
 - (void)mouseUp:(NSEvent *)e { [self button:@"left" event:e down:NO]; }
-- (void)rightMouseDown:(NSEvent *)e { [self button:@"right" event:e down:YES]; }
-- (void)rightMouseUp:(NSEvent *)e { [self button:@"right" event:e down:NO]; }
-- (void)otherMouseDown:(NSEvent *)e { [self button:@"middle" event:e down:YES]; }
+- (void)rightMouseDown:(NSEvent *)e {
+    if(!self.relativeMouseMode && self.precisionTouchpadSuppressRightClickHandler &&
+       self.precisionTouchpadSuppressRightClickHandler(e)) {
+        self.suppressNextRightMouseUp=YES;
+        [self noteGuestInputPulse];
+        return;
+    }
+    self.suppressNextRightMouseUp=NO;
+    if(self.precisionTouchpadCancelHandler)self.precisionTouchpadCancelHandler();
+    [self button:@"right" event:e down:YES];
+}
+- (void)rightMouseUp:(NSEvent *)e {
+    if(self.suppressNextRightMouseUp) {
+        self.suppressNextRightMouseUp=NO;
+        return;
+    }
+    [self button:@"right" event:e down:NO];
+}
+- (void)otherMouseDown:(NSEvent *)e { if(self.precisionTouchpadCancelHandler)self.precisionTouchpadCancelHandler(); [self button:@"middle" event:e down:YES]; }
 - (void)otherMouseUp:(NSEvent *)e { [self button:@"middle" event:e down:NO]; }
 - (void)mouseDragged:(NSEvent *)e { [self mouseMoved:e]; }
 - (void)rightMouseDragged:(NSEvent *)e { [self mouseMoved:e]; }
 - (void)otherMouseDragged:(NSEvent *)e { [self mouseMoved:e]; }
+- (void)magnifyWithEvent:(NSEvent *)e {
+    if(!self.relativeMouseMode && self.precisionTouchpadGestureHandler &&
+       self.precisionTouchpadGestureHandler(e)) {
+        [self noteGuestInputPulse];
+        return;
+    }
+    [super magnifyWithEvent:e];
+}
+- (void)rotateWithEvent:(NSEvent *)e {
+    if(!self.relativeMouseMode && self.precisionTouchpadGestureHandler &&
+       self.precisionTouchpadGestureHandler(e)) {
+        [self noteGuestInputPulse];
+        return;
+    }
+    [super rotateWithEvent:e];
+}
+- (void)swipeWithEvent:(NSEvent *)e {
+    if(!self.relativeMouseMode && self.precisionTouchpadGestureHandler &&
+       self.precisionTouchpadGestureHandler(e)) {
+        [self noteGuestInputPulse];
+        return;
+    }
+    [super swipeWithEvent:e];
+}
 - (void)scrollWheel:(NSEvent *)e {
+    if(!self.relativeMouseMode && self.precisionTouchpadScrollHandler &&
+       self.precisionTouchpadScrollHandler(e)) {
+        [self noteGuestInputPulse];
+        return;
+    }
+    [self dispatchLegacyScrollWheel:e];
+}
+- (void)dispatchLegacyScrollWheel:(NSEvent *)e {
     NSEventPhase momentum=(e.type==NSEventTypeScrollWheel||
         [e methodForSelector:@selector(momentumPhase)]!=[NSEvent instanceMethodForSelector:@selector(momentumPhase)])?
         e.momentumPhase:NSEventPhaseNone;
