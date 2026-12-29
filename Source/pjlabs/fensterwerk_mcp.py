@@ -190,7 +190,7 @@ def confirm(vm, kind, what, detail=''):
     if len(detail) > 1200: detail = detail[:800] + '\n\n[... %d Zeichen ausgelassen ...]\n\n' % (len(detail) - 1100) + detail[-300:]
     msg = '%s möchte in der VM „%s“:\n\n%s%s' % (who[0], vm['name'], what, '\n\n' + detail if detail else '')
     if ask(msg, *(['Immer erlauben …'] if kind in KINDS else []), 'Einmal erlauben') == 'Einmal erlauben': return
-    a = ask('Was darf Claude in der VM „%s“ ab jetzt ohne Rückfrage?\n\n„Nur das“: %s.\n\n„Alles“: %s.\n\nMit „Alles“ kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Nur das Öffnen des Netzwerks fragt weiter.\n\nWiderrufen in den Einstellungen der VM, Seite „Claude“, „Rechte …“.'
+    a = ask('Was darf Claude in der VM „%s“ ab jetzt ohne Rückfrage?\n\n„Nur das“: %s.\n\n„Alles“: %s.\n\nMit „Alles“ kann Claude in Windows jeden Befehl ausführen und Dateien ändern oder löschen, auch in Mac-Ordnern, die für die VM freigegeben sind. Nur das Öffnen des Netzwerks fragt weiter.\n\nWiderrufen in den Einstellungen der VM, Seite „MCP“, „Rechte …“.'
             % (vm['name'], KINDS[kind], ', '.join(KINDS.values())), 'Alles erlauben', 'Nur das erlauben')
     grant(vm, list(KINDS) if a == 'Alles erlauben' else [kind])
 
