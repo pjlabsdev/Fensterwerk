@@ -16,7 +16,7 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - Netz abschotten unter „Netzwerk“
 - Hardwarekennungen je VM für den [Umzug eines eigenen PCs](docs/pc-umzug.md)
 - Mac-Ordner als Laufwerk und Text-Zwischenablage über den SPICE-WebDAV-Dienst unter „Freigabe“
-- Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „MCP“
+- Zugriff für Claude über einen mitgelieferten MCP-Server in drei Stufen, mit dauerhaften Rechten je VM unter „Claude“
 - Ganze VM als stark komprimierte [`.fewx`-Datei](docs/fewx.md) sichern und daraus wiederherstellen
 - Einstellungen als kleine `.fensterwerk`-Datei sichern und importieren, mit Vergleich vor dem Übernehmen und „Import rückgängig“ (Menü „Ablage“ oder „Sicherung“)
 - [Nur Windows-Programme](docs/programmfenster.md): jedes Windows-Fenster als eigenes Mac-Fenster, ohne Desktop und Taskleiste (Windows 10 und 11)
