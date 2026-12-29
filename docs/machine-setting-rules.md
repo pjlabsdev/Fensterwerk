@@ -78,7 +78,7 @@ These keys and paths are outside the preference edit API. The first four share t
 | `DiskFormat` | Optional `raw` or `qcow2` | |
 | `DiskExternal` | Optional Boolean | Determines the disk path check |
 | `FirmwareSource` | Optional `application`, `package`, `seabios`, `ovmf` or `uefi` | Determines which files are required |
-| `UEFIFirmware` | Optional string up to 1,024 | |
+| `UEFIFirmware` | Optional string up to 1,024 | Ignored. The firmware always comes from the app |
 | Package URL and `Machine.plist` | Local `.vintelmac` URL with a readable dictionary | Choose a package, unavailable Mac, or invalid configuration |
 | `FormatVersion`, `Identifier`, `Guest` | Version 1, UUID string and member of `VIMSupportedGuests()` | Invalid or unsupported configuration |
 | Package stem and optional `Name` | Strings of length 1–128 with some non-whitespace content | Invalid or unsupported configuration |

@@ -3,6 +3,7 @@
 // Nur Foundation, damit Source/tests/test-fensterwerk-sicherung.m die Regeln ohne App und ohne VM prueft.
 #pragma once
 #import <Foundation/Foundation.h>
+#include <sys/xattr.h>
 
 static NSString *const VIMPackageExtension = @"fewe";
 static NSString *const VIMLegacyPackageExtension = @"vintelmac";
@@ -20,6 +21,22 @@ static inline void VIMFWRemember(NSString *identifier) {
     if (!identifier || VIMFWIsKnown(identifier)) return;
     NSArray *known = [NSUserDefaults.standardUserDefaults arrayForKey:VIMFWKnownKey] ?: @[];
     [NSUserDefaults.standardUserDefaults setObject:[known arrayByAddingObject:identifier.uppercaseString] forKey:VIMFWKnownKey];
+}
+
+/// macOS kennzeichnet Dateien aus dem Internet, aus Mail und AirDrop. Die Kennzeichnung bleibt beim Kopieren und Entpacken im Finder erhalten.
+static const char *const VIMFWDownloadMark = "com.apple.quarantine";
+static inline BOOL VIMFWIsDownloaded(NSURL *url) { return getxattr(url.fileSystemRepresentation, VIMFWDownloadMark, NULL, 0, 0, 0) >= 0; }
+static inline void VIMFWClearDownloaded(NSURL *url) { removexattr(url.fileSystemRepresentation, VIMFWDownloadMark, 0); }
+/// Eine Sicherung aus dem Internet ergibt eine VM, die ebenso gekennzeichnet ist.
+static inline BOOL VIMFWCopyDownloaded(NSURL *from, NSURL *to) {
+    char mark[1024]; ssize_t n = getxattr(from.fileSystemRepresentation, VIMFWDownloadMark, mark, sizeof mark, 0, 0);
+    if (n < 0) return errno == ENOATTR || errno == ENOTSUP;
+    return !setxattr(to.fileSystemRepresentation, VIMFWDownloadMark, mark, (size_t)n, 0, 0);
+}
+/// Zwischenspeicher in State, die nur auf dem eigenen Mac entstehen sollen.
+static inline BOOL VIMFWIsCache(NSString *name) {
+    for (NSString *end in @[@".aot", @"-priority-pages.bin", @"-pipelines.cache"]) if ([name.lowercaseString hasSuffix:end]) return YES;
+    return NO;
 }
 
 /// Das Mikrofon ist noch nicht entschieden, weil macOS es der App beim ersten Oeffnen nicht erlaubt hatte.

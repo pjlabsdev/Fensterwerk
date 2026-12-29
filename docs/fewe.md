@@ -8,6 +8,8 @@ Eine `.fewe` enthält die ganze VM: Windows-Platte, Firmware-Zustand, alle Einst
 - Freigegebene Ordner aus dem Benutzerordner sucht Fensterwerk am selben Platz im eigenen Benutzerordner. Fehlende Ordner und Abbilder lässt es aus.
 - Ist ein weitergeleiteter Port belegt, startet eine Windows-VM ohne diese Weiterleitung. Gibt es die Netzwerkschnittstelle für „bridged“ nicht, nimmt sie die Standardschnittstelle.
 - Will die VM Ordner, Abbilder oder das Mikrofon dieses Macs verwenden, fragt Fensterwerk beim ersten Start einmal. „Ohne Zugriff öffnen“ schaltet diese Einstellungen aus.
+- Dieselbe Frage kommt bei `.vintelmac`-VMs, die dieser Mac noch nicht kennt, und bei jeder VM, die aus dem Internet, aus einer Mail oder über AirDrop kam, auch wenn eine frühere Fassung hier schon lief. Danach legt die VM ihre Zwischenspeicher neu an, der erste Start dauert deshalb etwas länger.
+- Fensterwerk startet nur VMs, die für sich allein stehen: ohne Links im Paket und mit einer vollständigen eigenen Platte.
 - Rechte für Claude ziehen nicht mit um. Sie gelten nur auf dem Mac, auf dem sie erteilt wurden.
 
 Dieselbe VM nicht auf zwei Macs gleichzeitig im selben Netz „bridged“ betreiben. Beide hätten dieselbe MAC-Adresse.

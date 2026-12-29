@@ -41,6 +41,7 @@ Beim Verbinden schickt der MCP-Server eine kurze Anleitung mit (`GUIDE` in `fens
 
 - Schleifen über `zeilen` rechnet der Mac aus, bevor in Windows etwas geschieht. Ändert ein Ablauf insgesamt mehr als 20 Werte in EPLAN, wird das Projekt vorher gesichert, auch wenn die Änderungen auf viele Schritte verteilt sind.
 - `solange` endet spätestens nach `hoechstens` Runden (Standard 100), der ganze Ablauf nach 5.000 Schritten oder 30 Minuten.
+- In `powershell`-Schritten steht ein gelesener Wert als `$werte['alt']` bereit und ist dort immer nur Text. `{alt}` geht auch, aber nur für Werte ohne Zeichen, die in PowerShell eine Bedeutung haben. Sonst hält der Ablauf an.
 - Nach einem Halt geht es mit `ab_schritt` weiter. Die Antwort nennt die Stelle und die bis dahin gelesenen Werte.
 
 ## Abläufe ohne Claude

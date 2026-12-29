@@ -33641,20 +33641,128 @@
         }
       }
     },
-    "fw.admit.title": {
+    "fw.admit.title-neutral": {
       "comment": "VIMFWAdmission.m",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„%@“ kommt von einem anderen Mac. Was darf die VM hier verwenden?"
+            "value": "„%@“ möchte auf diesem Mac Folgendes verwenden. Erlauben?"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” comes from another Mac. What may it use here?"
+            "value": "“%@” wants to use things on this Mac. Allow it?"
+          }
+        }
+      }
+    },
+    "fw.admit.detail-fixed": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Frage erscheint auf diesem Mac nur einmal. Erlaube es nur, wenn du weißt, woher die VM stammt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question appears only once on this Mac. Only allow it if you know where the VM comes from."
+          }
+        }
+      }
+    },
+    "fw.admit.disk": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei %@ lesen und ändern (Platte der VM)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read and change the file %@ (the VM’s disk)"
+          }
+        }
+      }
+    },
+    "fw.package.link": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM enthält einen Link an einen anderen Ort (%@). Fensterwerk startet keine VMs mit Links. Ersetze ihn durch die Datei selbst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM contains a link to another place (%@). Fensterwerk doesn’t start VMs with links. Replace it with the file itself."
+          }
+        }
+      }
+    },
+    "fw.package.unreadable": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die VM lässt sich nicht prüfen, weil „%@“ nicht lesbar ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM can’t be checked because “%@” is unreadable."
+          }
+        }
+      }
+    },
+    "fw.package.disk": {
+      "comment": "VIMFWAdmission.m",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Platte der VM hängt von einer anderen Datei ab. Fensterwerk startet nur VMs mit einer vollständigen eigenen Platte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VM’s disk depends on another file. Fensterwerk only starts VMs with a complete disk of their own."
+          }
+        }
+      }
+    },
+    "fw.image.parts": {
+      "comment": "VIMFWDiskImport.h",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Abbild verweist auf Dateien an anderer Stelle auf diesem Mac. Alle Teile müssen .vmdk-Dateien im selben Ordner sein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The image refers to files elsewhere on this Mac. All parts must be .vmdk files in the same folder."
           }
         }
       }
