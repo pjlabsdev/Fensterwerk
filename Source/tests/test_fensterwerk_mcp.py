@@ -282,5 +282,13 @@ class Protocol(unittest.TestCase):
         tools = {t['name']: t for t in r[2]['result']['tools']}
         for key in IDENTITY: self.assertIn(key, tools['vm_set_config']['description'])
 
+    def test_guide_names_only_what_exists_and_every_step_is_described(self):
+        guide = m.handle({'method': 'initialize'})['instructions']; props = {k for _, d in m.TOOLS.values() for k in d['inputSchema']['properties']}
+        for name in set(m.re.findall(r'\b(?:vm|guest|eplan)_\w+', guide)): self.assertIn(name, m.TOOLS)
+        for name in ('rezepte_zeigen', 'rezept', 'werte', 'zeilen', 'als', 'ab_schritt', 'speichern_als', 'projekt'): self.assertIn(name, guide); self.assertIn(name, props)
+        # Manche Programme schneiden Anleitung und Beschreibungen nach 2 KB ab.
+        for t in [guide] + [d['description'] for _, d in m.TOOLS.values()]: self.assertLessEqual(len(t.encode()), 2048)
+        for step in m.STEPS: self.assertIn('{"%s"' % step, m.TOOLS['vm_ablauf'][1]['description'])
+
 
 if __name__ == '__main__': unittest.main()
