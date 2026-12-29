@@ -36590,6 +36590,23 @@
           }
         }
       }
+    },
+    "snapshots.settings-saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellungen dieser VM werden gerade gespeichert. Bitte versuche es noch einmal."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This virtual machine’s settings are being saved. Please try again."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
