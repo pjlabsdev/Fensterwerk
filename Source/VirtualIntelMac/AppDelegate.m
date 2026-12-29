@@ -18,6 +18,7 @@
 #import "VIMDiagnostics.h"
 #import "VIMDebugServer.h"
 #import "VIMDiskMaintenance.h"
+#import "VIMSnapshotManager.h"
 #import "VIMUSBClient.h"
 #import "VIMNetworkClient.h"
 #include <sys/sysctl.h>
@@ -305,7 +306,7 @@ static NSString *VIMChosenLanguage(void) {
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
-    if([VIMDiskMaintenance hasActiveOperation])return NSTerminateCancel;
+    if([VIMDiskMaintenance hasActiveOperation]||[VIMSnapshotManager hasActiveOperation])return NSTerminateCancel;
     if(self.quitConfirmationPending)return NSTerminateCancel;
     if(VIMNewMachineWindow.isCreating||VIMFWImport.active) {
         self.quitApproved=NO;

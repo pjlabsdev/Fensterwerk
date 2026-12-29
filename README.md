@@ -24,6 +24,8 @@ Eigene Ergänzungen, einstellbar je VM in ihren Einstellungen:
 - [Einzelne Windows-Fenster abkoppeln](docs/programmfenster.md#einzelne-fenster-abkoppeln), der Desktop bleibt daneben offen
 - Jede neue VM ist eine eigenständige [`.fewe`-Datei](docs/fewe.md) mit Windows-Platte, Einstellungen, Hardwarekennungen und Protokoll. Sie öffnet sich auf jedem Mac mit Fensterwerk per Doppelklick
 - Änderungsprotokoll und Export unter „Sicherung“; das Protokoll liegt in der VM
+- Sicherungspunkte bei ausgeschalteter VM (Menü „Ablage“): Stand der Windows-Platte merken und später zurückspringen. Übernommen aus ChimeraVM
+- Trackpad des Macs als Windows-Präzisions-Touchpad mit Gesten (Windows 10 und 11, ohne Treiber in Windows). Übernommen aus ChimeraVM; braucht die selbst gebaute Laufzeit dieses Zweigs
 
 Ordner, Zwischenablage und MCP brauchen die Xcode-Befehlszeilentools. Bundle-ID: `dev.pjlabs.fensterwerk`. VMs im Format `.vintelmac` laufen weiter und bleiben mit den Ursprungsprojekten kompatibel. `.fewe` öffnet nur Fensterwerk ab dieser Fassung. Eine VM darf immer nur in einer App laufen.
 

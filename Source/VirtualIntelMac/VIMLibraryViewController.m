@@ -1,4 +1,6 @@
 #import "VIMFWFullBackup.h"
+#import "VIMSnapshotManager.h"
+#import "VIMSnapshotWindow.h"
 #import "VIMLocalization.h"
 #import "VIMFWPortable.h"
 #import "VIMFensterwerk.h"
@@ -688,6 +690,7 @@ static NSImage *VIMWindowsWallpaper(void) {
     add(@"show",VIMLocalized(@"library.open-window", @"Open Window"),@selector(openMachineWindow:));
     add(@"performance",VIMLocalized(@"session.performance-monitor", @"Performance Monitor"),@selector(showSelectedPerformanceMonitor:));
     add(@"configure",VIMLocalized(@"library.configure", @"Configure…"),@selector(machineSettings:));
+    add(@"snapshots",VIMLocalized(@"menu.snapshots", @"Snapshots…"),@selector(showSelectedSnapshots:));
     [menu addItem:NSMenuItem.separatorItem];
     add(@"rename",VIMLocalized(@"library.rename", @"Rename…"),@selector(renameMachine:));
     add(@"reveal",VIMLocalized(@"app.show-in-finder", @"Show in Finder"),@selector(revealMachine:));
@@ -697,6 +700,7 @@ static NSImage *VIMWindowsWallpaper(void) {
 - (void)tableViewSelectionDidChange:(NSNotification *)notification {
     [NSNotificationCenter.defaultCenter postNotificationName:@"VIMLibrarySelectionChanged" object:self];
 }
+- (void)showSelectedSnapshots:(id)sender {if(self.selected)[VIMSnapshotWindow showForMachine:self.selected];}
 - (void)revealMachine:(id)sender {if(self.selected)[NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[self.selected.URL]];}
 - (void)openMachineWindow:(id)sender {
     if(!self.selected)return;
@@ -759,7 +763,7 @@ static NSImage *VIMWindowsWallpaper(void) {
 }
 - (void)removeSelectedMachine:(id)sender {
     VIMMachine *machine=self.selected;if(!machine)return;
-    if([VIMSession isRunningMachine:machine])return;
+    if([VIMSession isRunningMachine:machine]||[VIMSnapshotManager isBusyForPackage:machine.URL])return;
     BOOL missing=[machine isKindOfClass:VIMUnavailableMac.class];
     NSAlert *alert=[NSAlert new];alert.messageText=[NSString stringWithFormat:missing?VIMLocalized(@"library.remove-from-the-library", @"Remove “%@” from the library?"):VIMLocalized(@"library.move-to-trash", @"Move “%@” to Trash?"),machine.name];
     alert.informativeText=missing?VIMLocalized(@"library.the-missing-mac-will-be-removed-from-this-library-no", @"The missing VM will be removed from this library. No files will be deleted."):VIMLocalized(@"library.this-virtual-mac-and-its-disk-will-be-moved-to", @"This VM and its disk will be moved to Trash. You can restore the package from Trash later.");
